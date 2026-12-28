@@ -6,7 +6,7 @@ R=os.path.expanduser('~/projects/axe-native/');G=R+'unity/Assets/Game/';random.s
 PREVIEW='--preview' in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene
 def radius(z,r,H):
-    t=max(0,min(1,z/H));return r*max(.03,(1-t)**.85)*(1+.9*math.exp(-max(z,0)*3.2))
+    t=max(0,min(1,z/H));return r*max(.012,(1-t)**.85*min(1,(1-t)*2.6+.12))*(1+.9*math.exp(-max(z,0)*3.2))
 def mid(z,H,sx,sy): t=z/H;return Vector((sx*t,sy*t,z))
 def ring(r,sd,z,sx,sy,H,n):
     c=mid(z,H,sx,sy);q=radius(z,r,H);o=[]
@@ -57,15 +57,15 @@ def bough(p,at,yaw,pitch,L,W,seg,wide,k,roll=0,deep=1,axis=None):
             p.quad((b+j*m+i,b+j*m+i+1,b+(j+1)*m+i+1,b+(j+1)*m+i),[(U(a0),V(t0)),(U(a1),V(t0)),(U(a1),V(t1)),(U(a0),V(t1))])
 def crown(p,z0,H,r,sx,sy,step,per,Lmax,seg,wide,fat=1):
     z=z0;a=random.random()*6
-    while z<H-.55:
-        t=(z-z0)/(H-z0);L=Lmax*((1-t)**.72*.93+.1)*min(1,.62+t*4);n=per if t<.8 else max(3,per-1)
+    while z<H-.10*Lmax:
+        t=(z-z0)/(H-z0);L=Lmax*((1-t)**.72*.93+.1)*min(1,.62+t*4);n=per
         for i in range(n):
             a+=math.tau/n+random.uniform(-.25,.25);zz=z+random.uniform(-.5,.5)*step;l=L*random.uniform(.78,1.15)
             at=mid(zz,H,sx,sy)+Vector((math.cos(a),math.sin(a),0))*radius(zz,r,H)*.6
             bough(p,at,a,-.30+.85*t+random.uniform(-.14,.14),l,l*random.uniform(.74,.92)*fat,seg,wide,random.randrange(4),random.uniform(-.45,.45),.62+.38*t)
-        a+=.7;z+=step*(1-.45*t)
-    top=mid(H-1.25*Lmax/2.5,H,sx,sy)
-    for i in range(2 if wide else 1): bough(p,top,i*1.57+a,1.5,1.35*Lmax/2.5,.9*Lmax/2.5,2,False,i,0,1)
+        a+=.7;z+=step*(1-.62*t)
+    top=mid(H-.22*Lmax,H,sx,sy)
+    for i in range(2): bough(p,top,i*1.57+a,1.5,.42*Lmax,.13*Lmax,2,False,i,0,1)
 def tris(o): o.data.calc_loop_triangles();return len(o.data.loop_triangles)
 def out(name,obs):
     if PREVIEW: return

@@ -104,13 +104,13 @@ public static partial class Build
             case "blob": m = New("Blob"); break;
             case "flame": m = New("Flame"); break;
             case "smoke": m = New("Smoke"); break;
-            case "fir": m = New("Fir"); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
+            case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.mainTexture = Must("sky"); m.SetColor("_Mist", Mist); break;
             case "ground":
                 m = New("Ground");
                 m.mainTexture = Must("ground_diff"); m.SetTexture("_BumpMap", Must("ground_nor")); m.SetTexture("_RoughTex", Must("ground_rough"));
                 m.SetTexture("_LitterTex", Must("litter_diff")); m.SetTexture("_LitterBump", Must("litter_nor"));
-                m.SetColor("_Moss", new Color(.66f, .78f, .46f)); m.SetColor("_Litter", new Color(.86f, .78f, .68f));
+                m.SetColor("_Moss", new Color(.64f, .68f, .50f)); m.SetColor("_Litter", new Color(.86f, .78f, .68f));
                 break;
             default:
                 bool leaf = key == "fern_02" || key == "shrub_sorrel_01" || key == "grass_medium_01";
@@ -174,8 +174,8 @@ public static partial class Build
         RenderSettings.fogDensity = .036f;
         var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1, .86f, .66f);
-        sun.intensity = 2.5f;
+        sun.color = new Color(1, .90f, .76f);
+        sun.intensity = 1.75f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = .9f;
         sun.shadowNormalBias = .25f;

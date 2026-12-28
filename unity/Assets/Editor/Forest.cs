@@ -184,8 +184,9 @@ public static partial class Build
                 Small(o, share);
             }
         }
-        Floor("clump_", 2, 150, 20, .7f, .7f, 1.3f, 5, .06f, p => Mathf.PerlinNoise(p.x * .3f + 50, p.y * .3f) > .42f);
-        Floor("grass_", 3, 330, 26, .5f, .55f, 1.15f, 5, .055f, p => Mathf.PerlinNoise(p.x * .23f + 11, p.y * .23f + 31) < .5f);
+        Floor("clump_", 2, 520, 22, .6f, .7f, 1.4f, 5, .062f, p => Mathf.PerlinNoise(p.x * .3f + 50, p.y * .3f) > .46f);
+        Floor("grass_", 3, 2300, 24, .4f, .5f, 1.15f, 7, .05f, p => Mathf.PerlinNoise(p.x * .23f + 11, p.y * .23f + 31) + Random.value * .3f < .62f);
+        Debug.Log($"AXE {world.GetComponentsInChildren<LODGroup>().Length} trees and plants");
         Floor("dry_", 3, 110, 22, 1, .7f, 1.4f, 2, .05f, p => true);
     }
 }

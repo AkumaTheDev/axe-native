@@ -44,7 +44,7 @@ public class Air
         }
         if (w <= 0 && wind <= 0 && crouch <= .001f) return;
         // flying, he leans into the way he is pushed
-        float into = Mathf.Clamp(Vector3.Dot(f.across, fwd) / 9, -.5f, 1) * .75f * fly * (f.Airborne ? 1 : 0);
+        float into = Mathf.Clamp(Vector3.Dot(f.across, fwd) / 9, -.5f, 1) * .42f * fly * (f.Airborne ? 1 : 0);
         float lean = Mathf.Lerp(At(Lean[0], s), At(Lean[1], s), leap) * w + .2f * crouch + .2f * wind, curl = Mathf.Lerp(At(Curl[0], s), At(Curl[1], s), leap) * w, nod = Mathf.Lerp(At(Nod[0], s), At(Nod[1], s), leap) * w;
         Vector3[] foot = { legs[0].foot.position, legs[1].foot.position };
         Quaternion[] sole = { legs[0].foot.rotation, legs[1].foot.rotation };

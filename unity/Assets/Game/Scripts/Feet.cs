@@ -8,7 +8,7 @@ public class Feet
     readonly Leg[] legs = new Leg[2];
     readonly Transform root, hips;
     readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
-    float hip, blend;
+    float hip, blend, sink;
     // how far the hips give over a landing or before a jump
     public float Dip;
     const float MaxTilt = 38, Reach = .5f;
@@ -61,17 +61,20 @@ public class Feet
             g.normal = Vector3.Slerp(g.normal, Vector3.RotateTowards(Vector3.up, n, MaxTilt * Mathf.Deg2Rad, 0), Ik.Ease(.045f, dt));
             want = Mathf.Min(want, g.delta * (1 - Ik.Smooth((g.lift - .03f) / .12f)));
         }
+        // the clips hold even the standing foot a little off the floor: everything comes down by that much
+        float loose = Mathf.Min(legs[0].lift, legs[1].lift);
+        sink += (Mathf.Min(loose, .03f) - sink) * Ik.Ease(.03f, dt);
         // both feet on something higher than the body: the whole body rises
         float both = Mathf.Min(legs[0].delta, legs[1].delta);
         if (both > 0) want = both;
         hip += (Mathf.Clamp(want, -.26f, .2f) - hip) * Ik.Ease(.05f, dt);
-        hips.position += Vector3.up * (hip * blend + Dip);
+        hips.position += Vector3.up * ((hip - sink) * blend + Dip);
         foreach (var g in legs)
         {
             Quaternion rot = g.foot.rotation;
             Vector3 knee = g.low.position, line = g.foot.position - g.up.position;
             Vector3 bend = knee - g.up.position - Vector3.Project(knee - g.up.position, line) + fwd * .03f;
-            Vector3 aim = g.spot + Vector3.up * (g.delta * blend + (1 - blend) * hip);
+            Vector3 aim = g.spot + Vector3.up * ((g.delta - Mathf.Min(sink, g.lift)) * blend + (1 - blend) * hip);
             Ik.TwoBone(g.up, g.low, g.foot, aim, bend);
             float flat = blend * (1 - Ik.Smooth(g.lift / .18f) * .8f);
             g.foot.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, g.normal), flat) * rot;

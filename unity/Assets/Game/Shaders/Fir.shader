@@ -27,7 +27,7 @@ Shader "Axe/Fir"
             half d = saturate(dot(s.Normal, l) * .7 + .3);
             half through = (pow(saturate(dot(v, -l)), 4) * 1.4 + saturate(-dot(s.Normal, l)) * .35) * _Glow * s.Gloss;
             half4 c;
-            c.rgb = _LightColor0.rgb * atten * (s.Albedo * d + s.Albedo * through * half3(1.5, 1.35, .5));
+            c.rgb = _LightColor0.rgb * atten * (s.Albedo * d + s.Albedo * through * half3(1.15, 1.15, .62));
             c.a = s.Alpha;
             return c;
         }

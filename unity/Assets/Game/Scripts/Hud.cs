@@ -9,12 +9,13 @@ public class Hud : MonoBehaviour
 {
     public Texture2D art;
     public Player player;
+    public Updater updater;
     [System.NonSerialized] public int wood;
     public Vector2 Stick { get; private set; }
     // how far the look moved, in screen points
     public Vector2 Look { get; private set; }
     public bool Aim => player.GunOut && (aimLatched || Held("aim"));
-    public bool Any => fingers.Count > 0 && down.Count > 0;
+    public bool Any => down.Count > (down.Contains("update") ? 1 : 0);
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
@@ -45,9 +46,13 @@ public class Hud : MonoBehaviour
     public bool Pressed(string v) => pressed.Contains(v);
     bool Shown(Button b) => player.GunOut || b.verb != "aim" && b.verb != "X";
 
+    // the update button, top middle, only while there is something newer
+    Rect Offer => updater.Label == "" ? new Rect() : new Rect(Screen.width / 2f - 120 * K, Screen.height - Screen.safeArea.yMax + 12 * K, 240 * K, 32 * K);
+
     string Under(Vector2 p)
     {
         // the nearest button whose reach covers the finger
+        if (Offer.Contains(new Vector2(p.x, Screen.height - p.y))) return "update";
         string best = null;
         float score = 1;
         foreach (var b in buttons)
@@ -86,6 +91,7 @@ public class Hud : MonoBehaviour
             else Look += (t.position - f.last) / Point;
             f.last = t.position;
         }
+        if (Pressed("update")) updater.Tap();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
         foreach (var b in buttons) b.press = Mathf.MoveTowards(b.press, Held(b.verb) || b.verb == "aim" && Aim ? 1 : 0, Time.unscaledDeltaTime * 14);
@@ -160,6 +166,16 @@ public class Hud : MonoBehaviour
             Put(idle + 1, c, r, White(p));
             if (b.glyph >= 0) Put(b.glyph, c, r, Color.Lerp(Ink, Night, p));
             if (b.verb == "fire") Put(player.GunOut ? 13 : 12, c, r * .66f, Fade(Night, .86f));
+        }
+        Rect o = Offer;
+        if (o.width > 0)
+        {
+            Bar(o.x - k, o.y - k, o.width + 2 * k, o.height + 2 * k, Fade(Ink, .35f));
+            Bar(o.x, o.y, o.width, o.height, Fade(Night, Held("update") ? .55f : .82f));
+            Bar(o.x, o.yMax - 3 * k, o.width * Mathf.Clamp01(updater.Share), 3 * k, Ink);
+            small.alignment = TextAnchor.MiddleCenter;
+            Text(o, updater.Label, small, Ink);
+            small.alignment = TextAnchor.LowerRight;
         }
         float right = Screen.safeArea.xMax - 26 * k;
         Rect Line(float up, float h) => new Rect(right - 220 * k, Screen.height - Screen.safeArea.yMin - (up + h) * k, 220 * k, h * k);

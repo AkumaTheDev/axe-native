@@ -8,7 +8,7 @@ public class Paint : MonoBehaviour
     public Material wet;
     public ParticleSystem spray;
     const float Blot = .06f;
-    const int Grid = 7, PerSurface = 60, MaxSurfaces = 160;
+    const int Grid = 13, PerSurface = 45, MaxSurfaces = 160;
     class Surface { public Transform on; public Mesh mesh; public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector4> t = new List<Vector4>(); public List<Vector2> uv = new List<Vector2>(); public List<int> f = new List<int>(); public int next; }
     readonly Dictionary<Transform, Surface> surfaces = new Dictionary<Transform, Surface>();
     readonly Queue<Transform> order = new Queue<Transform>();
@@ -59,7 +59,7 @@ public class Paint : MonoBehaviour
                     if (hit.collider.Raycast(new Ray(inwards + n * half, -n), out h, half * 2.2f)) { at = h.point; nn = h.normal; }
                     else at = hit.point;
                 }
-                at += nn * .004f;
+                at += nn * .005f;
                 Vector3 lp = on.InverseTransformPoint(at), ln = on.InverseTransformDirection(nn), lt = on.InverseTransformDirection(Vector3.ProjectOnPlane(u, nn).normalized);
                 var tan = new Vector4(lt.x, lt.y, lt.z, -1);
                 var uv = uv0 + new Vector2(a * .25f, c * .5f);

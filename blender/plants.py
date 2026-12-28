@@ -20,10 +20,14 @@ def patch(pick,n,r,s):
     for o in ps: o.select_set(True)
     bpy.context.view_layer.objects.active=ps[0];bpy.ops.object.join();return ps[0]
 obs=load('grass_medium_01');[flat(o) for o in obs];by=lambda *k:[o for o in obs if any(x in o.name for x in k)]
+done={}
+def slimmed(o,n):
+    if o.name not in done: slim(o,n);done[o.name]=1
+    return o
 def joined(i):
-    a=patch(by('tall'),(4,2,3)[i],.40,(.75,1.25));b=patch(by('tiny','small_b'),(9,13,7)[i],.52,(1.0,1.7));bpy.ops.object.select_all(action='DESELECT');a.select_set(True);b.select_set(True);bpy.context.view_layer.objects.active=a;bpy.ops.object.join();out(f'grass_{i}',a,'grass_medium_01')
+    a=patch([slimmed(o,170) for o in by('tall')],(2,2,3)[i],.26,(.75,1.25));b=patch([slimmed(o,130) for o in by('tiny')],(3,4,2)[i],.34,(1.0,1.7));bpy.ops.object.select_all(action='DESELECT');a.select_set(True);b.select_set(True);bpy.context.view_layer.objects.active=a;bpy.ops.object.join();out(f'grass_{i}',a,'grass_medium_01')
 for i in range(3): joined(i)
-obs=load('shrub_sorrel_01');obs=[o for o in obs if tris(o)<430];[flat(o) for o in obs]
+obs=load('shrub_sorrel_01');obs=[o for o in obs if tris(o)<430];[(flat(o),slim(o,120)) for o in obs]
 for i in range(2): out(f'clump_{i}',patch(obs,11,.33,(1.5,2.6)),'shrub_sorrel_01')
 for i,o in enumerate(load('dry_branches_medium_01')): flat(o);slim(o,900);out(f'dry_{i}',o,'dry_branches_medium_01')
 def tex(n,leaf):

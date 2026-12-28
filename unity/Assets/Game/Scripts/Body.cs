@@ -108,10 +108,20 @@ public class Body : MonoBehaviour
 
     void LateUpdate() { Pose(Time.deltaTime); }
 
+    // the run clip is bent far over: the back straightens and he looks where he runs
+    Transform[] back;
+    void Upright(float w)
+    {
+        back ??= new[] { Ik.Find(model, "spine"), Ik.Find(model, "chest"), Ik.Find(model, "neck"), Ik.Find(model, "head") };
+        float[] by = { -9, -9, -8, -10 };
+        if (w > 0) for (int i = 0; i < 4; i++) Ik.Turn(back[i], transform.right, by[i] * w);
+    }
+
     public void Pose(float dt)
     {
         if (!Down)
         {
+            Upright(flight.Airborne ? 0 : Mathf.InverseLerp(1.4f, 3.4f, flight.across.magnitude));
             air.Run(dt, flight, transform, armed);
             feet.Dip = flight.dip;
             feet.Run(dt, !flight.Airborne);

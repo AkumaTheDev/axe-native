@@ -20,6 +20,7 @@ public static partial class Build
         for (int i = 0; i < steps; i++)
         {
             each?.Invoke(i);
+            him.flight.across = him.transform.forward * speed;
             if (speed != 0)
             {
                 him.transform.position += him.transform.forward * (speed * Tick);
@@ -162,6 +163,7 @@ public static partial class Build
                 bend = Mathf.Max(bend, him.arms.Hands.Bend(1));
                 bool end = s.stage != stage;
                 stage = s.stage;
+                if (end && stage != Swing.Stage.Rest) Close($"13-{(s.chop ? "chop" : "sweep")}-fist{(int)stage}", him.arms.RightHand.position, .45f, .25f, .6f);
                 if (end && stage != Swing.Stage.Rest && stage != Swing.Stage.Wind || stage == Swing.Stage.Strike && Mathf.Abs(s.t - .12f) < Tick * .6f) Shot($"13-{(s.chop ? "chop" : "sweep")}-{++name}", 1.5f, 1.3f, 1.9f, .8f, 40, 480, 444);
             } while (s.On && ++step < 200);
             Debug.Log($"AXE swing {(c == 0 ? "chop" : "sweep")} {step} ticks, wrist bent {bend:0} at most");
@@ -220,6 +222,7 @@ public static partial class Build
                 t.position = new Vector3(0, ground + height, 0);
             });
         }
+        f.across = Vector3.zero;
         Fly(20, false, Vector3.forward);
         Fly(4, true, Vector3.forward);
         Fly(8, false, Vector3.forward);

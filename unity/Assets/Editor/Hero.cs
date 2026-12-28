@@ -52,7 +52,7 @@ public static partial class Build
 
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CharacterController), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CharacterController), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         var mover = p.GetComponent<CharacterController>();
         mover.height = 1.45f;
@@ -108,6 +108,7 @@ public static partial class Build
         f.body = body;
         hud.art = Tex("hud") ?? throw new Exception("no buttons picture");
         hud.player = pl;
+        hud.updater = p.GetComponent<Updater>();
         pl.anim = anim;
         pl.axe = axe;
         pl.hud = hud;

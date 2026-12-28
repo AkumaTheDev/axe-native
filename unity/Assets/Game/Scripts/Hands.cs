@@ -116,6 +116,10 @@ public class Hands
         Ik.TwoBone(d.up, d.low, d.hand, wrist, elbow, w);
         rot = Quaternion.Slerp(was, rot, w);
         Vector3 along = (d.hand.position - d.low.position).normalized;
+        // a wrist bends no further than this; past it the thing it holds gives a little
+        Vector3 points = rot * d.f;
+        float bent = Vector3.Angle(along, points);
+        if (bent > 58) rot = Quaternion.AngleAxis(bent - 58, Vector3.Cross(points, along)) * rot;
         Quaternion off = rot * Quaternion.Inverse(d.low.rotation * d.wrist);
         float twist = 2 * Mathf.Atan2(off.x * along.x + off.y * along.y + off.z * along.z, off.w) * Mathf.Rad2Deg;
         twist = Mathf.Clamp(Mathf.DeltaAngle(0, twist), -150, 150);

@@ -41,7 +41,7 @@ Shader "Hidden/Axe/Film"
         c += tex2D(_Rays, i.uv).r * _SunTint;
         half l = dot(c, half3(.3, .59, .11));
         // cool shadows, warm light, a little more colour
-        c = lerp(l.xxx, c, 1.12) * lerp(half3(.95, 1.0, 1.06), half3(1.04, 1.0, .95), saturate(l * 1.6));
+        c = lerp(l.xxx, c, .98) * lerp(half3(.95, 1.0, 1.06), half3(1.04, 1.0, .95), saturate(l * 1.6));
         c = max(c, 0) * _Expose;
         c = saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
         float2 p = i.uv - .5;

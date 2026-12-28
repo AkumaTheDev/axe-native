@@ -23,12 +23,13 @@ Shader "Axe/Wet"
             half4 t = tex2D(_MainTex, i.uv_MainTex);
             half a = saturate((t.a - .5) / max(fwidth(t.a), .0001) + .5);
             clip(a - .05);
-            half3 n = half3(t.rg * 2 - 1, 0);
+            half3 n = half3((t.rg * 2 - 1) * .55, 0);
             n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
-            o.Albedo = _Color.rgb * (.66 + .34 * t.b);
+            o.Albedo = _Color.rgb * (.82 + .18 * t.b);
             o.Emission = _Color.rgb * .05;
             o.Normal = n;
-            o.Smoothness = .86;
+            o.Smoothness = .74;
+            o.Occlusion = .45;
             o.Alpha = a;
         }
         ENDCG
