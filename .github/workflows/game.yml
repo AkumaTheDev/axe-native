@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['unity/**', 'ci/**', '.github/workflows/game.yml']
-concurrency: { group: 'game-${{ github.event_name }}', cancel-in-progress: false }
+concurrency: { group: game, cancel-in-progress: false }
 permissions: { contents: write }
 env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0' }
 jobs:
@@ -13,10 +13,8 @@ jobs:
     timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
-      - name: Make room
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / | tail -1
       - name: Get Unity
-        run: docker pull -q $IMAGE
+        run: df -h / | tail -1; (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL &) ; docker pull -q $IMAGE; df -h / | tail -1
       - name: Check the code
         run: docker run --rm -v "$PWD:/work" $IMAGE bash /work/ci/compile.sh
       - name: Check the signing
@@ -29,22 +27,23 @@ jobs:
       - name: Check the movement
         env: { KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}' }
         run: bash ci/move.sh && python3 ci/move_test.py
-      # A build only runs when it is started by hand: the sign-in page goes to the owner's phone, no password is stored.
+      # Every push is built, checked, photographed and, if all is well, released; the game then offers the update by itself.
       - uses: actions/cache@v4
-        if: github.event_name == 'workflow_dispatch'
         with: { path: unity/Library, key: 'lib-6000.3.31-${{ github.run_number }}', restore-keys: lib-6000.3.31- }
       - name: Build
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           BUILD_NUMBER: ${{ github.run_number }}
+          UNITY_SESSION: ${{ secrets.UNITY_SESSION }}
+          # started by a push, nobody is waiting to sign in
+          ASK: ${{ github.event_name == 'push' && 'no' || 'yes' }}
         run: bash ci/host.sh
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         with: { name: check, path: out, retention-days: 5 }
       - name: Publish
-        if: github.event_name == 'workflow_dispatch'
+        if: hashFiles('out/schizo-axe.apk') != ''
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh release create "build-${{ github.run_number }}" out/schizo-axe.apk out/shots/0*.jpg --title "Schizo Axe build ${{ github.run_number }}" --notes "Download schizo-axe.apk and open it to install."

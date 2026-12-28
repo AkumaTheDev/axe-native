@@ -4,6 +4,6 @@ cd /work; rm -rf out/*; mkdir -p out/shots; export SHOTS=/work/out/shots APK=/wo
 xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -quit -force-glcore -buildTarget Android -projectPath /work/unity -executeMethod Build.All -logFile /tmp/unity.log > /dev/null 2>&1; X=$?
 sed -E "s/${KEYSTORE_PASS:-none}/***/g" /tmp/unity.log | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+/(email)/g; /[Ll]icens|[Aa]ccess.?[Tt]oken|[Ss]erial/d' > out/unity.log
 grep -E '^AXE|error CS|Shader error|Exception:|BuildFailed' out/unity.log | sort -u | head -60
-[ $X = 3 ] && echo "pictures ready to look at"
+[ $X = 3 ] && { echo "pictures ready to look at"; chmod -R a+rwX out unity; exit 3; }
 if [ $X = 0 ] && [ -s "$APK" ]; then bash ci/sign.sh "$APK" 2>&1 | tee out/sign.log; X=${PIPESTATUS[0]}; else X=1; fi
 ls -la out; chmod -R a+rwX out unity; exit $X

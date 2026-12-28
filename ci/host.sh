@@ -6,7 +6,8 @@ gh release view signin > /dev/null 2>&1 || gh release create signin --draft --ti
 say(){ gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) $1" > /dev/null; }
 gh release edit signin --draft --notes - > /dev/null
 bash ci/move.sh || exit 1
-docker run -d --name game -v "$PWD:/work" -v "$K:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_PASS -e BUILD_NUMBER "$IMAGE" bash /work/ci/build.sh > /dev/null || exit 1
+mkdir -p "$RUNNER_TEMP/sess"; [ "$UNITY_SESSION" ] && printf '%s' "$UNITY_SESSION" | base64 -d | xz -d | tar x -C "$RUNNER_TEMP/sess"
+docker run -d --name game -v "$PWD:/work" -v "$K:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -v "$RUNNER_TEMP/sess:/sess:ro" -e ASK -e KEYSTORE_PASS -e BUILD_NUMBER "$IMAGE" bash /work/ci/build.sh > /dev/null || exit 1
 docker logs -f game & last=
 while [ "$(docker inspect -f '{{.State.Running}}' game)" = true ]; do
   now=$(cat "$K/url" 2> /dev/null)

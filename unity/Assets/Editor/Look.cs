@@ -14,6 +14,9 @@ public static partial class Build
     const float Tick = 1f / 60;
 
     static float face;
+    // what would make a build not worth releasing
+    static readonly List<string> wrong = new List<string>();
+    static void Need(bool good, string what) { if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
 
     // some steps of the real movement with everything on top, as in the game: the stick ahead by this much, and the buttons
     static void Play(int steps, float stick = 0, bool sprint = false, bool jump = false, bool swing = false, Action<int> each = null)
@@ -146,6 +149,7 @@ public static partial class Build
                 }
             }
             Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most");
+            Need(n > 0 && sum / Mathf.Max(1, n) < 15, "feet off the ground: " + clip);
         }
         Stand(-5.6f, 1.3f, 67);
         Play(40);
@@ -216,6 +220,7 @@ public static partial class Build
             if (Physics.Raycast(from, to - from, out var h, 9, Feet.World)) { paint.Hit(h, (to - from).normalized); hits++; }
         }
         Debug.Log("AXE paint landed " + hits + " of 21");
+        Need(hits > 17, "paint does not land");
         Shot("22-paint", mid + side * 1.5f + Vector3.up * .15f, mid - Vector3.up * .15f, 50);
 
         // jump and jetpack
@@ -232,6 +237,7 @@ public static partial class Build
         Play(10);
         Play(70, 1, false, true);
         Debug.Log($"AXE jetpack: {t.position.y - ground:0.0} m up after {70 * Tick:0.0} s, burning {him.flight.thrust}");
+        Need(t.position.y - ground > 1.5f, "the jetpack does not lift him");
         Shot("24-fly", 1.9f, .6f, -1.3f, .75f);
         Close("25-pack", t.position + Vector3.up * .7f, .25f, .25f, -1.4f, 40);
         him.jet.Burn(false, 9);
@@ -261,6 +267,7 @@ public static partial class Build
             }
             Vector3 hip = done ? him.doll.Pelvis.position : Vector3.zero;
             Debug.Log($"AXE ragdoll {k}: {(done ? "stood up" : "STILL DOWN")} after {n} ticks,{path}; fastest part {fastest:0.0} m/s, lowest part {low:0.00} m, hips {hip.y - H(hip.x, hip.z):0.00} m up when done");
+            Need(done, "the ragdoll does not get up");
             if (!done) { him.Step(true); }
             him.Stand(out var at, out float yaw);
             face = yaw;

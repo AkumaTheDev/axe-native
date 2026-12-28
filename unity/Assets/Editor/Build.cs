@@ -32,6 +32,7 @@ public static partial class Build
             Look();
             // first only the pictures and checks are looked at; the app follows once they are right (ci/stage)
             if (File.ReadAllText("../ci/stage").Trim() != "app") { Debug.Log("AXE looked, not building the app yet"); EditorApplication.Exit(3); return; }
+            if (wrong.Count > 0) throw new Exception("not released: " + string.Join("; ", wrong));
             App();
         }
         catch (Exception e)
