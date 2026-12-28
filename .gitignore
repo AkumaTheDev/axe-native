@@ -1,0 +1,5 @@
+source/
+page/
+renders/*
+!renders/forest-test-1.png
+__pycache__/
