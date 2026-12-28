@@ -49,7 +49,7 @@ public class Body : MonoBehaviour
         if (feet != null) return;
         bones = skin.bones;
         binds = skin.sharedMesh.bindposes;
-        feet = new Feet(model, blobs);
+        feet = new Feet(model, blobs, Rest);
         wear = new Wear(model, Rest);
         float[] z = null;
         if (heights) { z = new float[heights.bytes.Length / 4]; System.Buffer.BlockCopy(heights.bytes, 0, z, 0, z.Length * 4); }
@@ -119,6 +119,8 @@ public class Body : MonoBehaviour
         if (!Down)
         {
             wear.Put(moves);
+            if (!armed) wear.Carry(moves);
+            feet.Plant(moves, dt);
             feet.Shade();
             arms.Aim(dt, armed, transform, look, sim, gun);
             if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);

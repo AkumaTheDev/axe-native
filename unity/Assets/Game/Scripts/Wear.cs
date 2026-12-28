@@ -46,6 +46,20 @@ public class Wear
     public Vector3 Ankle(int side) => foot[side].position;
     public Vector3 Ball(int side) => toe[side].position;
 
+    // 00 runs with empty hands and pumps its fists up to the chin; his right hand has an axe in it, which went through his
+    // face. That elbow opens past here only a little, so he runs with the axe low and ahead of him.
+    const float Bend = 30, Give = .12f;
+    public void Carry(Moves m)
+    {
+        Quaternion torso = m.Turn(Moves.Torso), f = m.Turn(Moves.Forearm[1]);
+        Vector3 down = -(torso * Vector3.up), way = f * Vector3.down;
+        float angle = Vector3.Angle(down, way);
+        if (angle <= Bend || angle > 175) return;
+        Quaternion less = Quaternion.AngleAxis(-(angle - Bend) * (1 - Give), Vector3.Cross(down, way));
+        fore[1].rotation = less * fore[1].rotation;
+        hand[1].rotation = less * m.Turn(Moves.Hand[1]) * straight[hand[1]];
+    }
+
     public void Put(Moves m)
     {
         foreach (var s in still) s.Key.localRotation = s.Value;

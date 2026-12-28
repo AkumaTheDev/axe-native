@@ -38,6 +38,38 @@ public static partial class Build
         }
     }
 
+    // how many points of the axe are inside his head (a ball as wide as his skull, from its back)
+    static Vector3 skull;
+    static float skullSize;
+    static int InFace()
+    {
+        Transform head = Ik.Find(him.model, "head");
+        Quaternion turn = Quaternion.Inverse(him.moves.Turn(Moves.Head));
+        if (skullSize == 0)
+        {
+            var mesh = him.skin.sharedMesh;
+            int bone = Array.IndexOf(him.skin.bones, head);
+            var b = new Bounds();
+            bool any = false;
+            Matrix4x4 to = head.localToWorldMatrix * mesh.bindposes[bone];
+            Vector3[] v = mesh.vertices;
+            BoneWeight[] w = mesh.boneWeights;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (w[i].boneIndex0 != bone) continue;
+                Vector3 p = turn * (to.MultiplyPoint3x4(v[i]) - head.position);
+                if (any) b.Encapsulate(p); else { b = new Bounds(p, Vector3.zero); any = true; }
+            }
+            skullSize = Mathf.Min(b.extents.x, b.extents.y) * .9f;
+            skull = new Vector3(b.center.x, b.center.y, b.min.z + b.extents.x);
+            Debug.Log($"AXE head {b.size} round {b.center}, checked as a ball of {skullSize:0.00}");
+        }
+        int n = 0;
+        foreach (var v in him.axe.GetComponent<MeshFilter>().sharedMesh.vertices)
+            if ((turn * (him.axe.TransformPoint(v) - head.position) - skull).magnitude < skullSize) n++;
+        return n;
+    }
+
     static void Stand(float x, float z, float yaw)
     {
         face = yaw;
@@ -125,7 +157,8 @@ public static partial class Build
         foreach (string clip in new[] { "stand", "walk", "jog", "sprint" })
         {
             float worst = 0, sum = 0, deep = 0, slide = 0;
-            int n = 0;
+            int n = 0, face = 0;
+            float lift = 0;
             for (int s = 0; s < 6; s++)
             {
                 Stand(-9 + s * 3.4f, s * 2.7f - 7, s * 67);
@@ -135,6 +168,7 @@ public static partial class Build
                 for (int k = 0; k < 60; k++)
                 {
                     Play(1, stick, clip == "sprint");
+                    if (k % 4 == 0) face = Mathf.Max(face, InFace());
                     for (int i = 0; i < 2; i++)
                     {
                         if (!him.moves.Planted(i)) { was[i] = null; continue; }
@@ -145,11 +179,13 @@ public static partial class Build
                         was[i] = ball;
                         if (g > 900) continue;
                         worst = Mathf.Max(worst, g); deep = Mathf.Min(deep, g); sum += Mathf.Abs(g); n++;
+                        if (clip == "stand") lift = Mathf.Max(lift, him.feet.SoleLift(i) * 1000);
                     }
                 }
             }
-            Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most");
-            Need(n > 0 && sum / Mathf.Max(1, n) < 15, "feet off the ground: " + clip);
+            Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most{(clip == "stand" ? $", heel or ball at most {lift:0.0} up" : "")}; {face} points of the axe in his head");
+            Need(face == 0, "the axe goes through his head: " + clip);
+            Need(n > 0 && sum / Mathf.Max(1, n) < 6, "feet off the ground: " + clip);
         }
         Stand(-5.6f, 1.3f, 67);
         Play(40);
@@ -158,7 +194,7 @@ public static partial class Build
         Play(60, .56f);
         Shot("11-walk", -2.4f, 1.1f, .5f, .8f);
         Play(50, 1);
-        Shot("11-jog", -2.4f, 1.1f, .5f, .8f);
+        Shot("11-jog", 1.5f, 1, 1.9f, .8f);
         for (int k = 0; k < 5; k++) { Play(k == 0 ? 50 : 4, 1, true); Shot($"12-sprint-{k}", -2.2f, .9f, .4f, .75f, 40, 480, 444); }
         Shot("11-run", -2.4f, 1.1f, .5f, .8f);
         Shot("12-run-back", .5f, 1.4f, -2.2f, .9f);
@@ -166,7 +202,7 @@ public static partial class Build
         // the swing, both ways, at its four key places
         for (int c = 0; c < 2; c++)
         {
-            Stand(0, 0, 0);
+            if (c == 0) Stand(0, 0, 0); else Play(60);
             var s = him.swing;
             int step = 0, name = 0;
             float bend = 0;
