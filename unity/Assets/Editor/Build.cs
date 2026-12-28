@@ -13,7 +13,7 @@ using Random = UnityEngine.Random;
 // Puts the whole game together from code, takes check pictures, then builds the Android app.
 public static class Build
 {
-    const string G = "Assets/Game/", Out = "Assets/Game/Made/", ScenePath = Out + "Forest.unity";
+    const string G = "Assets/Game/", Out = "Assets/Game/Made/", ScenePath = G + "Forest.unity";
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     static readonly Color Mist = new Color(.76f, .64f, .47f);
     static Transform world;
@@ -37,6 +37,18 @@ public static class Build
         }
     }
 
+    // Unity's own build servers call this first, then build the app themselves
+    public static void Cloud()
+    {
+        AssetDatabase.Refresh();
+        Directory.CreateDirectory(Out);
+        Settings();
+        MakeScene();
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        AssetDatabase.SaveAssets();
+        Debug.Log("AXE ready for the app build");
+    }
+
     static void Settings()
     {
         var and = NamedBuildTarget.Android;
@@ -48,7 +60,7 @@ public static class Build
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.gpuSkinning = true;
-        int n = int.TryParse(Environment.GetEnvironmentVariable("BUILD_NUMBER"), out int k) ? k : 1;
+        int n = int.TryParse(Environment.GetEnvironmentVariable("BUILD_NUMBER") ?? Environment.GetEnvironmentVariable("UCB_BUILD_NUMBER"), out int k) ? k : 1;
         PlayerSettings.Android.bundleVersionCode = n;
         PlayerSettings.bundleVersion = "0." + n;
         var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
