@@ -4,6 +4,8 @@ using UnityEngine;
 public static class Sfx
 {
     const int Rate = 44100;
+    // all sound is off until it is made properly
+    public const bool On = false;
     static AudioClip pop, click, splat, chop, whoosh, crash, thud, step, roar;
     static AudioSource near;
 
@@ -62,6 +64,7 @@ public static class Sfx
 
     static void Play(AudioClip c, float volume, float jitter = .05f)
     {
+        if (!On) return;
         near.pitch = 1 + (Random.value * 2 - 1) * jitter;
         near.PlayOneShot(c, volume);
     }

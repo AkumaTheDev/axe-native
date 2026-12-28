@@ -22,6 +22,8 @@ public class Jet : MonoBehaviour
         glow.enabled = burn > 0;
         glow.intensity = burn * (2.2f + .5f * Mathf.Sin(Time.time * 61));
         if (!Application.isPlaying) return;
+        Smoke(dt);
+        if (!Sfx.On) return;
         if (!roar)
         {
             roar = gameObject.AddComponent<AudioSource>();
@@ -33,6 +35,10 @@ public class Jet : MonoBehaviour
         roar.pitch = .9f + .15f * burn;
         if (burn > 0 && !roar.isPlaying) roar.Play();
         if (burn == 0 && roar.isPlaying) roar.Stop();
+    }
+
+    void Smoke(float dt)
+    {
         for (spare += burn * dt * 46; spare >= 1; spare--)
         {
             Transform f = flames[Random.Range(0, flames.Length)];
