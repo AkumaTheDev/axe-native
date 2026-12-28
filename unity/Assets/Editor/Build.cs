@@ -295,7 +295,7 @@ public static class Build
         Debug.Log($"AXE hero size {b.size} feet {b.min.y - p.transform.position.y:0.00} toes {toes} meshes {string.Join(",", rs.Select(r => r.name))}");
         if (b.size.y < 1.2f || b.size.y > 2.2f) throw new Exception("hero is the wrong size " + b.size);
         foreach (var s in m.GetComponentsInChildren<SkinnedMeshRenderer>()) s.updateWhenOffscreen = true;
-        var anim = m.GetComponent<Animator>() ?? m.AddComponent<Animator>();
+        if (!m.TryGetComponent(out Animator anim)) anim = m.AddComponent<Animator>();
         anim.runtimeAnimatorController = Moves(out _);
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
