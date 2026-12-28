@@ -1,5 +1,5 @@
-# Schizo forest, look test 1
+# SchizoAxe in the forest
 
-![Schizo in the forest](renders/forest-test-1.png)
+![SchizoAxe in the forest](renders/schizoaxe-forest.png)
 
-Still picture made with headless Blender and Python on the phone. Not gameplay yet.
+A frame from the walk and axe swing clip, made with headless Blender and Python on the phone. Not gameplay yet.

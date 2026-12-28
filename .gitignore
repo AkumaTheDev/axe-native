@@ -1,5 +1,5 @@
 source/
 page/
 renders/*
-!renders/forest-test-1.png
+!renders/schizoaxe-*
 __pycache__/
