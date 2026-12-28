@@ -38,7 +38,7 @@ public static partial class Build
         }
     }
 
-    // how many points of the axe are inside his head (a ball as wide as his skull, from its back)
+    // how many points of the axe are inside his head (a ball as wide as his skull, from its back) or his body
     static Vector3 skull;
     static float skullSize;
     static int InFace()
@@ -65,8 +65,13 @@ public static partial class Build
             Debug.Log($"AXE head {b.size} round {b.center}, checked as a ball of {skullSize:0.00}");
         }
         int n = 0;
+        Vector3 hip = Ik.Find(him.model, "hips").position, spine = Ik.Find(him.model, "neck").position - hip;
         foreach (var v in him.axe.GetComponent<MeshFilter>().sharedMesh.vertices)
-            if ((turn * (him.axe.TransformPoint(v) - head.position) - skull).magnitude < skullSize) n++;
+        {
+            Vector3 p = him.axe.TransformPoint(v), q = p - hip;
+            q -= spine * Mathf.Clamp01(Vector3.Dot(q, spine) / spine.sqrMagnitude);
+            if ((turn * (p - head.position) - skull).magnitude < skullSize || q.magnitude < .08f) n++;
+        }
         return n;
     }
 
@@ -168,7 +173,7 @@ public static partial class Build
                 for (int k = 0; k < 60; k++)
                 {
                     Play(1, stick, clip == "sprint");
-                    if (k % 4 == 0) face = Mathf.Max(face, InFace());
+                    if (k % 2 == 0) face = Mathf.Max(face, InFace());
                     for (int i = 0; i < 2; i++)
                     {
                         if (!him.moves.Planted(i)) { was[i] = null; continue; }
@@ -183,8 +188,8 @@ public static partial class Build
                     }
                 }
             }
-            Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most{(clip == "stand" ? $", heel or ball at most {lift:0.0} up" : "")}; {face} points of the axe in his head");
-            Need(face == 0, "the axe goes through his head: " + clip);
+            Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most{(clip == "stand" ? $", heel or ball at most {lift:0.0} up" : "")}; {face} points of the axe in him");
+            Need(face == 0, "the axe goes through him: " + clip);
             Need(n > 0 && sum / Mathf.Max(1, n) < 6, "feet off the ground: " + clip);
         }
         Stand(-5.6f, 1.3f, 67);

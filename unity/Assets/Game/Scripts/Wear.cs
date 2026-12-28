@@ -46,18 +46,21 @@ public class Wear
     public Vector3 Ankle(int side) => foot[side].position;
     public Vector3 Ball(int side) => toe[side].position;
 
-    // 00 runs with empty hands and pumps its fists up to the chin; his right hand has an axe in it, which went through his
-    // face. That elbow opens past here only a little, so he runs with the axe low and ahead of him.
-    const float Bend = 30, Give = .12f;
+    // 00 runs with empty hands: its fists pump up to the chin and across the chest. His right hand has an axe in it, which went
+    // through his face and body. That arm keeps 00's swing forward and back but not the turn inwards, and the elbow opens only
+    // a little past here, so the axe stays low, beside him and pointing ahead.
+    const float Bend = 30, Give = .12f, BackMost = -25, Out = 7;
     public void Carry(Moves m)
     {
-        Quaternion torso = m.Turn(Moves.Torso), f = m.Turn(Moves.Forearm[1]);
-        Vector3 down = -(torso * Vector3.up), way = f * Vector3.down;
-        float angle = Vector3.Angle(down, way);
-        if (angle <= Bend || angle > 175) return;
-        Quaternion less = Quaternion.AngleAxis(-(angle - Bend) * (1 - Give), Vector3.Cross(down, way));
-        fore[1].rotation = less * fore[1].rotation;
-        hand[1].rotation = less * m.Turn(Moves.Hand[1]) * straight[hand[1]];
+        Quaternion torso = m.Turn(Moves.Torso), un = Quaternion.Inverse(torso);
+        Vector3 u = un * m.Turn(Moves.UpperArm[1]) * Vector3.down, f = un * m.Turn(Moves.Forearm[1]) * Vector3.down;
+        Quaternion Swung(float pitch, float side) => torso * Quaternion.AngleAxis(side, Vector3.forward) * Quaternion.AngleAxis(-pitch, Vector3.right);
+        float up = Mathf.Atan2(u.z, -u.y) * Mathf.Rad2Deg, low = Mathf.Atan2(f.z, -f.y) * Mathf.Rad2Deg;
+        if (low < -120) low += 360;
+        low = low > Bend ? Bend + (low - Bend) * Give : Mathf.Max(low, BackMost);
+        arm[1].rotation = Swung(up, Mathf.Max(Out, Mathf.Asin(Mathf.Clamp(u.x, -1, 1)) * Mathf.Rad2Deg)) * straight[arm[1]];
+        fore[1].rotation = Swung(low, Out) * straight[fore[1]];
+        hand[1].rotation = Swung(low, Out) * straight[hand[1]];
     }
 
     public void Put(Moves m)
