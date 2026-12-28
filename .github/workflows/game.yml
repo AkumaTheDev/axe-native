@@ -1,0 +1,46 @@
+name: Build the game
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['unity/**', 'ci/**', '.github/workflows/game.yml']
+concurrency: { group: game, cancel-in-progress: false }
+permissions: { contents: write }
+env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0' }
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / | tail -1
+      - name: Get Unity
+        run: docker pull -q $IMAGE
+      - name: Check the code
+        run: docker run --rm -v "$PWD:/work" $IMAGE bash /work/ci/compile.sh
+      - name: Is the Unity account set up?
+        id: acc
+        env: { E: '${{ secrets.UNITY_EMAIL }}', P: '${{ secrets.UNITY_PASSWORD }}' }
+        run: if [ -n "$E" ] && [ -n "$P" ]; then echo ok=1 >> $GITHUB_OUTPUT; else echo "::notice::Code checked. UNITY_EMAIL and UNITY_PASSWORD are not set yet, so no app was built."; fi
+      - uses: actions/cache@v4
+        if: steps.acc.outputs.ok
+        with: { path: unity/Library, key: 'lib-6000.3.31-${{ github.run_number }}', restore-keys: lib-6000.3.31- }
+      - name: Build
+        if: steps.acc.outputs.ok
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/axe.p12"
+          docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_FILE=/axe.p12 -e UNITY_EMAIL -e UNITY_PASSWORD -e KEYSTORE_PASS -e BUILD_NUMBER $IMAGE bash /work/ci/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.acc.outputs.ok
+        with: { name: check, path: out, retention-days: 5 }
+      - name: Publish
+        if: steps.acc.outputs.ok
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "build-${{ github.run_number }}" out/schizo-axe.apk out/shots/*.png --title "Schizo Axe build ${{ github.run_number }}" --notes "Download schizo-axe.apk and open it to install."

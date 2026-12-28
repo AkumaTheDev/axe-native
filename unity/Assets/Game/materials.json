@@ -1,0 +1,32 @@
+{
+ "boulder_01": {
+  "leaf": false
+ },
+ "dead_tree_trunk": {
+  "leaf": false
+ },
+ "rock_moss_set_01": {
+  "leaf": false
+ },
+ "rock_moss_set_02": {
+  "leaf": false
+ },
+ "fern_02": {
+  "leaf": true
+ },
+ "shrub_sorrel_01": {
+  "leaf": true
+ },
+ "fir_sapling_twigs": {
+  "leaf": true
+ },
+ "fir_sapling_branches": {
+  "leaf": false
+ },
+ "bark": {
+  "leaf": false
+ },
+ "ground": {
+  "leaf": false
+ }
+}

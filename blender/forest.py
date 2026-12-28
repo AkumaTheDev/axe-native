@@ -93,7 +93,7 @@ def scenery():
         if math.hypot(x,y)>.22 and y<3: put(random.choice(sor),x,y,random.uniform(1.2,2.4),tilt=.2)
 if not ANIM: scenery()
 # character: SchizoAxe with the axe, walking up and then swinging
-with bpy.data.libraries.load(R+'source/hero.blend') as (src,dst): dst.objects=[n for n in src.objects]
+with bpy.data.libraries.load(R+'source/hero_game.blend') as (src,dst): dst.objects=[n for n in src.objects]
 for o in dst.objects:
     if o: C.objects.link(o)
 arm=next(o for o in dst.objects if o.type=='ARMATURE');hero=[o for o in dst.objects if o.type=='MESH'];ax=next(o for o in hero if o.name.startswith('AXE'))
@@ -168,8 +168,9 @@ if ANIM:
         for n in(m.node_tree.nodes if m.node_tree else []):
             if n.type=='BSDF_PRINCIPLED': n.inputs['Subsurface Weight'].default_value=0
     f0,f1,st=map(int,ANIM.split(':')[1:]);S.render.film_transparent=True;bpy.data.objects['ground'].is_shadow_catcher=True;S.render.use_persistent_data=True
+    import alive;life=alive.Alive(arm,stage,END,(18,92))
     for fr in range(f0,f1+1,st):
-        if fr<=END and not os.path.exists(f'{OUT}/{fr:04d}.png'): stage(fr);box();finish.render(f'{OUT}/{fr:04d}.png',plate=OUT+'/plate.npy')
+        if fr<=END and not os.path.exists(f'{OUT}/{fr:04d}.png'): stage(fr);life.apply(fr);box();finish.render(f'{OUT}/{fr:04d}.png',plate=OUT+'/plate.npy')
 elif PLATE:
     for o in hero: o.hide_render=True
     finish.render(OUT+'/plate.png',save=OUT+'/plate.npy')

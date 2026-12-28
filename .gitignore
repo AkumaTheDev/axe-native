@@ -3,3 +3,10 @@ page/
 renders/*
 !renders/schizoaxe-*
 __pycache__/
+unity/Library/
+unity/Temp/
+unity/Logs/
+unity/UserSettings/
+unity/obj/
+unity/Assets/Game/Made/
+out/
