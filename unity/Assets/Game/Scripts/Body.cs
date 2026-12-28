@@ -11,12 +11,14 @@ public class Body : MonoBehaviour
     public Transform[] blobs;
     [System.NonSerialized] public GunSim sim = new GunSim();
     [System.NonSerialized] public bool armed;
-    public readonly Flight flight = new Flight(Leg);
-    public readonly Swing swing = new Swing(Leg);
+    public TextAsset heights;
+    public Moves moves;
+    Wear wear;
+    public readonly Flight flight = new Flight();
+    public readonly Swing swing = new Swing(Mathf.Sqrt(Leg / 9.81f));
     // how far a cut is tipped to meet the notch in a trunk
     [System.NonSerialized] public float down;
-    public const float Leg = .56f;
-    Air air;
+    public const float Leg = .589f;
     [System.NonSerialized] public Vector3 look = Vector3.forward;
     public Feet feet;
     public Arms arms;
@@ -47,8 +49,12 @@ public class Body : MonoBehaviour
         if (feet != null) return;
         bones = skin.bones;
         binds = skin.sharedMesh.bindposes;
-        feet = new Feet(transform, model, blobs);
-        air = new Air(model);
+        feet = new Feet(model, blobs);
+        wear = new Wear(model, Rest);
+        float[] z = null;
+        if (heights) { z = new float[heights.bytes.Length / 4]; System.Buffer.BlockCopy(heights.bytes, 0, z, 0, z.Length * 4); }
+        moves = new Moves(wear.lengths, z);
+        moves.Place(transform.position, transform.eulerAngles.y);
         // every skin point in the T shape, with the bone that moves it most
         var flesh = new List<KeyValuePair<Transform, Vector3>>();
         Matrix4x4 to = transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
@@ -108,25 +114,14 @@ public class Body : MonoBehaviour
 
     void LateUpdate() { Pose(Time.deltaTime); }
 
-    // the run clip is bent far over: the back straightens and he looks where he runs
-    Transform[] back;
-    void Upright(float w)
-    {
-        back ??= new[] { Ik.Find(model, "spine"), Ik.Find(model, "chest"), Ik.Find(model, "neck"), Ik.Find(model, "head") };
-        float[] by = { -9, -9, -8, -10 };
-        if (w > 0) for (int i = 0; i < 4; i++) Ik.Turn(back[i], transform.right, by[i] * w);
-    }
-
     public void Pose(float dt)
     {
         if (!Down)
         {
-            Upright(flight.Airborne ? 0 : Mathf.InverseLerp(1.4f, 3.4f, flight.across.magnitude));
-            air.Run(dt, flight, transform, armed);
-            feet.Dip = flight.dip;
-            feet.Run(dt, !flight.Airborne);
+            wear.Put(moves);
+            feet.Shade();
             arms.Aim(dt, armed, transform, look, sim, gun);
-            if (!armed) arms.Strike(swing, transform, down);
+            if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();

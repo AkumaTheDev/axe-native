@@ -24,6 +24,7 @@ public static partial class Build
         try
         {
             AssetDatabase.Refresh();
+            Library();
             Directory.CreateDirectory(Out);
             Settings();
             MakeScene();
@@ -50,6 +51,22 @@ public static partial class Build
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("AXE ready for the app build");
+    }
+
+    // 00's movement: one copy for the phone, one for these check pictures (ci/move.sh unpacks them)
+    static void Library()
+    {
+        foreach (string path in new[] { "Assets/Plugins/Android/arm64-v8a/libaxemove.so", "Assets/Plugins/x86_64/libaxemove.so" })
+        {
+            var p = AssetImporter.GetAtPath(path) as PluginImporter ?? throw new Exception("no " + path);
+            bool phone = path.Contains("arm64");
+            p.SetCompatibleWithAnyPlatform(false);
+            p.SetCompatibleWithPlatform(BuildTarget.Android, phone);
+            p.SetCompatibleWithEditor(!phone);
+            if (phone) p.SetPlatformData(BuildTarget.Android, "CPU", "ARM64");
+            else { p.SetEditorData("OS", "Linux"); p.SetEditorData("CPU", "x86_64"); }
+            p.SaveAndReimport();
+        }
     }
 
     static void Settings()

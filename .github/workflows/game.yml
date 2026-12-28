@@ -26,6 +26,9 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/axe.p12"
           docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_PASS $IMAGE bash /work/ci/sign.sh test
+      - name: Check the movement
+        env: { KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}' }
+        run: bash ci/move.sh && python3 ci/move_test.py
       # A build only runs when it is started by hand: the sign-in page goes to the owner's phone, no password is stored.
       - uses: actions/cache@v4
         if: github.event_name == 'workflow_dispatch'

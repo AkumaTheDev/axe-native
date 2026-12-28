@@ -79,26 +79,16 @@ public class Arms
         if (armed && hold > 0) hands.Close(1, onGrip, hold);
     }
 
-    // 00's swing over the walk's arm and trunk; down: degrees the cut is tipped to meet something low
-    public void Strike(Swing s, Transform root, float down)
+    // 00's swing for the arm, fitted to his own grip (00's movement turns the trunk); down: degrees the cut is tipped to meet something low
+    public void Strike(Swing s, Transform root, Quaternion chestTurn, float down)
     {
         if (!s.On) return;
-        s.Trunk(out var trunk, out float lean, out float off, out _);
-        Quaternion turn = Quaternion.AngleAxis(trunk.y * Mathf.Rad2Deg, Vector3.up);
-        Vector3 right = turn * root.right;
-        foreach (var b in spine)
-        {
-            Ik.Turn(b, Vector3.up, trunk.y * Mathf.Rad2Deg / 3);
-            Ik.Turn(b, right, (trunk.x + lean) * Mathf.Rad2Deg / 3);
-        }
-        // he keeps looking where he cuts
-        Ik.Turn(neck, Vector3.up, -trunk.y * Mathf.Rad2Deg * .4f);
-        Ik.Turn(head, Vector3.up, -trunk.y * Mathf.Rad2Deg * .4f);
-        Ik.Turn(offArm, right, off * Mathf.Rad2Deg);
         s.Now(out float at, out float w);
         if (w <= 0) return;
         Swing.Place(at, s.chop, hands.ArmLength(1), down, out var hand, out var handle, out var edge, out var elbow);
-        Quaternion chest = turn * root.rotation;
+        // the cut goes the way his chest is turned, level with the ground
+        Vector3 front = Vector3.ProjectOnPlane(chestTurn * Vector3.forward, Vector3.up);
+        Quaternion chest = front.sqrMagnitude > .01f ? Quaternion.LookRotation(front) : root.rotation;
         Vector3 W(Vector3 v) => chest * new Vector3(-v.y, v.z, v.x);
         Quaternion rot = Quaternion.LookRotation(W(handle), W(edge)) * Quaternion.Inverse(Quaternion.LookRotation(axeHandle, axeEdge));
         hands.Reach(1, hands.Shoulder(1).position + W(hand), rot, W(elbow), w);

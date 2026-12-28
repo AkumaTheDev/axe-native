@@ -10,3 +10,5 @@ unity/UserSettings/
 unity/obj/
 unity/Assets/Game/Made/
 out/
+unity/Assets/Plugins/Android/arm64-v8a*
+unity/Assets/Plugins/x86_64*

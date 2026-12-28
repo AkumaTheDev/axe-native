@@ -11,38 +11,36 @@ public static partial class Build
     static Camera eye;
     static Body him;
     static Alive alive;
-    static Dictionary<string, AnimationClip> clips;
     const float Tick = 1f / 60;
 
-    // some steps of an animation with everything on top, as in the game
-    static void Play(string clip, float from, int steps, float speed = 0, Action<int> each = null)
+    static float face;
+
+    // some steps of the real movement with everything on top, as in the game: the stick ahead by this much, and the buttons
+    static void Play(int steps, float stick = 0, bool sprint = false, bool jump = false, bool swing = false, Action<int> each = null)
     {
         for (int i = 0; i < steps; i++)
         {
             each?.Invoke(i);
-            him.flight.across = him.transform.forward * speed;
-            if (speed != 0)
+            if (!him.Down)
             {
-                him.transform.position += him.transform.forward * (speed * Tick);
-                Drop();
+                him.moves.Ask(new Vector2(0, stick), face, 0, sprint, him.armed, jump, swing, 16.5f);
+                him.moves.Step(Tick);
+                him.flight.Read(him.moves);
+                him.swing.Read(him.moves, out _);
+                him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
             }
             Physics.SyncTransforms();
-            clips[clip].SampleAnimation(alive.gameObject, Mathf.Repeat(from + i * Tick, clips[clip].length));
             him.Pose(Tick);
             alive.Swing(Tick);
         }
     }
 
-    static void Drop()
-    {
-        Vector3 p = him.transform.position;
-        if (Physics.Raycast(p + Vector3.up * .6f, Vector3.down, out var h, 5, Feet.World)) him.transform.position = h.point;
-    }
     static void Stand(float x, float z, float yaw)
     {
-        him.transform.SetPositionAndRotation(At(x, z), Quaternion.Euler(0, yaw, 0));
+        face = yaw;
+        him.moves.Place(new Vector3(x, 0, z), yaw);
+        him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, yaw, 0));
         Physics.SyncTransforms();
-        Drop();
     }
 
     static void Shot(string name, Vector3 from, Vector3 at, float fov = 40, int w = 960, int h = 444)
@@ -102,15 +100,13 @@ public static partial class Build
         eye = Camera.main;
         him = UnityEngine.Object.FindFirstObjectByType<Body>();
         alive = UnityEngine.Object.FindFirstObjectByType<Alive>();
-        clips = Clips();
-        clips["idle"].SampleAnimation(alive.gameObject, 0);
         him.Setup();
         Debug.Log("AXE right hand: " + him.arms.Hands.Map(1));
         Transform t = him.transform;
         Weapon(false);
 
         Stand(0, 0, 0);
-        Play("idle", 0, 40);
+        Play(40);
         Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         Shot("02-front", .9f, 1.1f, 2.4f, .8f);
         Vector3 fist = him.arms.RightHand.position;
@@ -123,28 +119,43 @@ public static partial class Build
         Shot("09-floor", t.position + new Vector3(0, .9f, -1), t.position + new Vector3(1.2f, 0, 2.2f), 52, 1280, 592);
 
         // feet: every sole's gap to the real ground, standing about on slopes and in all moves
-        foreach (string clip in new[] { "idle", "walk", "run" })
+        foreach (string clip in new[] { "stand", "walk", "jog", "sprint" })
         {
-            float worst = 0, sum = 0, deep = 0;
+            float worst = 0, sum = 0, deep = 0, slide = 0;
             int n = 0;
             for (int s = 0; s < 6; s++)
             {
                 Stand(-9 + s * 3.4f, s * 2.7f - 7, s * 67);
-                for (int k = 0; k < 24; k++)
+                float stick = clip == "stand" ? 0 : clip == "walk" ? .56f : 1;
+                Play(40, stick, clip == "sprint");
+                var was = new Vector3?[2];
+                for (int k = 0; k < 60; k++)
                 {
-                    Play(clip, k * .11f, k == 0 ? 30 : 6, clip == "idle" ? 0 : clip == "walk" ? 1.2f : 3.4f);
-                    float g = Mathf.Min(him.feet.SoleGap(0), him.feet.SoleGap(1)) * 1000;
-                    if (g > 900) continue;
-                    worst = Mathf.Max(worst, g); deep = Mathf.Min(deep, g); sum += g; n++;
+                    Play(1, stick, clip == "sprint");
+                    for (int i = 0; i < 2; i++)
+                    {
+                        if (!him.moves.Planted(i)) { was[i] = null; continue; }
+                        // a foot that stands: how far it is off the real ground, and whether it slides
+                        float g = him.feet.SoleGap(i) * 1000;
+                        Vector3 ball = him.arms == null ? Vector3.zero : Ik.Find(him.model, i == 0 ? "toes.L" : "toes.R").position;
+                        if (was[i] is Vector3 w) slide = Mathf.Max(slide, new Vector2(ball.x - w.x, ball.z - w.z).magnitude * 1000);
+                        was[i] = ball;
+                        if (g > 900) continue;
+                        worst = Mathf.Max(worst, g); deep = Mathf.Min(deep, g); sum += Mathf.Abs(g); n++;
+                    }
                 }
             }
-            Debug.Log($"AXE feet {clip}: lower sole {sum / n:0.0} mm off the ground on average, most {worst:0.0}, deepest {deep:0.0}");
+            Debug.Log($"AXE feet {clip}: a standing foot is {sum / Mathf.Max(1, n):0.0} mm from the ground on average, highest {worst:0.0}, deepest {deep:0.0}, slides {slide:0.0} mm in a step at most");
         }
         Stand(-5.6f, 1.3f, 67);
-        Play("idle", 0, 40);
+        Play(40);
         Close("10-feet", t.position + Vector3.up * .08f, .7f, .22f, .5f, 34);
         Stand(0, -6, 0);
-        Play("run", 0, 75, 3.4f);
+        Play(60, .56f);
+        Shot("11-walk", -2.4f, 1.1f, .5f, .8f);
+        Play(50, 1);
+        Shot("11-jog", -2.4f, 1.1f, .5f, .8f);
+        for (int k = 0; k < 5; k++) { Play(k == 0 ? 50 : 4, 1, true); Shot($"12-sprint-{k}", -2.2f, .9f, .4f, .75f, 40, 480, 444); }
         Shot("11-run", -2.4f, 1.1f, .5f, .8f);
         Shot("12-run-back", .5f, 1.4f, -2.2f, .9f);
 
@@ -153,13 +164,13 @@ public static partial class Build
         {
             Stand(0, 0, 0);
             var s = him.swing;
-            s.Press();
             int step = 0, name = 0;
             float bend = 0;
             var stage = Swing.Stage.Rest;
+            Play(1, swing: true);
             do
             {
-                Play("idle", 0, 1, 0, i => s.Step(Tick, out _));
+                Play(1);
                 bend = Mathf.Max(bend, him.arms.Hands.Bend(1));
                 bool end = s.stage != stage;
                 stage = s.stage;
@@ -174,18 +185,18 @@ public static partial class Build
         Stand(0, 0, 0);
         him.look = Vector3.forward;
         him.sim.Draw();
-        Play("idle", 0, 90, 0, i => him.sim.Tick(false, false, false, 0, out _));
+        Play(90, each: i => him.sim.Tick(false, false, false, 0, out _));
         Shot("14-gun-low", .9f, 1.1f, 2.2f, .75f);
-        Play("idle", 0, 70, 0, i => him.sim.Tick(false, true, false, 0, out _));
+        Play(70, each: i => him.sim.Tick(false, true, false, 0, out _));
         Shot("15-gun-aim-front", .9f, 1.1f, 2.0f, .8f);
         Shot("16-gun-aim-side", 2, .9f, .3f, .8f);
         Close("17-gun-grip", him.arms.RightHand.position, .6f, .1f, .35f);
         Close("18-gun-fore", him.arms.Hands.Hand(0).position, -.6f, .05f, .5f);
         Shot("19-gun-camera", t.position + new Vector3(.42f, 1.15f, -1.75f), t.position + new Vector3(.42f, 1.15f, 10), 39, 1280, 592);
-        Play("walk", 0, 60, 1.2f, i => him.sim.Tick(true, true, false, 1.2f, out _));
+        Play(60, .56f, each: i => him.sim.Tick(true, true, false, 1.2f, out _));
         Shot("20-gun-walk", -1.6f, 1.1f, 1.6f, .8f);
         him.sim.mag = 0;
-        Play("idle", 0, 40, 0, i => him.sim.Tick(false, false, i == 0, 0, out _));
+        Play(40, each: i => him.sim.Tick(false, false, i == 0, 0, out _));
         Shot("21-reload", -.9f, 1.2f, 1.7f, .85f);
 
         // paint, on a trunk, a rock and the ground
@@ -210,29 +221,20 @@ public static partial class Build
         // jump and jetpack
         Weapon(false);
         Stand(0, 0, 0);
-        var f = him.flight;
-        float height = 0, ground = t.position.y;
-        void Fly(int ticks, bool hold, Vector3 way)
-        {
-            Play("run", 0, ticks, 0, i =>
-            {
-                f.Button(hold);
-                f.Step(Tick, height <= 0, height, way, way == Vector3.zero ? 0 : 3.4f, 20);
-                if (f.Airborne) height = Mathf.Max(0, height + f.up * Tick);
-                t.position = new Vector3(0, ground + height, 0);
-            });
-        }
-        f.across = Vector3.zero;
-        Fly(20, false, Vector3.forward);
-        Fly(4, true, Vector3.forward);
-        Fly(8, false, Vector3.forward);
-        Shot("23-leap", 2.2f, .9f, .6f, .75f);
-        f.Button(false);
-        Fly(60, true, Vector3.forward);
+        Play(50, 1, true);
+        Play(6, 1, true, true);
+        for (int k = 0; k < 5; k++) { Play(7, 1, true, true); Shot($"23-leap-{k}", 2.2f, .9f, .6f, .75f, 45, 480, 444); }
+        Play(60, 1);
+        Stand(0, 0, 0);
+        Play(20);
+        float ground = t.position.y;
+        Play(4, 0, false, true);
+        Play(10);
+        Play(70, 1, false, true);
+        Debug.Log($"AXE jetpack: {t.position.y - ground:0.0} m up after {70 * Tick:0.0} s, burning {him.flight.thrust}");
         Shot("24-fly", 1.9f, .6f, -1.3f, .75f);
         Close("25-pack", t.position + Vector3.up * .7f, .25f, .25f, -1.4f, 40);
         him.jet.Burn(false, 9);
-        f.stage = Flight.Stage.Ground; f.up = f.dip = f.dipSpeed = 0; f.across = Vector3.zero; f.thrust = false; f.t = 9;
 
         // the ragdoll: knocked down four ways, lies, gets up when asked
         var mode = Physics.simulationMode;
@@ -240,7 +242,7 @@ public static partial class Build
         for (int k = 0; k < 4; k++)
         {
             Stand(k * 1.1f - 1.5f, .4f, k * 90);
-            Play("idle", 0, 5);
+            Play(5);
             Vector3 push = new[] { new Vector3(0, .5f, 3.5f), new Vector3(0, 1, -5), new Vector3(4, 0, 0), new Vector3(1.2f, 0, 1.2f) }[k];
             him.Fall(k == 1 ? t.forward * 3.4f : Vector3.zero, t.rotation * push);
             int n = 0;
@@ -255,14 +257,15 @@ public static partial class Build
                 if (done) break;
                 if (him.Phase != phase) { phase = him.Phase; path += $" {phase}@{n}"; }
                 foreach (var part in him.doll.parts.Values) { fastest = Mathf.Max(fastest, part.body.linearVelocity.magnitude); low = Mathf.Min(low, part.body.worldCenterOfMass.y - H(part.body.position.x, part.body.position.z)); }
-                if (k < 2 && (n == 12 || n == 30 || n == 110 || n == 215 || n == 260)) { Play("idle", 0, 1); Shot($"26-fall{k}-{n:000}", him.doll.Pelvis.position + new Vector3(1.5f, .7f, 1.3f), him.doll.Pelvis.position, 45, 480, 444); }
+                if (k < 2 && (n == 12 || n == 30 || n == 110 || n == 215 || n == 260)) { Play(1); Shot($"26-fall{k}-{n:000}", him.doll.Pelvis.position + new Vector3(1.5f, .7f, 1.3f), him.doll.Pelvis.position, 45, 480, 444); }
             }
             Vector3 hip = done ? him.doll.Pelvis.position : Vector3.zero;
             Debug.Log($"AXE ragdoll {k}: {(done ? "stood up" : "STILL DOWN")} after {n} ticks,{path}; fastest part {fastest:0.0} m/s, lowest part {low:0.00} m, hips {hip.y - H(hip.x, hip.z):0.00} m up when done");
             if (!done) { him.Step(true); }
             him.Stand(out var at, out float yaw);
-            t.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
-            Play("idle", 0, 30);
+            face = yaw;
+            him.moves.Place(at, yaw);
+            Play(30);
             if (k == 0) Shot("27-stood", .9f, 1.1f, 2.4f, .8f, 40, 480, 444);
         }
         Physics.simulationMode = mode;

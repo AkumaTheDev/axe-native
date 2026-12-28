@@ -1,33 +1,12 @@
 using System;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 // Puts the hero together: his moves, body, axe, marker, jetpack, and everything the player script needs.
 public static partial class Build
 {
-    static AnimatorController Moves()
-    {
-        var clips = Clips();
-        Debug.Log("AXE clips " + string.Join(", ", clips.Select(c => $"{c.Key} {c.Value.length:0.00}s")));
-        var a = AnimatorController.CreateAnimatorControllerAtPath(Out + "hero.controller");
-        a.AddParameter("speed", AnimatorControllerParameterType.Float);
-        // forwards, backwards, or nearly still in the air
-        a.AddParameter(new AnimatorControllerParameter { name = "way", type = AnimatorControllerParameterType.Float, defaultFloat = 1 });
-        var move = a.CreateBlendTreeInController("Move", out BlendTree tree);
-        tree.blendParameter = "speed";
-        tree.useAutomaticThresholds = false;
-        tree.AddChild(clips["idle"], 0);
-        tree.AddChild(clips["walk"], 1.2f);
-        tree.AddChild(clips["run"], 3.4f);
-        move.speedParameterActive = true;
-        move.speedParameter = "way";
-        a.layers[0].stateMachine.defaultState = move;
-        return a;
-    }
-
     static System.Collections.Generic.Dictionary<string, AnimationClip> Clips() =>
         AssetDatabase.LoadAllAssetsAtPath(G + "Models/hero.fbx").OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name);
 
@@ -50,19 +29,56 @@ public static partial class Build
         return holder;
     }
 
+    // the real height of the ground, and of the rocks and wood lying on it, for 00's feet: two maps, the second empty where
+    // nothing lies (00's x is z here, its y is -x)
+    static TextAsset Heights()
+    {
+        const int n = global::Moves.GroundSide;
+        const float step = global::Moves.GroundStep, half = (n - 1) * step / 2;
+        var z = new float[2 * n * n];
+        Physics.SyncTransforms();
+        var all = UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None);
+        var ground = all.First(c => c.name == "Ground");
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                z[j * n + i] = ground.Raycast(new Ray(new Vector3(half - j * step, 40, i * step - half), Vector3.down), out var h, 80) ? h.point.y : 0;
+                z[n * n + j * n + i] = float.NaN;
+            }
+        int found = 0;
+        foreach (var c in all)
+        {
+            if (c == ground || c.gameObject.layer == 2 || c.GetComponentInParent<ChopTree>()) continue;
+            var b = c.bounds;
+            int i0 = Mathf.Max(0, Mathf.CeilToInt((b.min.z + half) / step)), i1 = Mathf.Min(n - 1, Mathf.FloorToInt((b.max.z + half) / step));
+            int j0 = Mathf.Max(0, Mathf.CeilToInt((half - b.max.x) / step)), j1 = Mathf.Min(n - 1, Mathf.FloorToInt((half - b.min.x) / step));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                    if (c.Raycast(new Ray(new Vector3(half - j * step, 40, i * step - half), Vector3.down), out var h, 80) && h.point.y > z[j * n + i])
+                    {
+                        int k = n * n + j * n + i;
+                        z[k] = float.IsNaN(z[k]) ? h.point.y : Mathf.Max(z[k], h.point.y);
+                        found++;
+                    }
+        }
+        var bytes = new byte[z.Length * 4];
+        Buffer.BlockCopy(z, 0, bytes, 0, bytes.Length);
+        System.IO.File.WriteAllBytes(Out + "heights.bytes", bytes);
+        AssetDatabase.ImportAsset(Out + "heights.bytes");
+        Debug.Log($"AXE heights: {n} x {n}, {found} on rocks and wood");
+        return AssetDatabase.LoadAssetAtPath<TextAsset>(Out + "heights.bytes");
+    }
+
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CharacterController), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
-        var mover = p.GetComponent<CharacterController>();
-        mover.height = 1.45f;
+        // what trunks and big rocks meet; anything lower than its bottom he steps onto
+        var mover = p.GetComponent<CapsuleCollider>();
+        mover.isTrigger = true;
         mover.radius = .24f;
-        mover.skinWidth = .02f;
-        // the capsule floats by its skin: lifted by the same, his soles are on the ground
-        mover.center = Vector3.up * (.725f + .02f);
-        mover.stepOffset = .3f;
-        mover.slopeLimit = 55;
-        mover.minMoveDistance = 0;
+        mover.height = 1.1f;
+        mover.center = Vector3.up * .9f;
         var m = Make("hero", p.transform, p.transform.position);
         Vector3 toes = Find(m.transform, "toes.L").position - Find(m.transform, "toes.L").parent.position;
         toes.y = 0;
@@ -73,10 +89,9 @@ public static partial class Build
         Debug.Log($"AXE hero size {b.size} feet {b.min.y - p.transform.position.y:0.00} toes {toes} meshes {string.Join(",", rs.Select(r => r.name))}");
         if (b.size.y < 1.2f || b.size.y > 2.2f) throw new Exception("hero is the wrong size " + b.size);
         foreach (var s in m.GetComponentsInChildren<SkinnedMeshRenderer>()) { s.updateWhenOffscreen = true; s.quality = SkinQuality.Bone4; }
-        if (!m.TryGetComponent(out Animator anim)) anim = m.AddComponent<Animator>();
-        anim.runtimeAnimatorController = Moves();
-        anim.applyRootMotion = false;
-        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        // 00 moves him; the old standing clip only gives the fingers their resting curl
+        Clips()["idle"].SampleAnimation(m, 0);
+        if (m.TryGetComponent(out Animator anim)) UnityEngine.Object.DestroyImmediate(anim);
         m.AddComponent<Alive>().eyes = rs.First(r => r.sharedMaterial == Mat("eyes"));
 
         var body = p.GetComponent<Body>();
@@ -86,6 +101,7 @@ public static partial class Build
         body.axe = axe.transform;
         // the model in the holder is made life size; the marker is held a little smaller to suit his arms
         body.gun = Fitted("gun", p.transform, Arms.Size, "forward");
+        body.heights = Heights();
         body.blobs = new Transform[2];
         for (int i = 0; i < 2; i++)
         {
@@ -109,7 +125,6 @@ public static partial class Build
         hud.art = Tex("hud") ?? throw new Exception("no buttons picture");
         hud.player = pl;
         hud.updater = p.GetComponent<Updater>();
-        pl.anim = anim;
         pl.axe = axe;
         pl.hud = hud;
         pl.cam = f;
