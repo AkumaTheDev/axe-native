@@ -18,8 +18,10 @@ rm -f /link/url; [ "$ok" ] || { echo "::error::Not signed in to Unity"; exit 1; 
 echo "signed in"
 "$U" license activate --personal --accept-eula --non-interactive --format json > /tmp/act.log 2>&1 || { echo "::error::No free Unity licence"; code /tmp/act.log; exit 1; }
 lic=1; echo "licence ok"
-cd /work; mkdir -p out/shots; export SHOTS=/work/out/shots APK=/work/out/schizo-axe.apk
-xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -quit -force-glcore -buildTarget Android -projectPath /work/unity -executeMethod Build.All -logFile /tmp/unity.log; X=$?
-sed -E "s/${KEYSTORE_PASS:-none}/***/g" /tmp/unity.log | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+/(email)/g; /[Ll]icens|[Aa]ccess.?[Tt]oken|[Ss]erial/d' > out/unity.log
-grep -ciE 'no valid.*licen|licen.*(fail|denied|not found)' /tmp/unity.log | sed 's/^/licence complaints: /'
-grep -E '^AXE|error CS|Shader error|Exception|BuildFailed' out/unity.log | sort -u | head -60; ls -la out out/shots; chmod -R a+rwX out unity; [ $X = 0 ] && [ -s "$APK" ]
+# a failed build waits for a fix to be pushed and tries again, so one sign-in is enough
+for n in $(seq 12); do
+  bash /work/ci/once.sh && exit 0
+  echo "try $n failed, waiting for a fix"; touch /link/failed
+  while [ -e /link/failed ]; do [ -e /link/stop ] && exit 1; sleep 3; done
+done
+exit 1

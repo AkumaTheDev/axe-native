@@ -1,15 +1,25 @@
 #!/bin/bash
-# On GitHub: runs the build and leaves each new Unity sign-in page, encrypted, in a hidden draft release for the phone.
-K=$RUNNER_TEMP/link; mkdir -p "$K" out; printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/axe.p12"
+# On GitHub: runs the build. Each new Unity sign-in page goes, encrypted, into a hidden draft release for the phone.
+# When a try fails, its log goes there too, and the next push to main starts another try.
+K=$RUNNER_TEMP/link; mkdir -p "$K" out; [ -s "$RUNNER_TEMP/axe.p12" ] || exit 1
 gh release view signin > /dev/null 2>&1 || gh release create signin --draft --title "Sign-in (automatic)" --notes - > /dev/null
+say(){ gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) $1" > /dev/null; }
 gh release edit signin --draft --notes - > /dev/null
-docker run -d --name game -v "$PWD:/work" -v "$K:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_FILE=/axe.p12 -e KEYSTORE_PASS -e BUILD_NUMBER "$IMAGE" bash /work/ci/build.sh > /dev/null || exit 1
+docker run -d --name game -v "$PWD:/work" -v "$K:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_PASS -e BUILD_NUMBER "$IMAGE" bash /work/ci/build.sh > /dev/null || exit 1
 docker logs -f game & last=
 while [ "$(docker inspect -f '{{.State.Running}}' game)" = true ]; do
   now=$(cat "$K/url" 2> /dev/null)
   if [ "$now" != "$last" ]; then
     n=used; [ "$now" ] && n=$(printf '%s' "$now" | openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:KEYSTORE_PASS)
-    gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) $n" > /dev/null && last=$now
+    say "$n" && last=$now
+  fi
+  if [ -e "$K/failed" ]; then
+    tar czf "$RUNNER_TEMP/failed.tgz" out && gh release upload signin "$RUNNER_TEMP/failed.tgz" --clobber > /dev/null; say failed
+    old=$(git rev-parse HEAD); end=$((SECONDS + 2700))
+    while [ $SECONDS -lt $end ]; do
+      git fetch -q --depth 1 origin main && [ "$(git rev-parse FETCH_HEAD)" != "$old" ] && git reset -q --hard FETCH_HEAD && break; sleep 10
+    done
+    if [ "$(git rev-parse HEAD)" = "$old" ]; then sudo touch "$K/stop"; else echo "new try with $(git log -1 --format=%h)"; say building; sudo rm -f "$K/failed"; fi
   fi
   sleep 3
 done

@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths: ['unity/**', 'ci/**', '.github/workflows/game.yml']
-concurrency: { group: game, cancel-in-progress: false }
+concurrency: { group: 'game-${{ github.event_name }}', cancel-in-progress: false }
 permissions: { contents: write }
 env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0' }
 jobs:
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -19,6 +19,13 @@ jobs:
         run: docker pull -q $IMAGE
       - name: Check the code
         run: docker run --rm -v "$PWD:/work" $IMAGE bash /work/ci/compile.sh
+      - name: Check the signing
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/axe.p12"
+          docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_PASS $IMAGE bash /work/ci/sign.sh test
       # A build only runs when it is started by hand: the sign-in page goes to the owner's phone, no password is stored.
       - uses: actions/cache@v4
         if: github.event_name == 'workflow_dispatch'

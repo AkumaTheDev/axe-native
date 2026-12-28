@@ -68,14 +68,8 @@ public static class Build
         if (input == null) throw new Exception("input setting not found");
         input.intValue = 0;
         so.ApplyModifiedPropertiesWithoutUndo();
-        string store = Environment.GetEnvironmentVariable("KEYSTORE_FILE"), pass = Environment.GetEnvironmentVariable("KEYSTORE_PASS");
-        if (!string.IsNullOrEmpty(store) && File.Exists(store))
-        {
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = store;
-            PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = pass;
-            PlayerSettings.Android.keyaliasName = "axe";
-        }
+        // ci/once.sh puts the permanent signature on afterwards
+        PlayerSettings.Android.useCustomKeystore = false;
     }
 
     static T Load<T>(string path) where T : UnityEngine.Object
@@ -407,6 +401,19 @@ public static class Build
         void Shot(string name, string clip, float t, Vector3 from, float up)
         {
             clips[clip].SampleAnimation(hero, t);
+            // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
+            var frozen = new List<GameObject>();
+            foreach (var skin in hero.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var pose = new Mesh();
+                skin.BakeMesh(pose, true);
+                var copy = new GameObject("pose", typeof(MeshFilter), typeof(MeshRenderer));
+                copy.transform.SetParent(skin.transform, false);
+                copy.GetComponent<MeshFilter>().sharedMesh = pose;
+                copy.GetComponent<MeshRenderer>().sharedMaterials = skin.sharedMaterials;
+                frozen.Add(copy);
+                skin.enabled = false;
+            }
             cam.transform.position = at + from;
             cam.transform.LookAt(at + Vector3.up * up);
             var rt = new RenderTexture(1280, 592, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
@@ -418,6 +425,8 @@ public static class Build
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
             cam.targetTexture = null;
             RenderTexture.active = null;
+            foreach (var copy in frozen) UnityEngine.Object.DestroyImmediate(copy);
+            foreach (var skin in hero.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.enabled = true;
         }
         Shot("1-play", "idle", 0, new Vector3(0, 1.6f, -3.4f), 1.05f);
         Shot("2-front", "walk", .3f, new Vector3(.9f, 1.2f, 2.6f), .85f);
