@@ -3,7 +3,7 @@
 R=AkumaTheDev/axe-native; cd ~/projects/axe-native || exit 1
 if [ "$1" = start ]; then gh workflow run game.yml -R $R --ref main; exit; fi
 for i in $(seq 100); do
-  read -r id at x <<< "$(gh release view signin -R $R --json body --jq .body 2> /dev/null)"
+  read -r id at x _ <<< "$(gh release view signin -R $R --json body --jq .body 2> /dev/null)"
   if [ "$x" = used ]; then echo "already signed in"; exit; fi
   # a page lasts 5 minutes: skip one that is nearly over and take the next
   if [ "$x" ] && [ $(($(date +%s) - at)) -lt 200 ]; then

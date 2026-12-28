@@ -25,12 +25,9 @@ rm -f /link/url; [ "$ok" ] || { echo "::error::Not signed in to Unity"; exit 1; 
 echo "signed in"
 "$U" license activate --personal --accept-eula --non-interactive --format json > /tmp/act.log 2>&1 || { echo "::error::No free Unity licence"; code /tmp/act.log; exit 1; }
 lic=1; echo "licence ok"
-# a failed build waits for a fix to be pushed and tries again, so one sign-in is enough
-for n in $(seq 12); do
-  bash /work/ci/once.sh; X=$?; [ $X = 0 ] && exit 0
-  # signed in by itself, a new push simply starts again: nothing waits
-  [ "$kept" ] && { [ $X = 3 ] && exit 0; exit 1; }
-  echo "try $n failed, waiting for a fix"; touch /link/failed
-  while [ -e /link/failed ]; do [ -e /link/stop ] && exit 1; sleep 3; done
+# one round after another, for as long as host.sh finds new pushes
+while :; do
+  bash /work/ci/once.sh; case $? in 0) r=ok;; 3) r=look;; *) r=bad;; esac
+  echo $r > /link/tmp && mv /link/tmp /link/round
+  while [ -e /link/round ]; do [ -e /link/stop ] && exit 0; sleep 1; done
 done
-exit 1

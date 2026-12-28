@@ -8,7 +8,20 @@ concurrency: { group: game, cancel-in-progress: false }
 permissions: { contents: write }
 env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0' }
 jobs:
+  # a machine that was still ready may have built this push already
+  need:
+    runs-on: ubuntu-latest
+    outputs: { go: '${{ steps.see.outputs.go }}' }
+    steps:
+      - id: see
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          read -r _ _ how sha <<< "$(gh release view signin --json body -q .body)"; go=yes
+          [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ] && [ "$sha" = "$GITHUB_SHA" ] && [[ $how =~ ^(ok|look|bad)$ ]] && go=no
+          echo "go=$go" | tee -a "$GITHUB_OUTPUT"
   game:
+    needs: need
+    if: needs.need.outputs.go == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 200
     steps:
@@ -35,15 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-          BUILD_NUMBER: ${{ github.run_number }}
           UNITY_SESSION: ${{ secrets.UNITY_SESSION }}
           # started by a push, nobody is waiting to sign in
           ASK: ${{ github.event_name == 'push' && 'no' || 'yes' }}
         run: bash ci/host.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: check, path: out, retention-days: 5 }
-      - name: Publish
-        if: hashFiles('out/schizo-axe.apk') != ''
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "build-${{ github.run_number }}" out/schizo-axe.apk out/shots/0*.jpg --title "Schizo Axe build ${{ github.run_number }}" --notes "Download schizo-axe.apk and open it to install."
