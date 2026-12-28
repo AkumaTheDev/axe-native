@@ -123,7 +123,7 @@ public class Bombs : MonoBehaviour
             if (k >= 1) { Kill(w.t); waves.RemoveAt(i); continue; }
             w.t.localScale = Vector3.one * (2 * Reach * .8f * (1 - Mathf.Pow(1 - k, 3)));
             Glow(w.r, (1 - k) * (1 - k) * 2.2f, 1);
-            w.light.intensity = 9 * (1 - k) * (1 - k);
+            w.light.intensity = 5 * (1 - k) * (1 - k);
         }
     }
 

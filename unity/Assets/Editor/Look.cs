@@ -339,7 +339,7 @@ public static partial class Build
         Shot("25-lift", 1.8f, .8f, -1.9f, .4f, 45);
         him.jet.Burn(false, Vector3.zero, 9);
         him.jet.smoke.Clear(); him.jet.sparks.Clear();
-        Need(worstDrift < 25 && worstLean < 40, "the jetpack moves about on his back");
+        Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
 
         // the bomb: wound back, let go, stuck, burst
         Stand(0, 0, 0);

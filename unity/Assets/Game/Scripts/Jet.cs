@@ -121,7 +121,7 @@ public class Jet : MonoBehaviour
             flames[i].SetPropertyBlock(block);
         }
         glow.enabled = burn > .01f;
-        glow.intensity = burn * 2.6f * (1 + .3f * Gutter(t, 1));
+        glow.intensity = burn * 1.5f * (1 + .3f * Gutter(t, 1));
         Film.heat = burn > .01f ? new Vector4(transform.position.x, transform.position.y, transform.position.z, burn) : Vector4.zero;
         Film.heatDown = -transform.up;
         if (!Application.isPlaying) return;
