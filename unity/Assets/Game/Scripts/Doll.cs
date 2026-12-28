@@ -101,7 +101,9 @@ public class Doll
         }
         // the ribs move as one with the chest
         foreach (string n in new[] { "chest", "upper_chest", "shoulder.L", "shoulder.R" }) also.Insert(0, (F(n), torso, Rot(n)));
-        foreach (var a in all) foreach (var b in all) if (a != b) Physics.IgnoreCollision(a.shape, b.shape);
+        // his parts touch only the world, as dead's do; by layer, because pairs are forgotten when a shape is switched off
+        Physics.IgnoreLayerCollision(2, 2, true);
+        foreach (var p in all) p.body.gameObject.layer = p.shape.gameObject.layer = 2;
         foreach (var p in all) mass += p.body.mass;
         Freeze();
     }
