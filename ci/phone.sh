@@ -1,11 +1,17 @@
 #!/bin/bash
-# Run on the phone: starts a build on GitHub and opens its Unity sign-in page here. "test" only checks that the page arrives.
-R=AkumaTheDev/axe-native; cd ~/projects/axe-native || exit 1; T=$(mktemp -d)
-old=$(gh run list -R $R -e workflow_dispatch -L 1 --json databaseId --jq '.[0].databaseId'); gh workflow run game.yml -R $R --ref main > /dev/null || exit 1
-for i in $(seq 20); do ID=$(gh run list -R $R -e workflow_dispatch -L 1 --json databaseId --jq '.[0].databaseId'); [ -n "$ID" ] && [ "$ID" != "$old" ] && break; ID=; sleep 3; done
-[ -n "$ID" ] || { echo "GitHub did not start the build"; exit 1; }; echo "build $ID started, the sign-in page comes in about 5 minutes"
-until gh run download $ID -R $R -n signin -D $T 2>/dev/null; do [ "$(gh run view $ID -R $R --json status --jq .status)" = completed ] && { echo "build stopped early"; exit 1; }; sleep 6; done
-L=$(openssl enc -d -aes-256-cbc -pbkdf2 -a -pass file:source/signing/pass.txt -in $T/link); rm -r "$T"
-[[ $L == https://services.api.unity.com/app-linking/* ]] || { echo "the sign-in page came through broken"; exit 1; }
-[ "$1" = test ] && { echo "page arrived, ${#L} characters"; exit; }
-/data/data/com.termux/files/usr/bin/termux-open-url "$L" && echo "SIGN-IN PAGE OPENED"
+# On the phone. start: starts a build on GitHub. open: opens its newest Unity sign-in page here. test: like open, without opening it.
+R=AkumaTheDev/axe-native; cd ~/projects/axe-native || exit 1
+if [ "$1" = start ]; then gh workflow run game.yml -R $R --ref main; exit; fi
+for i in $(seq 100); do
+  read -r id at x <<< "$(gh release view signin -R $R --json body --jq .body 2> /dev/null)"
+  if [ "$x" = used ]; then echo "already signed in"; exit; fi
+  # a page lasts 5 minutes: skip one that is nearly over and take the next
+  if [ "$x" ] && [ $(($(date +%s) - at)) -lt 200 ]; then
+    L=$(printf '%s' "$x" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass file:source/signing/pass.txt)
+    [[ $L == https://services.api.unity.com/app-linking/* ]] || { echo "the page came through broken"; exit 1; }
+    [ "$1" = test ] && { echo "page ready, build $id"; exit; }
+    /data/data/com.termux/files/usr/bin/termux-open-url "$L" && echo "SIGN-IN PAGE OPENED $(date +%T)"; exit
+  fi
+  sleep 5
+done
+echo "no sign-in page came"; exit 1
