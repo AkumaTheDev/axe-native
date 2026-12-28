@@ -59,9 +59,18 @@ public class Moves
         i[(int)In.Told] = 1; i[(int)In.Right] = speed.z; i[(int)In.Ahead] = -speed.x; i[(int)In.Face] = Heading(yaw);
     }
 
+    // 00's overhand throw (anim/lob.rs) with the left hand, the free one: held it stays wound back, let go it throws
+    public void Throw() => i[(int)In.Throw] = 2;
+    public int ThrowStage => (int)More_(22);
+    // the hand opened in this step
+    public bool LetGo { get; private set; }
+
     public void Step(float dt)
     {
-        if (axe_step(me, dt, i, o) == 1 || warned) return;
+        int was = ThrowStage;
+        bool well = axe_step(me, dt, i, o) == 1;
+        LetGo = ThrowStage == 3 && (was == 1 || was == 2);
+        if (well || warned) return;
         warned = true;
         Debug.LogError("AXE 00's movement stopped");
     }

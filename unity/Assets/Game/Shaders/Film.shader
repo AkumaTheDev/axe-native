@@ -8,6 +8,8 @@ Shader "Hidden/Axe/Film"
     half3 _SunTint;
     float4 _MainTex_TexelSize;
     half _Expose;
+    float4 _Heat;
+    float _Wide;
     half3 box (float2 uv)
     {
         float4 d = _MainTex_TexelSize.xyxy * float4(-1, -1, 1, 1);
@@ -37,6 +39,10 @@ Shader "Hidden/Axe/Film"
     }
     half4 film (v2f_img i) : SV_Target
     {
+        // hot air under a burning jetpack bends what is seen through it
+        float2 far = (i.uv - _Heat.xy) * float2(_Wide, 1) / max(_Heat.z, .001);
+        float hot = _Heat.w * exp(-dot(far, far) * 1.6), t = _Time.y;
+        i.uv += hot * _Heat.z * .009 * float2(sin(far.y * 19 + t * 41) + sin(far.y * 31 - far.x * 11 + t * 67), cos(far.x * 23 + far.y * 17 + t * 53));
         half3 c = tex2D(_MainTex, i.uv).rgb + tex2D(_Glow, i.uv).rgb * .35 + tex2D(_Glow2, i.uv).rgb * .3;
         c += tex2D(_Rays, i.uv).r * _SunTint;
         half l = dot(c, half3(.3, .59, .11));

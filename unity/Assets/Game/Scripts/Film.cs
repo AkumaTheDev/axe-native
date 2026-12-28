@@ -8,6 +8,9 @@ public class Film : MonoBehaviour
     public Transform sun;
     public float expose = 1, shafts = .55f;
     public Color sunTint = new Color(1, .84f, .62f);
+    // the air a jetpack shakes: where its nozzles are and how hard it burns, and which way it blows
+    public static Vector4 heat;
+    public static Vector3 heatDown = Vector3.down;
     Material mat;
     Camera cam;
 
@@ -51,6 +54,14 @@ public class Film : MonoBehaviour
             mat.SetTexture("_Rays", g);
         }
         else mat.SetTexture("_Rays", Texture2D.blackTexture);
+        Vector4 shake = Vector4.zero;
+        if (heat.w > 0)
+        {
+            Vector3 mid = cam.WorldToViewportPoint((Vector3)heat + heatDown * .75f);
+            if (mid.z > .2f) shake = new Vector4(mid.x, mid.y, .55f / (mid.z * 2 * Mathf.Tan(cam.fieldOfView / 2 * Mathf.Deg2Rad)), heat.w);
+        }
+        mat.SetVector("_Heat", shake);
+        mat.SetFloat("_Wide", cam.aspect);
         mat.SetColor("_SunTint", sunTint * (shafts * facing));
         Graphics.Blit(src, dst, mat, 2);
         RenderTexture.ReleaseTemporary(g);

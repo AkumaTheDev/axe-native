@@ -32,6 +32,21 @@ public class ChopTree : MonoBehaviour
         return best;
     }
 
+    // a burst goes off here: every trunk this near takes a cut, and those with none left come down
+    public static int Blast(Vector3 at, float reach)
+    {
+        int felled = 0;
+        foreach (var t in all)
+        {
+            if (t.falling) continue;
+            Vector3 d = t.transform.position - at;
+            if (Mathf.Abs(d.y) > 4) continue;
+            d.y = 0;
+            if (d.magnitude < reach + t.thick && t.Hit(at)) felled++;
+        }
+        return felled;
+    }
+
     // true when this hit brings the tree down
     public bool Hit(Vector3 from)
     {

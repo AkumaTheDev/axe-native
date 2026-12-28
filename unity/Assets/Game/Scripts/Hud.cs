@@ -1,15 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 00's touch controls: walk with a stick that appears under the left thumb, look with the right, and a cluster in one
-// column on the right: Y, X, B, A in a diamond, AIM beside it, FIRE in the corner. Every held button still looks when
-// it is dragged. Same places and rules as engine/input/touch.ts and ui/layout/hud.view.ts, drawn larger and in glass.
+// 00's touch controls, mark for mark: a stick that appears under the left thumb, look with the right, and one column on the
+// right: Y, X, B, A in a diamond, AIM left of Y and the bomb right of it, FIRE in the corner. Every held button still looks
+// when it is dragged. Places, sizes and rules are engine/input/touch.ts, ui/layout/hud.view.ts and ui/hud/*.view.ts.
 [DefaultExecutionOrder(-50)]
 public class Hud : MonoBehaviour
 {
-    public Texture2D art;
     public Player player;
     public Updater updater;
+    public Shader marks;
+    public Font medium, strong, mono;
     [System.NonSerialized] public int wood;
     public Vector2 Stick { get; private set; }
     // how far the look moved, in screen points
@@ -19,47 +20,72 @@ public class Hud : MonoBehaviour
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
-    class Button { public string verb; public Vector2 at; public float r; public int glyph; public float press; }
     readonly Dictionary<int, Finger> fingers = new Dictionary<int, Finger>();
     readonly HashSet<string> down = new HashSet<string>(), pressed = new HashSet<string>();
     int stickId = -1, lookId = -1;
     bool aimLatched;
-    Vector2 origin, knob;
-    float stickShown, hitShown;
-    // from the bottom right corner, in 00's units
-    readonly Button[] buttons =
-    {
-        new Button { verb = "Y", at = new Vector2(162, 210), r = 20, glyph = 11 },
-        new Button { verb = "X", at = new Vector2(196, 176), r = 20, glyph = 10 },
-        new Button { verb = "B", at = new Vector2(128, 176), r = 20, glyph = 9 },
-        new Button { verb = "A", at = new Vector2(162, 142), r = 20, glyph = 8 },
-        new Button { verb = "aim", at = new Vector2(250, 210), r = 20, glyph = -1 },
-        new Button { verb = "fire", at = new Vector2(76, 76), r = 33, glyph = -2 },
-    };
-    GUIStyle small, big, mid;
+    Vector2 origin;
+    float hitShown;
 
-    // 00 fits the pad to 520 units of height; a phone's thumbs want it a little larger
-    float K => Screen.height / 455f;
-    float Point => Screen.height / 400f;
-    Vector2 At(Button b) => new Vector2(Screen.safeArea.xMax - b.at.x * K + 22 * K, Screen.safeArea.yMin + b.at.y * K - 8 * K);
+    // hud.view.ts, in its own units
+    const float Face = 40, Fire = 60, Small = 36, Reach = 34, Margin = 22, Bezel = 24, Gap = 16, Inset = 10, StickSize = 120, HudMargin = 60, AmmoScale = .8f, AmmoW = 260, AmmoH = 96, ReadW = 300, ReadH = 84;
+    const float Span = Face + Reach * 2, ClusterW = Inset * 2 + Small + Gap + Span + Gap + Small, ClusterH = Span;
+    const float Dx = Inset + Small + Gap + Face / 2 + Reach, Dy = Span / 2 + 1;
+    struct Cell { public string verb; public Vector2 at; public float r; }
+    static readonly Cell[] cells =
+    {
+        new Cell { verb = "A", at = new Vector2(Dx, Dy + Reach), r = Face / 2 },
+        new Cell { verb = "B", at = new Vector2(Dx + Reach, Dy), r = Face / 2 },
+        new Cell { verb = "X", at = new Vector2(Dx - Reach, Dy), r = Face / 2 },
+        new Cell { verb = "Y", at = new Vector2(Dx, Dy - Reach), r = Face / 2 },
+        new Cell { verb = "aim", at = new Vector2(Inset + Small / 2, Dy - Reach), r = Small / 2 },
+        new Cell { verb = "bomb", at = new Vector2(Dx + Face / 2 + Reach + Gap + Small / 2, Dy - Reach), r = Small / 2 },
+    };
+
+    // the screen in 00's points: a browser's points are 160 to the inch, the same as Android's
+    struct Frame
+    {
+        public float w, h, css, left, right, top, bottom, k, hud, ui;
+        public Vector2 cluster, fire;
+        public Frame(float pw, float ph, float dpi, Rect safe)
+        {
+            css = dpi > 60 ? dpi / 160 : ph / 400;
+            css = Mathf.Clamp(css, ph / 900, ph / 320);
+            w = pw / css; h = ph / css;
+            left = safe.xMin / css; right = (pw - safe.xMax) / css; bottom = safe.yMin / css; top = (ph - safe.yMax) / css;
+            ui = Mathf.Clamp(h / 820, 1, 2.4f);
+            float s = Mathf.Clamp(h / 820, 1 / Mathf.Min(css, 2), 2.4f);
+            hud = s >= 1 ? 1 + (s - 1) * .3f : 1 + (s - 1) * .7f;
+            float want = Mathf.Max(ui, h / 520), room = h - (HudMargin + 56 + Gap) * hud - AmmoH * hud * AmmoScale;
+            k = Mathf.Max(.1f, Mathf.Min(want, room / (ClusterH + Gap + Fire + Margin + Bezel + Gap), w * .48f / ClusterW));
+            float edge = w - (Margin + Bezel) * k - right;
+            fire = new Vector2(edge - Fire * k, h - (Margin + Bezel) * k - Fire * k - bottom);
+            cluster = new Vector2(edge - ClusterW * k, fire.y - Gap * k - ClusterH * k);
+        }
+    }
+    static Frame Now => new Frame(Screen.width, Screen.height, Screen.dpi, Screen.safeArea);
+
     public bool Held(string v) => down.Contains(v);
     public bool Pressed(string v) => pressed.Contains(v);
-    bool Shown(Button b) => player.GunOut || b.verb != "aim" && b.verb != "X";
 
     // the update button, top middle, only while there is something newer
-    Rect Offer => updater.Label == "" ? new Rect() : new Rect(Screen.width / 2f - 120 * K, Screen.height - Screen.safeArea.yMax + 12 * K, 240 * K, 32 * K);
+    const float OfferW = 250, OfferH = 36;
+    static Rect Offer(Frame f) => new Rect(f.w / 2 - OfferW / 2, f.top + 14, OfferW, OfferH);
 
+    // the nearest mark whose reach covers the finger
     string Under(Vector2 p)
     {
-        // the nearest button whose reach covers the finger
-        if (Offer.Contains(new Vector2(p.x, Screen.height - p.y))) return "update";
+        Frame f = Now;
+        p = new Vector2(p.x, Screen.height - p.y) / f.css;
+        if (updater.Label != "" && Offer(f).Contains(p)) return "update";
+        if (new Rect(f.fire, Vector2.one * (Fire * f.k)).Contains(p)) return "fire";
+        Vector2 q = (p - f.cluster) / f.k;
         string best = null;
-        float score = 1;
-        foreach (var b in buttons)
+        float near = float.MaxValue;
+        foreach (var c in cells)
         {
-            if (!Shown(b)) continue;
-            float d = Vector2.Distance(p, At(b)) / (b.r * K * 1.28f);
-            if (d < score) { score = d; best = b.verb; }
+            float d = Vector2.Distance(q, c.at);
+            if (d < c.r + 10 && d < near) { near = d; best = c.verb; }
         }
         return best;
     }
@@ -68,6 +94,7 @@ public class Hud : MonoBehaviour
     {
         pressed.Clear();
         Look = Vector2.zero;
+        float point = Now.css;
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch t = Input.GetTouch(i);
@@ -75,27 +102,20 @@ public class Hud : MonoBehaviour
             {
                 string verb = Under(t.position);
                 if (verb != null && !down.Contains(verb)) { down.Add(verb); pressed.Add(verb); }
-                else if (t.position.x < Screen.width * Split && stickId < 0) { verb = "walk"; stickId = t.fingerId; origin = knob = t.position; }
+                else if (t.position.x < Screen.width * Split && stickId < 0) { verb = "walk"; stickId = t.fingerId; origin = t.position; }
                 else if (lookId < 0) { verb = "look"; lookId = t.fingerId; }
                 else continue;
                 fingers[t.fingerId] = new Finger { verb = verb, start = t.position, last = t.position, at = Time.unscaledTime };
             }
             if (!fingers.TryGetValue(t.fingerId, out var f)) continue;
             if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { Release(t.fingerId, f, t.position); continue; }
-            if (f.verb == "walk")
-            {
-                Vector2 d = Vector2.ClampMagnitude((t.position - origin) / (Radius * Point), 1);
-                Stick = d;
-                knob = origin + d * (Radius * Point);
-            }
-            else Look += (t.position - f.last) / Point;
+            if (f.verb == "walk") Stick = Vector2.ClampMagnitude((t.position - origin) / (Radius * point), 1);
+            else Look += (t.position - f.last) / point;
             f.last = t.position;
         }
         if (Pressed("update")) updater.Tap();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
-        foreach (var b in buttons) b.press = Mathf.MoveTowards(b.press, Held(b.verb) || b.verb == "aim" && Aim ? 1 : 0, Time.unscaledDeltaTime * 14);
-        stickShown = Mathf.MoveTowards(stickShown, stickId >= 0 ? 1 : 0, Time.unscaledDeltaTime * 9);
         hitShown = player.marker.Landed ? .28f : Mathf.Max(0, hitShown - Time.unscaledDeltaTime);
     }
 
@@ -105,138 +125,145 @@ public class Hud : MonoBehaviour
         if (f.verb == "walk") { stickId = -1; Stick = Vector2.zero; return; }
         if (f.verb == "look") { lookId = -1; return; }
         // a tap on AIM keeps it aimed until the next tap
-        if (f.verb == "aim" && Vector2.Distance(at, f.start) <= TapSlop * Point) aimLatched = Time.unscaledTime - f.at <= TapTime && !aimLatched;
+        if (f.verb == "aim" && Vector2.Distance(at, f.start) <= TapSlop * Now.css) aimLatched = Time.unscaledTime - f.at <= TapTime && !aimLatched;
         down.Remove(f.verb);
     }
 
-    static Rect Cell(int i) => new Rect(i % 4 * .25f, (3 - i / 4) * .25f, .25f, .25f);
-    void Put(int cell, Vector2 c, float r, Color k)
-    {
-        if (k.a <= .003f) return;
-        GUI.color = k;
-        GUI.DrawTextureWithTexCoords(new Rect(c.x - r, Screen.height - c.y - r, r * 2, r * 2), art, Cell(cell));
-        GUI.color = Color.white;
-    }
-    static Color White(float a) => new Color(1, 1, 1, a);
-    static readonly Color Ink = new Color(.949f, .965f, .973f), Dim = new Color(.659f, .714f, .741f), Night = new Color(.031f, .047f, .067f);
-    static Color Fade(Color c, float a) => new Color(c.r, c.g, c.b, a);
-
-    void Text(Rect r, string s, GUIStyle g, Color k)
-    {
-        g.normal.textColor = Fade(Night, .55f * k.a);
-        float o = Mathf.Max(1, Screen.height / 700f);
-        GUI.Label(new Rect(r.x + o, r.y + o, r.width, r.height), s, g);
-        g.normal.textColor = k;
-        GUI.Label(r, s, g);
-    }
-
-    static Texture2D dot;
-    static void Bar(float x, float y, float w, float h, Color c) { GUI.color = c; GUI.DrawTexture(new Rect(x, y, w, h), dot); GUI.color = Color.white; }
-
+    Marks m;
     void OnGUI()
     {
         if (Event.current.type != EventType.Repaint) return;
-        if (!dot) dot = Texture2D.whiteTexture;
-        if (small == null)
-        {
-            var font = Font.CreateDynamicFontFromOSFont(new[] { "Roboto", "sans-serif", "Arial" }, 32);
-            small = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            if (font) small.font = font;
-            big = new GUIStyle(small);
-            mid = new GUIStyle(small);
-        }
-        float k = K;
-        small.fontSize = (int)(11 * k);
-        mid.fontSize = (int)(15 * k);
-        big.fontSize = (int)(38 * k);
-        // the stick is drawn where the thumb came down
-        if (stickShown > 0)
-        {
-            float a = Ik.Smooth(stickShown);
-            Put(6, origin, Radius * Point * 1.12f, White(a));
-            Put(7, knob, 21 * Point, White(a));
-        }
-        foreach (var b in buttons)
-        {
-            if (!Shown(b)) continue;
-            Vector2 c = At(b);
-            float p = Ik.Smooth(b.press), r = b.r * k * (1.1f - .07f * p);
-            int idle = b.verb == "aim" ? 2 : b.verb == "fire" ? 4 : 0;
-            Put(idle, c, r, White(1 - p * .999f));
-            Put(idle + 1, c, r, White(p));
-            if (b.glyph >= 0) Put(b.glyph, c, r, Color.Lerp(Ink, Night, p));
-            if (b.verb == "fire") Put(player.GunOut ? 13 : 12, c, r * .66f, Fade(Night, .86f));
-        }
-        Rect o = Offer;
-        if (o.width > 0)
-        {
-            Bar(o.x - k, o.y - k, o.width + 2 * k, o.height + 2 * k, Fade(Ink, .35f));
-            Bar(o.x, o.y, o.width, o.height, Fade(Night, Held("update") ? .55f : .82f));
-            Bar(o.x, o.yMax - 3 * k, o.width * Mathf.Clamp01(updater.Share), 3 * k, Ink);
-            small.alignment = TextAnchor.MiddleCenter;
-            Text(o, updater.Label, small, Ink);
-            small.alignment = TextAnchor.LowerRight;
-        }
-        float right = Screen.safeArea.xMax - 26 * k;
-        Rect Line(float up, float h) => new Rect(right - 220 * k, Screen.height - Screen.safeArea.yMin - (up + h) * k, 220 * k, h * k);
-        // the jetpack's tank, only while some of it is gone
-        float spent = player.body.flight.spent;
-        if (spent > .004f && !player.Down)
-        {
-            Vector2 a = At(buttons[3]);
-            float bw = 40 * k, bx = a.x - bw / 2, by = Screen.height - a.y + 25 * k;
-            Bar(bx - k, by - k, bw + 2 * k, 5 * k, Fade(Night, .55f));
-            Bar(bx, by, bw * (1 - spent), 3 * k, spent > .8f ? new Color(1, .42f, .2f) : Ink);
-        }
-        if (player.GunOut)
-        {
-            var g = player.body.sim;
-            bool filling = g.reload > 0;
-            Text(Line(289, 14), filling ? "RELOADING" : "MAGAZINE", small, Dim);
-            Text(Line(247, 42), g.mag.ToString(), big, filling ? new Color(.435f, .49f, .518f) : Ink);
-            Text(Line(232, 17), "/ " + GunSim.Mag, mid, Dim);
-            if (filling)
-            {
-                Rect w = Line(228, 3);
-                Bar(w.xMax - 74 * k, w.y, 74 * k, 2.4f * k, Fade(Night, .5f));
-                Bar(w.xMax - 74 * k, w.y, 74 * k * g.ReloadShare, 2.4f * k, Ink);
-            }
-            if (!player.Down) Cross(g);
-        }
-        else
-        {
-            Text(Line(289, 14), "TREES", small, Dim);
-            Text(Line(247, 42), wood.ToString(), big, Ink);
-        }
+        Paint(Now, stickId >= 0 ? new Vector2(origin.x, Screen.height - origin.y) : (Vector2?)null);
+    }
+    // for the check pictures: any size of screen, with some buttons held
+    public void Paint(int w, int h, float dpi, string[] held, Vector2? thumb, Vector2 stick)
+    {
+        down.Clear();
+        foreach (string v in held) down.Add(v);
+        Stick = stick;
+        Paint(new Frame(w, h, dpi, new Rect(0, 0, w, h)), thumb);
+        down.Clear();
+        Stick = Vector2.zero;
     }
 
-    // 00's honest crosshair: the brackets stand exactly as wide as the next ball may stray, with a mark when one lands
-    void Cross(GunSim g)
+    void Paint(Frame f, Vector2? thumb)
     {
-        float u = Mathf.Max(1, Mathf.Round(Screen.height / 430f)), x = Mathf.Round(Screen.width / 2f), y = Mathf.Round(Screen.height / 2f);
-        float moving = player.GetComponent<CharacterController>().velocity.magnitude;
-        float s = Mathf.Round(Mathf.Min(60, 6 + g.Spread(moving) * 700)) * u, arm = 6 * u, w = 1.5f * u;
+        if (m == null) m = new Marks(new Material(marks), medium, strong, mono);
+        bool srgb = GL.sRGBWrite;
+        GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
+        m.Begin(Mathf.RoundToInt(f.w * f.css), Mathf.RoundToInt(f.h * f.css));
+        float c = f.css;
+        Pad(f);
+        if (thumb is Vector2 at) StickAt(at, f.ui * c);
+        if (player.GunOut) Ammo(f, player.body.sim); else Trees(f);
+        if (!player.Down) Tank(f);
+        if (player.GunOut && !player.Down) Cross(f, player.body.sim);
+        if (updater.Label != "") Update(f);
+        m.End();
+        GL.sRGBWrite = srgb;
+    }
+
+    // pad.view.ts: a mark is a ring or a disc in the ink itself, brighter and heavier while held, with nothing behind it
+    void Pad(Frame f)
+    {
+        m.Pane(f.cluster.x * f.css, f.cluster.y * f.css, ClusterW, ClusterH, f.k * f.css);
+        foreach (var c in cells)
+        {
+            bool held = Held(c.verb) || c.verb == "aim" && Aim;
+            Color tone = held ? Marks.Ink : Marks.Dim;
+            float w = held ? 2.4f : 1.5f, r = c.r, x = c.at.x, y = c.at.y;
+            if (c.verb == "aim") { m.Ring(x, y, r * .78f, tone, w); m.Ring(x, y, r * .28f, tone, 1); }
+            else if (c.verb == "bomb")
+            {
+                m.Ring(x, y, r * .78f, tone, w);
+                m.Disc(x, y, r * .3f, tone);
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = Mathf.PI / 4 + i * Mathf.PI / 2, cos = Mathf.Cos(a) * r, sin = Mathf.Sin(a) * r;
+                    m.Line(x + cos * .42f, y + sin * .42f, x + cos * .58f, y + sin * .58f, 1, tone);
+                }
+            }
+            else
+            {
+                m.Ring(x, y, r * .82f, tone, w);
+                m.Text(c.verb, x, y + .5f, 11, tone, held ? Marks.Face.Strong : Marks.Face.Medium, 0, 0, true);
+            }
+        }
+        m.Pane(f.fire.x * f.css, f.fire.y * f.css, Fire, Fire, f.k * f.css);
+        m.Disc(Fire / 2, Fire / 2, Fire * .42f, Held("fire") ? Marks.Ink : Marks.Dim);
+    }
+
+    // drawn where the thumb came down: a ring and a square nub
+    void StickAt(Vector2 at, float k)
+    {
+        float r = StickSize * .42f, travel = r * .62f, nub = r * .28f, mid = StickSize / 2;
+        m.Pane(at.x - mid * k, at.y - mid * k, StickSize, StickSize, k);
+        m.Ring(mid, mid, r, Marks.Dim, 1.5f);
+        m.Bar(mid + Stick.x * travel - nub, mid - Stick.y * travel - nub, nub * 2, nub * 2, Marks.Ink);
+    }
+
+    // the corner readout, over the pad
+    void Corner(Frame f, string name, string number, string under, Color tone)
+    {
+        float k = f.hud * AmmoScale;
+        m.Pane((f.cluster.x + ClusterW * f.k - AmmoW * k) * f.css, (f.cluster.y - AmmoH * k) * f.css, AmmoW, AmmoH, k * f.css, -16, -10, .22f);
+        m.Label(name, AmmoW, 11, Marks.Dim, 1);
+        m.Text(number, AmmoW, 63, 40, tone, Marks.Face.Mono, 0, 1);
+        if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Dim, Marks.Face.Mono, 0, 1);
+    }
+    void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + GunSim.Mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
+    void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), null, Marks.Ink);
+
+    // flight.view.ts: the jetpack's tank, only while he flies or some of it is gone
+    void Tank(Frame f)
+    {
+        var fly = player.body.flight;
+        float fuel = Mathf.Clamp01(1 - fly.spent);
+        bool flying = fly.thrust;
+        if (!flying && fuel > .996f) return;
+        bool low = fuel <= .1f;
+        Color tone = flying || low ? Marks.Ink : Marks.Faint;
+        m.Pane((f.left + HudMargin * f.hud) * f.css, (f.h - f.bottom - (HudMargin + ReadH + 8 + ReadH) * f.hud) * f.css, ReadW, ReadH, f.hud * f.css, 16, -10, .22f);
+        m.Label(low ? "Thrust — low" : flying ? "Thrust" : "Refuelling", 0, 11, Marks.Dim);
+        m.Meter(0, 27, ReadW, 14, fuel, 10, tone);
+        m.Text(Mathf.RoundToInt(fuel * 100) + "%", 0, 67, 22, tone, Marks.Face.MonoStrong);
+    }
+
+    // in the way 00 draws a row that is waiting for you: a dark rail and a thin line round it
+    void Update(Frame f)
+    {
+        Rect o = Offer(f);
+        bool held = Held("update");
+        m.Pane(o.x * f.css, o.y * f.css, o.width, o.height, f.css);
+        m.Bar(0, 0, OfferW, OfferH, Marks.Fade(Marks.Rail, held ? .95f : .82f));
+        m.Bar(0, OfferH - 3, OfferW * Mathf.Clamp01(updater.Share), 3, Marks.Ink);
+        float t = held ? 2 : 1;
+        m.Bar(0, 0, OfferW, t, Marks.Ink); m.Bar(0, OfferH - t, OfferW, t, Marks.Ink); m.Bar(0, t, t, OfferH - 2 * t, Marks.Ink); m.Bar(OfferW - t, t, t, OfferH - 2 * t, Marks.Ink);
+        // long messages are set smaller
+        float size = Mathf.Min(11, 11 * 23f / updater.Label.Length);
+        m.Text(updater.Label, OfferW / 2, OfferH / 2, size, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+    }
+
+    // crosshair.view.ts: the brackets stand exactly as wide as the next ball may stray, with a mark when one lands
+    void Cross(Frame f, GunSim g)
+    {
+        float k = Mathf.Max(1, Mathf.Round(f.hud * f.css)), cx = Mathf.Round(f.w * f.css / 2), cy = Mathf.Round(f.h * f.css / 2);
+        m.Pane(cx, cy, 1, 1, k);
+        float s = Mathf.Min(60, Mathf.Round((6 + g.Spread(player.body.flight.across.magnitude) * 700) / 2) * 2);
         for (int pass = 0; pass < 2; pass++)
         {
-            float o = pass == 0 ? u : 0;
-            Color c = pass == 0 ? Fade(Night, .6f) : Ink;
-            Bar(x - u - o, y - u - o, 2 * u + 2 * o, 2 * u + 2 * o, c);
+            float p = pass == 0 ? 1 : 0, t = 1 + 2 * p, arm = 5 + p;
+            Color c = pass == 0 ? Marks.Fade(Marks.Night, .6f) : Marks.Ink;
+            m.Bar(-1 - p, -1 - p, 2 + 2 * p, 2 + 2 * p, c);
             foreach (int sx in new[] { -1, 1 })
                 foreach (int sy in new[] { -1, 1 })
                 {
-                    float cx = x + sx * s, cy = y + sy * s;
-                    Bar((sx > 0 ? cx : cx - arm) - o, cy - w / 2 - o, arm + 2 * o, w + 2 * o, c);
-                    Bar(cx - w / 2 - o, (sy > 0 ? cy : cy - arm) - o, w + 2 * o, arm + 2 * o, c);
+                    float x = sx * s, y = sy * s;
+                    m.Bar(sx > 0 ? x - p : x - arm, y - t / 2, arm + p, t, c);
+                    m.Bar(x - t / 2, sy > 0 ? y - p : y - arm, t, arm + p, c);
+                    if (hitShown > 0) m.Line(sx * (7 - p), sy * (7 - p), sx * (14 + p), sy * (14 + p), 2 + 2 * p, Marks.Fade(c, hitShown / .28f));
                 }
         }
-        if (hitShown <= 0) return;
-        var keep = GUI.matrix;
-        GUIUtility.RotateAroundPivot(45, new Vector2(x, y));
-        for (int i = 0; i < 4; i++)
-        {
-            GUIUtility.RotateAroundPivot(90, new Vector2(x, y));
-            Bar(x + 7 * u, y - u, 7 * u, 2 * u, Fade(Ink, hitShown / .28f));
-        }
-        GUI.matrix = keep;
+        m.Flat();
     }
 }

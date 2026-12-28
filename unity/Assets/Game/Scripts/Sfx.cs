@@ -4,9 +4,9 @@ using UnityEngine;
 public static class Sfx
 {
     const int Rate = 44100;
-    // all sound is off until it is made properly
+    // all of these are off until they are made properly; only the jetpack is heard (Jet.cs)
     public const bool On = false;
-    static AudioClip pop, click, splat, chop, whoosh, crash, thud, step, roar;
+    static AudioClip pop, click, splat, chop, whoosh, crash, thud, step;
     static AudioSource near;
 
     static AudioClip Make(string name, float length, System.Func<float, int, float> at)
@@ -52,13 +52,6 @@ public static class Sfx
         thud = Make("thud", .3f, (t, i) => { g1.In(Noise); return g1.Low * 2.2f * Fall(t, .2f) + Mathf.Sin(t * 6.283f * 70) * .7f * Fall(t, .25f); });
         var f1 = new Filter(1100, .9f); var f2 = new Filter(240);
         step = Make("step", .14f, (t, i) => { f1.In(Noise); f2.In(Noise); return f1.Band * .22f * Fall(t, .11f) + f2.Low * .9f * Fall(t, .08f); });
-        var r1 = new Filter(170); var r2 = new Filter(900, .8f);
-        // the pack's roar, its end folded into its start so the loop has no seam
-        const float L = 1.2f, X = .2f;
-        var raw = new float[(int)(Rate * (L + X))];
-        for (int i = 0; i < raw.Length; i++) { r1.In(Noise); r2.In(Noise); raw[i] = r1.Low * 1.9f + r2.Band * .28f; }
-        int whole = (int)(Rate * L), fold = (int)(Rate * X);
-        roar = Make("roar", L, (t, i) => { float k = i < fold ? i / (float)fold : 1; return raw[i] * Mathf.Sqrt(k) + (i < fold && whole + i < raw.Length ? raw[whole + i] * Mathf.Sqrt(1 - k) : 0); });
         near = new GameObject("Sound").AddComponent<AudioSource>();
     }
 
@@ -78,6 +71,5 @@ public static class Sfx
     public static void Crash(Vector3 at) { Ready(); Play(crash, Far(at, 10)); }
     public static void Thud(float v) { Ready(); Play(thud, v, .1f); }
     public static void Step(float v) { Ready(); Play(step, v, .15f); }
-    public static AudioClip Roar() { Ready(); return roar; }
     public static void Warm() => Ready();
 }

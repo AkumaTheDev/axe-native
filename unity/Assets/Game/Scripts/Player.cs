@@ -10,14 +10,15 @@ public class Player : MonoBehaviour
     public FollowCam cam;
     public Body body;
     public Marker marker;
+    public Bombs bombs;
     public float edge = 27;
     const float HardLanding = 7.6f, Ceiling = 16.5f, Rim = .9f;
     CapsuleCollider mover;
     readonly Collider[] near = new Collider[16];
     float cooldown, down, falling;
-    bool gunOut, stoodUp;
+    bool stoodUp;
     ChopTree target;
-    public bool GunOut => gunOut;
+    public bool GunOut => body.armed;
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -33,7 +34,6 @@ public class Player : MonoBehaviour
 
     void Hold(bool gun)
     {
-        gunOut = gun;
         body.armed = gun;
         axe.enabled = !gun;
         foreach (var r in body.gun.GetComponentsInChildren<Renderer>()) r.enabled = gun;
@@ -44,6 +44,7 @@ public class Player : MonoBehaviour
     public void Knock(Vector3 jolt)
     {
         if (body.Down || cooldown > 0) return;
+        bombs.Drop();
         body.Fall(body.flight.across + Vector3.up * body.flight.up, jolt);
         cooldown = 3;
         Sfx.Thud(.6f);
@@ -71,7 +72,7 @@ public class Player : MonoBehaviour
         if (stoodUp) Rise();
         cooldown -= Time.deltaTime;
         bool down = body.Down;
-        cam.Turn(gunOut && !down, hud.Aim);
+        cam.Turn(GunOut && !down, hud.Aim);
         body.look = cam.Look;
         if (down)
         {
@@ -82,12 +83,12 @@ public class Player : MonoBehaviour
             return;
         }
         var s = body.swing;
-        if (hud.Pressed("Y") && !s.Busy) { Hold(!gunOut); Sfx.Click(); }
+        if (hud.Pressed("Y") && !s.Busy) { Hold(!GunOut); Sfx.Click(); }
         if (hud.Pressed("B")) { Knock(transform.forward * (1.6f + body.flight.across.magnitude * .5f)); if (body.Down) return; }
         Move();
         if (body.Down) return;
         Swinging(s);
-        if (gunOut) marker.Run(hud.Held("fire"), hud.Aim, hud.Pressed("X"), body.flight.across.magnitude);
+        if (GunOut) marker.Run(hud.Held("fire"), hud.Aim, hud.Pressed("X"), body.flight.across.magnitude);
     }
 
     // 00's controls (engine/input, things/player): the stick asks for a way and a speed, its rim sprints, aiming faces the look
@@ -98,8 +99,8 @@ public class Player : MonoBehaviour
         var f = body.flight;
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         Vector2 stick = hud.Stick;
-        bool aiming = gunOut && hud.Aim, facing = gunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !gunOut && hud.Held("fire"), Ceiling);
+        bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && hud.Held("fire"), Ceiling);
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {
@@ -109,17 +110,27 @@ public class Player : MonoBehaviour
             float want = body.swing.stage == Swing.Stage.Follow ? 0 : Mathf.Clamp(off * 9, -2.4f, 2.4f);
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
+        // held, the arm stays cocked; let go, it throws
+        if (bombs.Ready && hud.Held("bomb")) m.Throw();
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
         m.Step(dt);
         Walls(m);
         f.Read(m);
+        if (m.LetGo) bombs.Throw(Aimed());
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));
         if (wasUp && !f.Airborne)
         {
             if (falling < -HardLanding) { Knock(f.across * .3f + Vector3.down); return; }
             if (falling < -2) { Sfx.Thud(Mathf.Min(.5f, -falling * .08f)); cam.Shake(-falling * .003f); }
         }
+    }
+
+    // what the look is on, for a throw
+    Vector3 Aimed()
+    {
+        Vector3 from = cam.Pivot, way = cam.Look;
+        return from + way * (Physics.Raycast(from, way, out var h, Bombs.Far, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.distance : Bombs.Far);
     }
 
     // trunks, big rocks and the edge of the forest put him aside; 00 slides him along them

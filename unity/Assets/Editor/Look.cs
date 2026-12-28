@@ -19,7 +19,7 @@ public static partial class Build
     static void Need(bool good, string what) { if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
 
     // some steps of the real movement with everything on top, as in the game: the stick ahead by this much, and the buttons
-    static void Play(int steps, float stick = 0, bool sprint = false, bool jump = false, bool swing = false, Action<int> each = null)
+    static void Play(int steps, float stick = 0, bool sprint = false, bool jump = false, bool swing = false, Action<int> each = null, bool throws = false)
     {
         for (int i = 0; i < steps; i++)
         {
@@ -27,6 +27,7 @@ public static partial class Build
             if (!him.Down)
             {
                 him.moves.Ask(new Vector2(0, stick), face, 0, sprint, him.armed, jump, swing, 16.5f);
+                if (throws) him.moves.Throw();
                 him.moves.Step(Tick);
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
@@ -36,6 +37,45 @@ public static partial class Build
             him.Pose(Tick);
             alive.Swing(Tick);
         }
+    }
+
+    // the bomb and the sparks and smoke, which the editor does not move by itself
+    static Player who;
+    static void Loose(int steps, Vector3 speed)
+    {
+        for (int i = 0; i < steps; i++)
+        {
+            if (him.flight.thrust) him.jet.Bits(speed, Tick);
+            who.bombs.Tick(Tick);
+            foreach (var ps in new[] { him.jet.smoke, him.jet.sparks, who.bombs.sparks }) ps.Simulate(Tick, false, false, false);
+        }
+    }
+
+    // the jetpack stays on his back: where it is on the shirt, and that it faces the way his back does
+    static float worstDrift, worstLean;
+    static void Worn(string when)
+    {
+        float d = him.jet.Drift() * 1000, lean = Vector3.Angle(him.jet.transform.up, Ik.Find(him.model, "neck").position - Ik.Find(him.model, "chest").position);
+        worstDrift = Mathf.Max(worstDrift, d); worstLean = Mathf.Max(worstLean, lean);
+        Debug.Log($"AXE jetpack {when}: the shirt under it moved {d:0.0} mm, it leans {lean:0} degrees from his spine");
+    }
+
+    // the screen with its buttons, as large as a phone's
+    static void Screen(string name, string[] held, Vector2? thumb, Vector2 stick, int w = 2400, int h = 1080, float dpi = 420)
+    {
+        eye.fieldOfView = 52;
+        eye.transform.position = him.transform.position + him.transform.rotation * new Vector3(0, 1.6f, -3.4f);
+        eye.transform.LookAt(him.transform.position + Vector3.up * 1.05f);
+        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        eye.targetTexture = rt;
+        eye.Render();
+        RenderTexture.active = rt;
+        who.hud.Paint(w, h, dpi, held, thumb, stick);
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), tex.EncodeToJPG(92));
+        eye.targetTexture = null;
+        RenderTexture.active = null;
     }
 
     // how many points of the axe are inside his head (a ball as wide as his skull, from its back) or his body
@@ -141,12 +181,14 @@ public static partial class Build
         him = UnityEngine.Object.FindFirstObjectByType<Body>();
         alive = UnityEngine.Object.FindFirstObjectByType<Alive>();
         him.Setup();
+        who = him.GetComponent<Player>();
         Debug.Log("AXE right hand: " + him.arms.Hands.Map(1));
         Transform t = him.transform;
         Weapon(false);
 
         Stand(0, 0, 0);
         Play(40);
+        Worn("standing");
         Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         Shot("02-front", .9f, 1.1f, 2.4f, .8f);
         Vector3 fist = him.arms.RightHand.position;
@@ -203,6 +245,9 @@ public static partial class Build
         for (int k = 0; k < 5; k++) { Play(k == 0 ? 50 : 4, 1, true); Shot($"12-sprint-{k}", -2.2f, .9f, .4f, .75f, 40, 480, 444); }
         Shot("11-run", -2.4f, 1.1f, .5f, .8f);
         Shot("12-run-back", .5f, 1.4f, -2.2f, .9f);
+        for (int k = 0; k < 6; k++) { Play(7, 1, true); Worn("sprinting"); }
+        Close("12-pack-run", t.position + Vector3.up * .72f, .5f, .15f, -1.1f, 40);
+        Screen("28-screen-axe", new[] { "A" }, new Vector2(430, 760), new Vector2(.5f, .7f));
 
         // the swing, both ways, at its four key places
         for (int c = 0; c < 2; c++)
@@ -233,6 +278,9 @@ public static partial class Build
         Play(90, each: i => him.sim.Tick(false, false, false, 0, out _));
         Shot("14-gun-low", .9f, 1.1f, 2.2f, .75f);
         Play(70, each: i => him.sim.Tick(false, true, false, 0, out _));
+        Worn("aiming");
+        Close("15-pack-aim", t.position + Vector3.up * .72f, .3f, .3f, -1.1f, 40);
+        Screen("29-screen-gun", new[] { "aim", "fire" }, null, Vector2.zero);
         Shot("15-gun-aim-front", .9f, 1.1f, 2.0f, .8f);
         Shot("16-gun-aim-side", 2, .9f, .3f, .8f);
         Close("17-gun-grip", him.arms.RightHand.position, .6f, .1f, .35f);
@@ -276,12 +324,42 @@ public static partial class Build
         float ground = t.position.y;
         Play(4, 0, false, true);
         Play(10);
-        Play(70, 1, false, true);
+        Play(70, 1, false, true, each: i => Loose(1, him.flight.across + Vector3.up * him.flight.up));
+        Worn("flying");
         Debug.Log($"AXE jetpack: {t.position.y - ground:0.0} m up after {70 * Tick:0.0} s, burning {him.flight.thrust}");
         Need(t.position.y - ground > 1.5f, "the jetpack does not lift him");
         Shot("24-fly", 1.9f, .6f, -1.3f, .75f);
         Close("25-pack", t.position + Vector3.up * .7f, .25f, .25f, -1.4f, 40);
-        him.jet.Burn(false, 9);
+        Shot("25-fly-back", .3f, 1, -2.1f, .4f, 45);
+        Close("25-fire", t.position + Vector3.up * .3f, .9f, .1f, -.5f, 40);
+        Shot("25-fly-front", -1.2f, .3f, 1.9f, .5f, 45);
+        Stand(0, 0, 0);
+        him.jet.smoke.Clear(); him.jet.sparks.Clear();
+        Play(24, 0, false, true, each: i => Loose(1, Vector3.up * him.flight.up));
+        Shot("25-lift", 1.8f, .8f, -1.9f, .4f, 45);
+        him.jet.Burn(false, Vector3.zero, 9);
+        him.jet.smoke.Clear(); him.jet.sparks.Clear();
+        Need(worstDrift < 25 && worstLean < 40, "the jetpack moves about on his back");
+
+        // the bomb: wound back, let go, stuck, burst
+        Stand(0, 0, 0);
+        Play(30);
+        bool flew = false;
+        for (int i = 0; i < 90; i++)
+        {
+            Play(1, throws: i < 24);
+            who.bombs.Hold(him.moves.ThrowStage == 1 || him.moves.ThrowStage == 2);
+            if (i == 22) { Close("30-bomb-hand", him.arms.Palm, .5f, .15f, .5f, 34); Shot("30-bomb-wind", 1.7f, 1, 1.6f, .8f, 40, 480, 444); }
+            if (him.moves.LetGo) { flew = true; who.bombs.Throw(t.position + new Vector3(.4f, .1f, 4)); Shot("30-bomb-go", 1.7f, 1, 1.6f, .8f, 40, 480, 444); }
+        }
+        Need(flew, "the bomb is not thrown");
+        who.bombs.Tick(0);
+        Loose(10, Vector3.zero);
+        who.bombs.Burst(t.position + new Vector3(.4f, .2f, 4));
+        Loose(5, Vector3.zero);
+        Shot("31-burst", t.position + new Vector3(1.4f, 1.3f, -1.6f), t.position + new Vector3(.4f, .5f, 4), 45);
+        Loose(200, Vector3.zero);
+        him.jet.smoke.Clear();
 
         // the ragdoll: knocked down four ways, lies, gets up when asked
         var mode = Physics.simulationMode;

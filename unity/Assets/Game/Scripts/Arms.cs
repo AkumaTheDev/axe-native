@@ -9,7 +9,8 @@ public class Arms
     readonly Hands hands;
     readonly Transform[] spine = new Transform[3];
     readonly Transform neck, head, axe, offArm;
-    readonly Hands.Hold onAxe, onGrip, onFore, onPod;
+    readonly Hands.Hold onAxe, onGrip, onFore, onPod, onBall;
+    float lob;
     readonly Vector3 axeAt, axeHandle, axeEdge;
     float hold;
     public Vector3 Muzzle { get; private set; }
@@ -67,9 +68,18 @@ public class Arms
             new[] { HandMap.Bar.Of(seat + X * (.06f * S) + Y * (.047f * S), Y, X, .004f * S, .003f * S, .002f * S, .03f * S, .03f * S), HandMap.Bar.Of(seat + Y * (.05f * S), X, Y, .02f * S, .015f * S, .006f * S, .1f, .03f) });
         onFore = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.021f * S), Y, X, .021f * S, .021f * S, .021f * S, .055f * S, .055f * S) });
         onPod = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.074f * S), Y, X, .074f * S, .074f * S, .074f * S, .15f * S, .13f * S) });
+        onBall = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(Bombs.Size), Y, X, Bombs.Size, Bombs.Size, Bombs.Size, Bombs.Size * .6f, Bombs.Size * .6f) });
         Debug.Log($"AXE marker finger gaps: grip {Gaps(onGrip)}, front {Gaps(onFore)}, pod {Gaps(onPod)} mm");
     }
     public static string Gaps(Hands.Hold h) => string.Join(" ", System.Array.ConvertAll(h.gaps, g => (g * 1000).ToString("0.0")));
+
+    // while he throws, his left arm is 00's again and its hand is round the bomb until it lets go
+    public void Lob(int stage, float dt)
+    {
+        lob = Mathf.MoveTowards(lob, stage == 0 ? 0 : 1, dt / (stage == 0 ? .25f : .12f));
+        if (stage == 1 || stage == 2) hands.Close(0, onBall, Ik.Smooth(lob));
+    }
+    public Vector3 Palm => hands.Point(0, onBall.seat);
 
     // the axe rides in the fist; the animation knows nothing of the palm
     public void Fist(bool armed)
@@ -130,8 +140,9 @@ public class Arms
         // refilling, the left hand goes to the pod and tips the balls in
         float tip = Mathf.Sin(g.ReloadShare * Mathf.PI * 5) * .012f * reload;
         var left = Hands.Mix(onFore, onPod, reload);
+        float off = hold * (1 - Ik.Smooth(lob));
         Vector3 fingers = Vector3.Slerp(dir * .8f - z * .1f + x * .55f, z * .95f + x * .15f, reload), thumb = Vector3.Slerp(z, -dir, reload);
-        hands.Grab(0, Vector3.Lerp(G(0, -.062f, -.1f), G(0, .17f + tip, .05f), reload), fingers, thumb, left, -Vector3.up - right * .4f, hold);
-        hands.Close(0, left, hold);
+        hands.Grab(0, Vector3.Lerp(G(0, -.062f, -.1f), G(0, .17f + tip, .05f), reload), fingers, thumb, left, -Vector3.up - right * .4f, off);
+        hands.Close(0, left, off);
     }
 }

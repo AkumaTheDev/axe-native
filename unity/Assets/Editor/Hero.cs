@@ -71,7 +71,7 @@ public static partial class Build
 
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater), typeof(Bombs)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         // what trunks and big rocks meet; anything lower than its bottom he steps onto
         var mover = p.GetComponent<CapsuleCollider>();
@@ -114,7 +114,7 @@ public static partial class Build
             q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             body.blobs[i] = q.transform;
         }
-        body.jet = Pack(Find(m.transform, "upper_chest"), p.transform);
+        body.jet = Pack(p.transform);
 
         var pl = p.GetComponent<Player>();
         var hud = p.GetComponent<Hud>();
@@ -122,7 +122,10 @@ public static partial class Build
         f.target = p.transform;
         f.hud = hud;
         f.body = body;
-        hud.art = Tex("hud") ?? throw new Exception("no buttons picture");
+        hud.marks = Load<Shader>("Shaders/Mark.shader");
+        hud.medium = Load<Font>("Fonts/Roboto-Medium.ttf");
+        hud.strong = Load<Font>("Fonts/Roboto-Bold.ttf");
+        hud.mono = Load<Font>("Fonts/DroidSansMono.ttf");
         hud.player = pl;
         hud.updater = p.GetComponent<Updater>();
         pl.axe = axe;
@@ -136,60 +139,70 @@ public static partial class Build
         pl.marker.balls = Bits("Balls", "Sphere.fbx", "drop", 0);
         pl.marker.paint.wet = Mat("wet");
         pl.marker.paint.spray = Bits("Spray", "Sphere.fbx", "drop", 1.3f);
+        pl.bombs = p.GetComponent<Bombs>();
+        pl.bombs.player = pl;
+        pl.bombs.plasma = Mat("plasma");
+        pl.bombs.ball = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+        pl.bombs.sparks = Bits("Embers", null, "ember", .5f);
         pl.chips = Bits("Chips", "Cube.fbx", "wood", 1.2f);
         Layer(p, 2);
     }
 
     // dead's jetpack, worn on the back of the chest
-    static Jet Pack(Transform chest, Transform root)
+    static Jet Pack(Transform root)
     {
         const float S = .66f;
         var t = Fitted("jetpack", root, S, "back");
-        // its straps' inner face lies on his back, .097 behind the middle
-        t.position = root.position + new Vector3(0, .715f, -.097f + .099f * S * -1 + .012f);
-        t.rotation = root.rotation;
         var j = t.gameObject.AddComponent<Jet>();
-        j.flames = new Transform[2];
-        var cone = new Mesh { name = "flame" };
-        const int n = 20, rings = 9;
-        var v = new Vector3[(n + 1) * rings];
-        var nor = new Vector3[v.Length];
-        var uv = new Vector2[v.Length];
-        var tri = new int[n * (rings - 1) * 6];
-        for (int k = 0, i = 0; k < rings; k++)
-            for (int a = 0; a <= n; a++, i++)
-            {
-                float d = k / (rings - 1f), r = .028f * Mathf.Sqrt(Mathf.Max(0, 1 - d)) * (1 + .5f * Mathf.Sin(d * Mathf.PI)), g = a * 2 * Mathf.PI / n;
-                v[i] = new Vector3(Mathf.Cos(g) * r, -d * .28f, Mathf.Sin(g) * r);
-                nor[i] = new Vector3(Mathf.Cos(g), -.12f, Mathf.Sin(g)).normalized;
-                uv[i] = new Vector2(a / (float)n, d);
-            }
-        for (int k = 0, q = 0; k < rings - 1; k++)
-            for (int a = 0; a < n; a++) { int i = k * (n + 1) + a; foreach (int s in new[] { i, i + 1, i + n + 1, i + 1, i + n + 2, i + n + 1 }) tri[q++] = s; }
-        cone.vertices = v; cone.normals = nor; cone.uv = uv; cone.triangles = tri;
-        cone.RecalculateBounds();
-        AssetDatabase.CreateAsset(cone, Out + "flame.asset");
+        // its straps' inner face lies on his back, .097 behind the middle
+        j.seat = new Vector3(0, .715f, -.097f + .099f * S * -1 + .012f);
+        t.localPosition = j.seat;
+        t.localRotation = j.seatTurn;
+        j.loop = Load<AudioClip>("Sound/jetpack.wav");
+        // the skin of the space the fire can reach; the fire itself is worked out inside it (Flame.shader)
+        var hull = new Mesh { name = "flame" };
+        const int n = 16, rings = 10;
+        var v = new System.Collections.Generic.List<Vector3>();
+        var tri = new System.Collections.Generic.List<int>();
+        for (int k = 0; k < rings; k++)
+        {
+            float d = k / (rings - 1f), r = Mathf.Lerp(.05f, .118f, Mathf.Sqrt(d)) * (d > .8f ? 1 - (d - .8f) * 2.2f : 1);
+            for (int a = 0; a < n; a++) v.Add(new Vector3(Mathf.Cos(a * 2 * Mathf.PI / n) * r, .014f - d * (Jet.Length * 1.1f + .014f), Mathf.Sin(a * 2 * Mathf.PI / n) * r));
+        }
+        v.Add(v[0] - Vector3.ProjectOnPlane(v[0], Vector3.up));
+        v.Add(Vector3.up * v[n * (rings - 1)].y);
+        for (int a = 0; a < n; a++)
+        {
+            int c = (a + 1) % n, e = n * (rings - 1);
+            for (int k = 0; k < rings - 1; k++) { int i = k * n; tri.AddRange(new[] { i + a, i + c, i + n + a, i + c, i + n + c, i + n + a }); }
+            tri.AddRange(new[] { n * rings, c, a, n * rings + 1, e + a, e + c });
+        }
+        hull.SetVertices(v);
+        hull.SetTriangles(tri, 0);
+        hull.bounds = new Bounds(Vector3.down * Jet.Length / 2, new Vector3(1.2f, Jet.Length * 1.6f, 1.2f));
+        AssetDatabase.CreateAsset(hull, Out + "flame.asset");
+        j.flames = new Renderer[2];
         for (int i = 0; i < 2; i++)
         {
-            var o = new GameObject("Flame", typeof(MeshFilter), typeof(MeshRenderer));
+            var o = new GameObject("Flame", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 };
             o.transform.SetParent(t, false);
             o.transform.localPosition = new Vector3((i * 2 - 1) * .082f, -.2325f, -.035f) * S;
-            o.GetComponent<MeshFilter>().sharedMesh = cone;
-            o.GetComponent<MeshRenderer>().sharedMaterial = Mat("flame");
-            o.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            o.SetActive(false);
-            j.flames[i] = o.transform;
+            o.GetComponent<MeshFilter>().sharedMesh = hull;
+            var r = j.flames[i] = o.GetComponent<MeshRenderer>();
+            r.sharedMaterial = Mat("flame");
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.enabled = false;
         }
         var l = new GameObject("Glow", typeof(Light)).GetComponent<Light>();
         l.transform.SetParent(t, false);
-        l.transform.localPosition = new Vector3(0, -.36f, -.1f);
+        l.transform.localPosition = new Vector3(0, -.42f, -.12f);
         l.type = LightType.Point;
-        l.color = new Color(1, .55f, .2f);
-        l.range = 3.2f;
+        l.color = new Color(1, .698f, .341f);
+        l.range = 4.6f;
         l.enabled = false;
         j.glow = l;
-        j.smoke = Bits("Smoke", null, "smoke", -.06f);
-        t.SetParent(chest, true);
+        j.smoke = Bits("Smoke", null, "smoke", -.05f);
+        j.sparks = Bits("Sparks", null, "spark", .35f);
         return j;
     }
 
@@ -216,13 +229,36 @@ public static partial class Build
         r.sharedMaterial = Mat(mat);
         if (mesh != null) { r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>(mesh); return ps; }
         r.shadowCastingMode = ShadowCastingMode.Off;
-        var grow = ps.sizeOverLifetime;
-        grow.enabled = true;
-        grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, .5f, 1, 2.6f));
         var fade = ps.colorOverLifetime;
         fade.enabled = true;
         var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(new Color(1, .8f, .6f), 0), new GradientColorKey(Color.white, .25f) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .12f), new GradientAlphaKey(0, 1) });
+        var air = ps.limitVelocityOverLifetime;
+        air.enabled = true;
+        air.limit = 1000;
+        if (mat != "smoke")
+        {
+            // embers: short bright lines along their way, that go out
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = .022f;
+            r.lengthScale = 1.5f;
+            air.drag = 1.2f;
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .5f), new GradientAlphaKey(0, 1) });
+            fade.color = g;
+            return ps;
+        }
+        r.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.StableRandomX });
+        r.maxParticleSize = 2;
+        air.drag = 1.6f;
+        air.multiplyDragByParticleSize = false;
+        air.multiplyDragByParticleVelocity = false;
+        var turn = ps.rotationOverLifetime;
+        turn.enabled = true;
+        turn.z = new ParticleSystem.MinMaxCurve(-.8f, .8f);
+        var grow = ps.sizeOverLifetime;
+        grow.enabled = true;
+        grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .7f, 0, 5), new Keyframe(1, 4, 1.5f, 0)));
+        // lit by the fire where it leaves it
+        g.SetKeys(new[] { new GradientColorKey(new Color(1, .78f, .55f), 0), new GradientColorKey(Color.white, .2f) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .1f), new GradientAlphaKey(.55f, .5f), new GradientAlphaKey(0, 1) });
         fade.color = g;
         return ps;
     }

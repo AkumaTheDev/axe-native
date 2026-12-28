@@ -120,8 +120,11 @@ public static partial class Build
             case "wet": m = New("Wet"); m.mainTexture = Must("splat"); m.color = PaintColour; break;
             case "drop": m = New("Drop"); m.color = PaintColour; break;
             case "blob": m = New("Blob"); break;
-            case "flame": m = New("Flame"); break;
-            case "smoke": m = New("Smoke"); break;
+            case "flame": m = New("Flame"); m.SetTexture("_Noise", Noise()); m.SetFloat("_Length", Jet.Length); break;
+            case "smoke": m = New("Smoke"); m.color = new Color(1, 1, 1, .55f); m.SetTexture("_Noise", Noise()); break;
+            case "spark": m = New("Spark"); m.color = new Color(1, .55f, .18f); break;
+            case "ember": m = New("Spark"); break;
+            case "plasma": m = New("Plasma"); m.SetTexture("_Noise", Noise()); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.mainTexture = Must("sky"); m.SetColor("_Mist", Mist); break;
             case "ground":
@@ -143,6 +146,41 @@ public static partial class Build
         m.enableInstancing = true;
         AssetDatabase.CreateAsset(m, Out + key + ".mat");
         return mats[key] = m;
+    }
+
+    // smooth noise in three directions that repeats without a seam: what tears the fire and the smoke
+    static Texture3D noise;
+    static Texture3D Noise()
+    {
+        if (noise) return noise;
+        const int n = 48;
+        var r = new System.Random(5);
+        var p = new byte[n * n * n];
+        var v = new float[p.Length];
+        float amp = 1;
+        for (int cells = 4; cells <= 16; cells *= 2, amp *= .5f)
+        {
+            var g = new Vector3[cells * cells * cells];
+            for (int i = 0; i < g.Length; i++) g[i] = new Vector3((float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1).normalized;
+            for (int z = 0, q = 0; z < n; z++)
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++, q++)
+                    {
+                        Vector3 at = new Vector3(x, y, z) * cells / n;
+                        int ix = (int)at.x, iy = (int)at.y, iz = (int)at.z;
+                        Vector3 f = at - new Vector3(ix, iy, iz);
+                        float D(int a, int b, int c) => Vector3.Dot(g[(ix + a) % cells + cells * ((iy + b) % cells + cells * ((iz + c) % cells))], f - new Vector3(a, b, c));
+                        float S(float t) => t * t * t * (t * (t * 6 - 15) + 10);
+                        float u = S(f.x), w = S(f.y), k = S(f.z);
+                        v[q] += amp * Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(D(0, 0, 0), D(1, 0, 0), u), Mathf.Lerp(D(0, 1, 0), D(1, 1, 0), u), w), Mathf.Lerp(Mathf.Lerp(D(0, 0, 1), D(1, 0, 1), u), Mathf.Lerp(D(0, 1, 1), D(1, 1, 1), u), w), k);
+                    }
+        }
+        for (int i = 0; i < p.Length; i++) p[i] = (byte)Mathf.Clamp(128 + v[i] * 190, 0, 255);
+        noise = new Texture3D(n, n, n, TextureFormat.R8, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+        noise.SetPixelData(p, 0);
+        noise.Apply(true);
+        AssetDatabase.CreateAsset(noise, Out + "noise.asset");
+        return noise;
     }
 
     static GameObject Make(string model, Transform parent, Vector3 pos, float yaw = 0, float scale = 1, float tilt = 0)

@@ -147,79 +147,117 @@ public class HandMap
             }
             shut[i] = j;
         }
-        Thumb(bars, shut[0], turns, out gaps[4]);
+        Thumb(bars, trigger != null, shut, turns, out gaps[4]);
         return turns;
     }
 
-    // the thumb closes from the other side, its pad on the far face beside the first finger
-    void Thumb(Bar[] bars, Vector3[] first, Turn[] turns, out float gap)
+    // the thumb closes from the other side and ends pressed on something: the far face of the bar where it reaches it, else
+    // over the first two fingers, as in a real fist
+    void Thumb(Bar[] bars, bool trigger, Vector3[][] shut, Turn[] turns, out float gap)
     {
         Bar b = bars[0];
         // the far face of the bar, level with the gap above the first finger
-        Vector3 level = b.mid + b.along * ((joints[0][0].y + .017f - b.mid.y) / Mathf.Max(.3f, b.along.y));
-        Vector3 goal = level, out1 = new Vector3(0, 0, 1);
-        for (int i = 0; i < 40 && b.Far(goal) < flesh[4][2]; i++) goal += out1 * .002f;
+        Vector3 goal = b.mid + b.along * ((joints[0][0].y + (trigger ? .010f : .022f) - b.mid.y) / Mathf.Max(.3f, b.along.y)), out1 = new Vector3(0, 0, 1);
+        for (int i = 0; i < 60 && b.Far(goal) < flesh[4][2]; i++) goal += out1 * .002f;
+        // beside the first finger on the bar, or laid over that finger's middle or end
+        var goals = new List<Vector3> { goal };
+        for (int m = 0; m < 3; m++)
+        {
+            Vector3 c = (shut[0][m] + shut[0][m + 1]) / 2, from = c - b.mid;
+            from = (from - b.along * Vector3.Dot(from, b.along)).normalized;
+            Vector3 over = c + (from * .8f + b.along * .6f).normalized * (flesh[0][m] + flesh[4][2]);
+            if (over.z > b.mid.z) goals.Add(over);
+        }
         // the thumb's own middle line, not its bones, which lie near the surface
         var j0 = new Vector3[4];
         for (int q = 0; q < 4; q++) j0[q] = joints[4][q] + shift[4][Mathf.Min(q, 2)];
         Vector3 way = (j0[3] - j0[0]).normalized, a1 = Vector3.Cross(way, new Vector3(0, 0, 1)).normalized, a2 = Vector3.Cross(way, a1);
         var j = new Vector3[4];
         Vector3 bend = a1;
+        // how far a point is from the first two fingers' flesh
+        float Fingers(Vector3 p)
+        {
+            float d = 9;
+            for (int i = 0; i < 2; i++)
+                for (int m = 0; m < 3; m++)
+                {
+                    Vector3 c = shut[i][m], e = shut[i][m + 1] - c;
+                    d = Mathf.Min(d, (p - c - e * Mathf.Clamp01(Vector3.Dot(p - c, e) / e.sqrMagnitude)).magnitude - flesh[i][m]);
+                }
+            return d;
+        }
+        // the end of the thumb: how far its flesh is from whatever is nearest
+        float Pad(float from)
+        {
+            float d = 9;
+            for (int s = 0; s <= 4; s++) { Vector3 p = Vector3.Lerp(j[2], j[3], from + (.85f - from) * s / 4); d = Mathf.Min(d, Mathf.Min(Far(bars, p), Fingers(p)) - flesh[4][2]); }
+            return d;
+        }
+        // the ball joint: it swings, and rolls about its own length to face the fingers
+        void Base(float[] x, out Vector3 axis, out float degrees)
+        {
+            Vector3 k = a1 * x[0] + a2 * x[1];
+            float t = k.magnitude, a = t * Mathf.Deg2Rad / 2, b2 = x[4] * Mathf.Deg2Rad / 2;
+            k = t > 1e-4f ? k / t : a1;
+            float ca = Mathf.Cos(a), sa = Mathf.Sin(a), cb = Mathf.Cos(b2), sb = Mathf.Sin(b2);
+            Vector3 v = k * (sa * cb) + way * (ca * sb) + Vector3.Cross(k, way) * (sa * sb);
+            float w = ca * cb - sa * sb * Vector3.Dot(k, way);
+            if (w < 0) { w = -w; v = -v; }
+            float len = v.magnitude;
+            axis = len > 1e-5f ? v / len : a1;
+            degrees = 2 * Mathf.Atan2(len, w) * Mathf.Rad2Deg;
+        }
         float Cost(float[] x)
         {
-            Vector3 k0 = a1 * x[0] + a2 * x[1];
-            float t0 = k0.magnitude;
-            k0 = t0 > 1e-4f ? k0 / t0 : a1;
+            Base(x, out Vector3 k0, out float t0);
             bend = Spin(a1, k0, t0);
             for (int q = 0; q < 4; q++) j[q] = j0[0] + Spin(j0[q] - j0[0], k0, t0);
             Vector3 p1 = j[1], p2 = j[2], p3 = j[3];
             j[2] = p1 + Spin(p2 - p1, bend, x[2]);
             j[3] = j[2] + Spin(p3 - p2, bend, x[2] + x[3]);
-            Vector3 pad = Vector3.Lerp(j[2], j[3], .7f);
-            float c = (pad - goal).sqrMagnitude * 1e4f;
+            float c = (Vector3.Lerp(j[2], j[3], .7f) - goal).sqrMagnitude * 1200, touch = Pad(.35f) + Squeeze;
+            c += touch * touch * 2e5f;
             for (int k = 0; k < 3; k++)
                 for (int s = 1; s <= 4; s++)
                 {
                     Vector3 p = Vector3.Lerp(j[k], j[k + 1], s / 4f);
-                    float into = flesh[4][k] - Squeeze - Far(bars, p);
-                    if (into > 0) c += into * into * 6e4f;
-                    // and it lies beside the first finger, not in it
-                    for (int m = 0; m < 3; m++)
-                    {
-                        Vector3 d = first[m + 1] - first[m];
-                        float u = Mathf.Clamp01(Vector3.Dot(p - first[m], d) / d.sqrMagnitude), near = flesh[4][k] + flesh[0][m] - .004f - (p - first[m] - d * u).magnitude;
-                        if (near > 0) c += near * near * 3e4f;
-                    }
+                    float into = flesh[4][k] - Squeeze - Mathf.Min(Far(bars, p), k == 0 ? 9 : Fingers(p));
+                    if (into > 0) c += into * into * 2e5f;
                 }
-            for (int q = 0; q < 4; q++) c += x[q] * x[q] * 6e-5f;
-            c += Mathf.Max(0, t0 - 75) * .5f + Mathf.Max(0, -x[2]) * .5f + Mathf.Max(0, x[2] - 60) * .5f + Mathf.Max(0, -x[3]) * .5f + Mathf.Max(0, x[3] - 75) * .5f;
+            for (int q = 0; q < 5; q++) c += x[q] * x[q] * 4e-5f;
+            c += Mathf.Max(0, x[0] * x[0] + x[1] * x[1] - 70 * 70) * .01f + Mathf.Max(0, Mathf.Abs(x[4]) - 60) * .5f + Mathf.Max(0, -x[2]) * .5f + Mathf.Max(0, x[2] - 55) * .5f + Mathf.Max(0, -x[3]) * .5f + Mathf.Max(0, x[3] - 65) * .5f;
             return c;
         }
         float[] best = null;
         float score = 1e9f;
-        // from several starting shapes, so it does not get stuck in a poor one
-        foreach (var start in new[] { new float[] { 20, 0, 15, 15 }, new float[] { 45, 25, 30, 40 }, new float[] { 45, -25, 30, 40 }, new float[] { 10, 40, 40, 50 }, new float[] { 10, -40, 40, 50 } })
-        {
-            float now = Cost(start);
-            for (float step = 16; step > .4f; step *= .7f)
-                for (int round = 0; round < 5; round++)
-                    for (int q = 0; q < 4; q++)
-                        foreach (float s in new[] { step, -step })
-                        {
-                            start[q] += s;
-                            float c = Cost(start);
-                            if (c < now) now = c; else start[q] -= s;
-                        }
-            if (now < score) { score = now; best = start; }
-        }
+        // from many starting shapes, so it does not get stuck in a poor one
+        Vector3 aim = goal;
+        foreach (var g in goals)
+        foreach (float s0 in new float[] { 12, 40 })
+            foreach (float s1 in new float[] { -35, 0 })
+                foreach (float s2 in new float[] { 8, 45 })
+                {
+                    goal = g;
+                    var x = new[] { s0, s1, s2, s2, 0 };
+                    float now = Cost(x);
+                    for (float step = 16; step > .4f; step *= .6f)
+                        for (int round = 0; round < 4; round++)
+                            for (int q = 0; q < 5; q++)
+                                foreach (float s in new[] { step, -step })
+                                {
+                                    x[q] += s;
+                                    float c = Cost(x);
+                                    if (c < now) now = c; else x[q] -= s;
+                                }
+                    if (now < score) { score = now; best = x; aim = g; }
+                }
+        goal = aim;
         Cost(best);
-        Vector3 k1 = a1 * best[0] + a2 * best[1];
-        float turn = k1.magnitude;
-        turns[12] = new Turn { axis = turn > 1e-4f ? k1 / turn : a1, degrees = turn };
+        Base(best, out Vector3 k1, out float turn);
+        turns[12] = new Turn { axis = k1, degrees = turn };
         turns[13] = new Turn { axis = bend, degrees = best[2] };
         turns[14] = new Turn { axis = bend, degrees = best[3] };
-        gap = 9;
-        for (int s = 1; s <= 4; s++) gap = Mathf.Min(gap, Far(bars, Vector3.Lerp(j[2], j[3], s / 4f)) - flesh[4][2]);
+        gap = Pad(0);
     }
 
     public override string ToString()

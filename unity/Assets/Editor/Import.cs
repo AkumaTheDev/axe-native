@@ -32,27 +32,37 @@ public class Import : AssetPostprocessor
         m.clipAnimations = clips;
     }
 
+    void OnPreprocessAudio()
+    {
+        if (!Mine) return;
+        var a = (AudioImporter)assetImporter;
+        a.forceToMono = true;
+        var s = a.defaultSampleSettings;
+        s.loadType = AudioClipLoadType.DecompressOnLoad;
+        s.compressionFormat = AudioCompressionFormat.PCM;
+        a.defaultSampleSettings = s;
+    }
+
     void OnPreprocessTexture()
     {
         if (!Mine) return;
         var t = (TextureImporter)assetImporter;
         bool nor = assetPath.Contains("_nor"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
-        bool hud = assetPath.EndsWith("/hud.png"), splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
+        bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
         t.sRGBTexture = !nor && !rough && !splat;
-        t.wrapMode = hud ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-        t.mipmapEnabled = !hud && !assetPath.EndsWith("/sky.png");
-        t.anisoLevel = hud ? 0 : 4;
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.mipmapEnabled = !assetPath.EndsWith("/sky.png");
+        t.anisoLevel = 4;
         t.maxTextureSize = rough ? 512 : fir || splat ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor;
         t.mipMapsPreserveCoverage = cut;
         t.alphaTestReferenceValue = fir ? .35f : .4f;
-        if (hud) t.textureCompression = TextureImporterCompression.Uncompressed;
         var a = t.GetPlatformTextureSettings("Android");
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = hud ? TextureImporterFormat.RGBA32 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        a.format = nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }
 }

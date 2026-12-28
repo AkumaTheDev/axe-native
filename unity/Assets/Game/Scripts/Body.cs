@@ -63,6 +63,7 @@ public class Body : MonoBehaviour
         for (int i = 0; i < v.Length; i++) flesh.Add(new KeyValuePair<Transform, Vector3>(bones[w[i].boneIndex0], to.MultiplyPoint3x4(v[i])));
         arms = new Arms(model, new Hands(model, Rest, flesh), axe);
         doll = new Doll(model, Rest);
+        jet.Wear(transform, skin);
     }
 
     void Start() { Setup(); }
@@ -124,13 +125,15 @@ public class Body : MonoBehaviour
             feet.Shade();
             arms.Aim(dt, armed, transform, look, sim, gun);
             if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
+            arms.Lob(moves.ThrowStage, dt);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
         arms.Fist(armed);
-        jet.Burn(!Down && flight.thrust, dt);
-        if (blend <= 0) return;
-        doll.Write(Down ? 1 : Ik.Smooth(blend));
-        if (armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
+        if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
+        if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
+        // last of all, when his back is where it will be drawn
+        jet.Ride();
+        jet.Burn(!Down && flight.thrust, flight.across + Vector3.up * flight.up, dt);
     }
 }
