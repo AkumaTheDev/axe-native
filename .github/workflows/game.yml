@@ -19,28 +19,33 @@ jobs:
         run: docker pull -q $IMAGE
       - name: Check the code
         run: docker run --rm -v "$PWD:/work" $IMAGE bash /work/ci/compile.sh
-      - name: Is the Unity account set up?
-        id: acc
-        env: { E: '${{ secrets.UNITY_EMAIL }}', P: '${{ secrets.UNITY_PASSWORD }}' }
-        run: if [ -n "$E" ] && [ -n "$P" ]; then echo ok=1 >> $GITHUB_OUTPUT; else echo "::notice::Code checked. UNITY_EMAIL and UNITY_PASSWORD are not set yet, so no app was built."; fi
+      # A build only runs when it is started by hand: the sign-in page goes to the owner's phone, no password is stored.
       - uses: actions/cache@v4
-        if: steps.acc.outputs.ok
+        if: github.event_name == 'workflow_dispatch'
         with: { path: unity/Library, key: 'lib-6000.3.31-${{ github.run_number }}', restore-keys: lib-6000.3.31- }
-      - name: Build
-        if: steps.acc.outputs.ok
+      - name: Start the build machine
+        if: github.event_name == 'workflow_dispatch'
         env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
+          mkdir -p "$RUNNER_TEMP/link" sealed
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/axe.p12"
-          docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_FILE=/axe.p12 -e UNITY_EMAIL -e UNITY_PASSWORD -e KEYSTORE_PASS -e BUILD_NUMBER $IMAGE bash /work/ci/build.sh
+          docker run -d --name game -v "$PWD:/work" -v "$RUNNER_TEMP/link:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -e KEYSTORE_FILE=/axe.p12 -e KEYSTORE_PASS -e BUILD_NUMBER $IMAGE bash /work/ci/build.sh > /dev/null
+          for i in $(seq 90); do [ -s "$RUNNER_TEMP/link/url" ] && break; sleep 1; done
+          [ -s "$RUNNER_TEMP/link/url" ] || { docker logs game; echo "::error::No sign-in page"; exit 1; }
+          openssl enc -aes-256-cbc -pbkdf2 -a -pass env:KEYSTORE_PASS -in "$RUNNER_TEMP/link/url" -out sealed/link
       - uses: actions/upload-artifact@v4
-        if: always() && steps.acc.outputs.ok
+        if: github.event_name == 'workflow_dispatch'
+        with: { name: signin, path: sealed, retention-days: 1 }
+      - name: Build
+        if: github.event_name == 'workflow_dispatch'
+        run: docker logs -f game; exit $(docker wait game)
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
         with: { name: check, path: out, retention-days: 5 }
       - name: Publish
-        if: steps.acc.outputs.ok
+        if: github.event_name == 'workflow_dispatch'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh release create "build-${{ github.run_number }}" out/schizo-axe.apk out/shots/*.png --title "Schizo Axe build ${{ github.run_number }}" --notes "Download schizo-axe.apk and open it to install."
