@@ -1,28 +1,61 @@
 using UnityEngine;
 
+// Follows him; with the marker out it slides over his right shoulder, and aiming pulls it in and narrows the lens
+// (00's engine/camera/director.ts, scaled to his height).
+[DefaultExecutionOrder(10)]
 public class FollowCam : MonoBehaviour
 {
     public Transform target;
     public Hud hud;
+    public Body body;
     public float distance = 3.4f, height = 1.15f;
+    const float Shoulder = .42f, ShoulderDistance = 2.35f, ShoulderTime = .25f, AimDistance = 1.75f, AimTime = .35f, AimZoom = 1.384f, Fov = 52;
     public float Yaw { get; private set; }
-    float pitch = 9, shake, near = 3.4f;
+    public float Pitch { get; private set; } = 9;
+    // where the crosshair's ray starts and goes
+    public Vector3 Pivot { get; private set; }
+    public Vector3 Look => Quaternion.Euler(Pitch, Yaw, 0) * Vector3.forward;
+    float shake, near = 3.4f, side, ads, kickPitch;
     Vector3 focus;
+    Camera lens;
 
-    void Start() { Yaw = target.eulerAngles.y; focus = target.position + Vector3.up * height; }
-    public void Shake(float amount) { shake = amount; }
+    void Start() { Yaw = target.eulerAngles.y; focus = target.position + Vector3.up * height; lens = GetComponent<Camera>(); Pivot = focus; }
+    public void Shake(float amount) { shake = Mathf.Max(shake, amount); }
+    public void Kick(float up, float across) { kickPitch += up * Mathf.Rad2Deg; Yaw += across * Mathf.Rad2Deg; }
+    static float To(float v, bool on, float time) => Mathf.MoveTowards(v, on ? 1 : 0, Time.deltaTime / time);
+
+    // turning happens before anything aims
+    public void Turn(bool armed, bool aiming)
+    {
+        side = To(side, armed, ShoulderTime);
+        ads = To(ads, armed && aiming, AimTime);
+        float half = Mathf.Tan(Fov / 2 * Mathf.Deg2Rad), now = half / (1 + (AimZoom - 1) * Ik.Smooth(ads));
+        lens.fieldOfView = 2 * Mathf.Atan(now) * Mathf.Rad2Deg;
+        // 00 turns .005 rad for each screen point, slower through a narrower lens
+        Vector2 look = hud.Look * (Mathf.Lerp(.42f, .2865f, side) * now / half);
+        Yaw += look.x;
+        float kick = Mathf.Min(kickPitch, 40 * Time.deltaTime);
+        kickPitch -= kick;
+        Pitch = Mathf.Clamp(Pitch - look.y - kick, -58, 60);
+    }
 
     void LateUpdate()
     {
-        Vector2 look = hud.Look;
-        Yaw += look.x * .22f;
-        pitch = Mathf.Clamp(pitch - look.y * .14f, -8, 48);
-        focus = Vector3.Lerp(focus, target.position + Vector3.up * height, 1 - Mathf.Exp(-12 * Time.deltaTime));
-        Vector3 back = Quaternion.Euler(pitch, Yaw, 0) * Vector3.back;
-        float free = Physics.SphereCast(focus, .18f, back, out RaycastHit h, distance, ~(1 << 2)) ? Mathf.Max(.9f, h.distance) : distance;
-        near = free < near ? free : Mathf.MoveTowards(near, free, 3 * Time.deltaTime);
+        Vector3 want = (body.Down ? body.doll.Pelvis.position + Vector3.up * .45f : target.position + Vector3.up * height);
+        focus = Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : -12) * Time.deltaTime));
+        float s = Ik.Smooth(side), a = Ik.Smooth(ads);
+        Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, back = -Look, pivot = focus;
+        if (s > 0)
+        {
+            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s, Feet.World) ? w.distance : Shoulder * s;
+            pivot += right * room;
+        }
+        Pivot = pivot;
+        float far = Mathf.Lerp(Mathf.Lerp(distance, ShoulderDistance, s), AimDistance, a * s);
+        float free = Physics.SphereCast(pivot, .14f, back, out RaycastHit h, far, Feet.World) ? Mathf.Max(.55f, h.distance) : far;
+        near = free < near ? free : Mathf.Lerp(near, free, 1 - Mathf.Exp(-5 * Time.deltaTime));
         shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * .25f);
-        transform.position = focus + back * near + Random.insideUnitSphere * shake;
-        transform.rotation = Quaternion.LookRotation(focus - transform.position);
+        transform.position = pivot + back * near + Random.insideUnitSphere * shake;
+        transform.rotation = Quaternion.LookRotation(-back);
     }
 }

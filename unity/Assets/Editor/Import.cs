@@ -37,19 +37,22 @@ public class Import : AssetPostprocessor
         if (!Mine) return;
         var t = (TextureImporter)assetImporter;
         bool nor = assetPath.Contains("_nor"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
+        bool hud = assetPath.EndsWith("/hud.png"), splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
-        t.sRGBTexture = !nor && !rough;
-        t.wrapMode = TextureWrapMode.Repeat;
-        t.anisoLevel = 4;
-        t.maxTextureSize = rough ? 512 : 1024;
+        t.sRGBTexture = !nor && !rough && !splat;
+        t.wrapMode = hud ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        t.mipmapEnabled = !hud && !assetPath.EndsWith("/sky.png");
+        t.anisoLevel = hud ? 0 : 4;
+        t.maxTextureSize = rough ? 512 : fir || splat ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
-        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut;
+        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor;
         t.mipMapsPreserveCoverage = cut;
-        t.alphaTestReferenceValue = .4f;
+        t.alphaTestReferenceValue = fir ? .35f : .4f;
+        if (hud) t.textureCompression = TextureImporterCompression.Uncompressed;
         var a = t.GetPlatformTextureSettings("Android");
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        a.format = hud ? TextureImporterFormat.RGBA32 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }
 }

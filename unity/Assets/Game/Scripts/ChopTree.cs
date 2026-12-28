@@ -6,6 +6,8 @@ public class ChopTree : MonoBehaviour
 {
     public Transform top;
     public int hits = 4;
+    // the height of the notch, and how thick the trunk is there
+    public float cut = .52f, thick = .25f;
     static readonly List<ChopTree> all = new List<ChopTree>();
     float wobble, angle, spin, gone;
     Vector3 axis, wobbleAxis = Vector3.right;
@@ -40,8 +42,23 @@ public class ChopTree : MonoBehaviour
         if (--hits > 0) return false;
         axis = wobbleAxis;
         falling = true;
+        if (TryGetComponent(out LODGroup near)) near.ForceLOD(0);
         foreach (var c in top.GetComponentsInChildren<Collider>()) c.enabled = false;
         return true;
+    }
+
+    // a trunk coming down on him takes him off his feet
+    void Strike()
+    {
+        var p = Player.Main;
+        if (!p || p.Down || angle < 25) return;
+        Vector3 chest = p.transform.position + Vector3.up * .75f, foot = transform.position + Vector3.up * .5f, along = top.up;
+        float far = Vector3.Dot(chest - foot, along);
+        if (far < .7f || far > 12) return;
+        Vector3 to = chest - (foot + along * far);
+        if (to.magnitude > .62f) return;
+        Vector3 way = Vector3.Cross(axis, along) * Mathf.Min(6, spin * Mathf.Deg2Rad * far);
+        p.Knock(new Vector3(way.x, Mathf.Max(way.y, -1.5f), way.z) * .8f);
     }
 
     void Update()
@@ -53,6 +70,12 @@ public class ChopTree : MonoBehaviour
                 spin += (5 + angle * 1.9f) * Time.deltaTime;
                 angle = Mathf.Min(87, angle + spin * Time.deltaTime);
                 top.rotation = Quaternion.AngleAxis(angle, axis) * transform.rotation;
+                Strike();
+                if (angle >= 87)
+                {
+                    Sfx.Crash(transform.position + top.up * 5);
+                    if (Player.Main) Player.Main.cam.Shake(.09f * Mathf.Clamp01(8 / Vector3.Distance(transform.position, Player.Main.transform.position)));
+                }
             }
             else
             {

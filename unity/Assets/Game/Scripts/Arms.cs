@@ -1,0 +1,147 @@
+using UnityEngine;
+
+// What the hands do: the marker from the hip, at the shoulder or carried low (00's things/biped/anim/aim.rs), and the axe
+// in the right fist, swung by 00's chop and sweep (Swing.cs).
+public class Arms
+{
+    public const float Size = .60f;
+    const float Low = -.7f, Blade = 48;
+    readonly Hands hands;
+    readonly Transform[] spine = new Transform[3];
+    readonly Transform neck, head, axe, offArm;
+    readonly Hands.Hold onAxe, onGrip, onFore, onPod;
+    readonly Vector3 axeAt, axeHandle, axeEdge;
+    float hold;
+    public Vector3 Muzzle { get; private set; }
+    public Transform RightHand => hands.Hand(1);
+    public Hands Hands => hands;
+
+    public Arms(Transform m, Hands hands, Transform axe)
+    {
+        this.hands = hands;
+        this.axe = axe;
+        spine[0] = Ik.Find(m, "spine"); spine[1] = Ik.Find(m, "chest"); spine[2] = Ik.Find(m, "upper_chest");
+        neck = Ik.Find(m, "neck"); head = Ik.Find(m, "head"); offArm = Ik.Find(m, "upper_arm.L");
+        Vector3 X = Vector3.right, Y = Vector3.up;
+
+        // the axe: how thick its handle is where he holds it, then the handle is laid into the palm
+        var mesh = axe.GetComponent<MeshFilter>().sharedMesh;
+        Vector3 size = mesh.bounds.size, longest = size.x > size.y && size.x > size.z ? X : size.y > size.z ? Y : Vector3.forward;
+        var at = new System.Collections.Generic.List<Vector3>();
+        foreach (var v in mesh.vertices) at.Add(hands.In(1, axe.TransformPoint(v)));
+        Vector3 way = hands.In(1, axe.TransformPoint(longest)) - hands.In(1, axe.position);
+        way = way.normalized * Mathf.Sign(way.y);
+        Vector3 lo = Vector3.one * 9, hi = -lo;
+        float butt = 9, top = -9;
+        foreach (var p in at)
+        {
+            float a = Vector3.Dot(p, way);
+            butt = Mathf.Min(butt, a); top = Mathf.Max(top, a);
+            if (Mathf.Abs(p.y) < .06f) { lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); }
+        }
+        float half = (hi.x - lo.x) / 2, thick = (hi.z - lo.z) / 2;
+        Vector3 seat = hands.Map(1).Seat(thick), mid = (lo + hi) / 2;
+        mid.y = seat.y;
+        // held near the end of the handle
+        Vector3 shift = seat - mid + way * (seat.y - .095f - butt);
+        Vector3 World(Vector3 p) => hands.Point(1, p) - hands.Hand(1).position;
+        axe.position += World(shift);
+        axeAt = axe.localPosition;
+        onAxe = hands.Take(1, new[] { HandMap.Bar.Of(seat, way, X, half, thick, Mathf.Min(half, thick) * .75f, .3f, .6f) });
+        // the edge: the side of the head that stands out furthest from the handle
+        Vector3 edge = Vector3.zero;
+        foreach (var p in at)
+        {
+            Vector3 off = p - mid - way * Vector3.Dot(p - mid, way);
+            if (Vector3.Dot(p, way) > top - .16f && off.sqrMagnitude > edge.sqrMagnitude) edge = off;
+        }
+        Quaternion inv = Quaternion.Inverse(hands.Hand(1).rotation);
+        axeHandle = inv * World(way).normalized;
+        axeEdge = inv * World(edge).normalized;
+        Debug.Log($"AXE handle {half * 2000:0} x {thick * 2000:0} mm, moved {shift * 1000} mm into the palm, edge {edge * 1000}, finger gaps {Gaps(onAxe)} mm");
+
+        // the marker's grip and trigger, its front grip, and the pod for refills (sizes from blender/gun.py)
+        const float S = Size;
+        seat = hands.Map(1).Seat(.018f * S);
+        onGrip = hands.Take(1, new[] { HandMap.Bar.Of(seat, Y, X, .023f * S, .018f * S, .012f * S, .065f * S, .065f * S) },
+            new[] { HandMap.Bar.Of(seat + X * (.06f * S) + Y * (.047f * S), Y, X, .004f * S, .003f * S, .002f * S, .03f * S, .03f * S), HandMap.Bar.Of(seat + Y * (.05f * S), X, Y, .02f * S, .015f * S, .006f * S, .1f, .03f) });
+        onFore = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.021f * S), Y, X, .021f * S, .021f * S, .021f * S, .055f * S, .055f * S) });
+        onPod = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.074f * S), Y, X, .074f * S, .074f * S, .074f * S, .15f * S, .13f * S) });
+        Debug.Log($"AXE marker finger gaps: grip {Gaps(onGrip)}, front {Gaps(onFore)}, pod {Gaps(onPod)} mm");
+    }
+    public static string Gaps(Hands.Hold h) => string.Join(" ", System.Array.ConvertAll(h.gaps, g => (g * 1000).ToString("0.0")));
+
+    // the axe rides in the fist; the animation knows nothing of the palm
+    public void Fist(bool armed)
+    {
+        axe.localPosition = axeAt;
+        hands.Close(1, onAxe, 1 - hold);
+        if (armed && hold > 0) hands.Close(1, onGrip, hold);
+    }
+
+    // 00's swing over the walk's arm and trunk; down: degrees the cut is tipped to meet something low
+    public void Strike(Swing s, Transform root, float down)
+    {
+        if (!s.On) return;
+        s.Trunk(out var trunk, out float lean, out float off, out _);
+        Quaternion turn = Quaternion.AngleAxis(trunk.y * Mathf.Rad2Deg, Vector3.up);
+        Vector3 right = turn * root.right;
+        foreach (var b in spine)
+        {
+            Ik.Turn(b, Vector3.up, trunk.y * Mathf.Rad2Deg / 3);
+            Ik.Turn(b, right, (trunk.x + lean) * Mathf.Rad2Deg / 3);
+        }
+        // he keeps looking where he cuts
+        Ik.Turn(neck, Vector3.up, -trunk.y * Mathf.Rad2Deg * .4f);
+        Ik.Turn(head, Vector3.up, -trunk.y * Mathf.Rad2Deg * .4f);
+        Ik.Turn(offArm, right, off * Mathf.Rad2Deg);
+        s.Now(out float at, out float w);
+        if (w <= 0) return;
+        Swing.Place(at, s.chop, hands.ArmLength(1), down, out var hand, out var handle, out var edge, out var elbow);
+        Quaternion chest = turn * root.rotation;
+        Vector3 W(Vector3 v) => chest * new Vector3(-v.y, v.z, v.x);
+        Quaternion rot = Quaternion.LookRotation(W(handle), W(edge)) * Quaternion.Inverse(Quaternion.LookRotation(axeHandle, axeEdge));
+        hands.Reach(1, hands.Shoulder(1).position + W(hand), rot, W(elbow), w);
+    }
+
+    // root: which way he faces; look: where the crosshair looks; pose weights come from the gun
+    public void Aim(float dt, bool armed, Transform root, Vector3 look, GunSim g, Transform gun)
+    {
+        hold += ((armed ? 1 : 0) - hold) * Ik.Ease(.07f, dt);
+        if (hold < .01f) { hold = 0; return; }
+        float up = Mathf.Max(g.aimW, g.hipW), k = g.aimW / Mathf.Max(1e-5f, g.aimW + g.hipW), reload = g.ReloadWeight, drawn = Ik.Smooth(1 - g.draw / (float)GunSim.DrawTicks);
+        up *= 1 - reload;
+        float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = Mathf.Asin(Mathf.Clamp(look.y, -1, 1));
+        float twist = Mathf.Clamp(Mathf.DeltaAngle(root.eulerAngles.y, yaw), -75, 75) * up, face = (root.eulerAngles.y + twist) * Mathf.Deg2Rad;
+        Vector3 ahead = new Vector3(Mathf.Sin(face), 0, Mathf.Cos(face)), right = Vector3.Cross(Vector3.up, ahead);
+        foreach (var b in spine)
+        {
+            Ik.Turn(b, Vector3.up, (twist + Blade) / 3 * hold);
+            Ik.Turn(b, right, -pitch * Mathf.Rad2Deg * .22f * up * hold);
+        }
+        Ik.Turn(neck, Vector3.up, -Blade * .45f * hold);
+        Ik.Turn(head, Vector3.up, -Blade * .45f * hold);
+        Ik.Turn(head, right, (-pitch * .3f * up + .22f * reload) * Mathf.Rad2Deg * hold);
+        float lowDip = Low - .5f * (1 - drawn);
+        Vector3 low = ahead * Mathf.Cos(lowDip) + Vector3.up * Mathf.Sin(lowDip);
+        Vector3 rest = ahead * Mathf.Cos(-.25f) + Vector3.up * Mathf.Sin(-.25f);
+        Vector3 dir = Vector3.Lerp(Vector3.Lerp(low, look, up * drawn), rest, reload).normalized;
+        float arm = hands.ArmLength(1);
+        float kick = Mathf.Exp(-g.sinceShot * .22f) * (g.shots > 0 ? 1 : 0);
+        dir = (dir + Vector3.up * (.035f * kick)).normalized;
+        Vector3 z = (Vector3.up - dir * dir.y).normalized;
+        z = Quaternion.AngleAxis(28 * reload, dir) * z;
+        Vector3 x = Vector3.Cross(z, dir);
+        Vector3 grip = hands.Shoulder(1).position + dir * (Mathf.Lerp(.62f, .66f, k * up) * arm) - Vector3.up * (Mathf.Lerp(.5f, .28f, k * up) * arm) + right * .055f - dir * (.014f * kick);
+        Vector3 G(float gx, float gy, float gz) => grip + (x * gx + z * (gy + .06f) - dir * (gz - .105f)) * Size;
+        gun.SetPositionAndRotation(G(0, 0, 0), Quaternion.LookRotation(dir, z));
+        Muzzle = G(0, .045f, -.545f);
+        hands.Grab(1, G(0, -.075f, .1f), dir - z * .22f, z + dir * .22f, onGrip, right - Vector3.up * .8f - dir * .3f, hold);
+        // refilling, the left hand goes to the pod and tips the balls in
+        float tip = Mathf.Sin(g.ReloadShare * Mathf.PI * 5) * .012f * reload;
+        var left = Hands.Mix(onFore, onPod, reload);
+        Vector3 fingers = Vector3.Slerp(dir * .8f - z * .1f + x * .55f, z * .95f + x * .15f, reload), thumb = Vector3.Slerp(z, -dir, reload);
+        hands.Grab(0, Vector3.Lerp(G(0, -.062f, -.1f), G(0, .17f + tip, .05f), reload), fingers, thumb, left, -Vector3.up - right * .4f, hold);
+        hands.Close(0, left, hold);
+    }
+}

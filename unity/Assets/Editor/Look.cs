@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+// Before the app is built: runs the real scripts in the made scene, photographs them, and measures feet, hands and ragdoll.
+public static partial class Build
+{
+    static string shots;
+    static Camera eye;
+    static Body him;
+    static Alive alive;
+    static Dictionary<string, AnimationClip> clips;
+    const float Tick = 1f / 60;
+
+    // some steps of an animation with everything on top, as in the game
+    static void Play(string clip, float from, int steps, float speed = 0, Action<int> each = null)
+    {
+        for (int i = 0; i < steps; i++)
+        {
+            each?.Invoke(i);
+            if (speed != 0)
+            {
+                him.transform.position += him.transform.forward * (speed * Tick);
+                Drop();
+            }
+            Physics.SyncTransforms();
+            clips[clip].SampleAnimation(alive.gameObject, Mathf.Repeat(from + i * Tick, clips[clip].length));
+            him.Pose(Tick);
+            alive.Swing(Tick);
+        }
+    }
+
+    static void Drop()
+    {
+        Vector3 p = him.transform.position;
+        if (Physics.Raycast(p + Vector3.up * .6f, Vector3.down, out var h, 5, Feet.World)) him.transform.position = h.point;
+    }
+    static void Stand(float x, float z, float yaw)
+    {
+        him.transform.SetPositionAndRotation(At(x, z), Quaternion.Euler(0, yaw, 0));
+        Physics.SyncTransforms();
+        Drop();
+    }
+
+    static void Shot(string name, Vector3 from, Vector3 at, float fov = 40, int w = 960, int h = 444)
+    {
+        // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
+        var frozen = new List<GameObject>();
+        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>();
+        foreach (var skin in skins)
+        {
+            var pose = new Mesh();
+            skin.BakeMesh(pose, true);
+            var copy = new GameObject("pose", typeof(MeshFilter), typeof(MeshRenderer));
+            copy.transform.SetParent(skin.transform, false);
+            copy.GetComponent<MeshFilter>().sharedMesh = pose;
+            copy.GetComponent<MeshRenderer>().sharedMaterials = skin.sharedMaterials;
+            frozen.Add(copy);
+            skin.enabled = false;
+        }
+        eye.fieldOfView = fov;
+        eye.transform.position = from;
+        eye.transform.LookAt(at);
+        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        eye.targetTexture = rt;
+        eye.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), tex.EncodeToJPG(90));
+        eye.targetTexture = null;
+        RenderTexture.active = null;
+        foreach (var copy in frozen) UnityEngine.Object.DestroyImmediate(copy);
+        foreach (var skin in skins) skin.enabled = true;
+    }
+    // seen from a side of him: right, up, forward
+    static void Shot(string name, float x, float y, float z, float up, float fov = 40, int w = 960, int h = 444)
+    {
+        Transform t = him.transform;
+        Shot(name, t.position + t.rotation * new Vector3(x, y, z), t.position + Vector3.up * up, fov, w, h);
+    }
+    static void Close(string name, Vector3 at, float x, float y, float z, float fov = 24) => Shot(name, at + him.transform.rotation * new Vector3(x, y, z), at, fov, 480, 444);
+
+    static void Weapon(bool gun)
+    {
+        him.armed = gun;
+        him.axe.GetComponent<Renderer>().enabled = !gun;
+        foreach (var r in him.gun.GetComponentsInChildren<Renderer>()) r.enabled = gun;
+    }
+
+    static void Look()
+    {
+        shots = Environment.GetEnvironmentVariable("SHOTS") ?? "shots";
+        Directory.CreateDirectory(shots);
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = 30;
+        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+        QualitySettings.lodBias = 1.6f;
+        eye = Camera.main;
+        him = UnityEngine.Object.FindFirstObjectByType<Body>();
+        alive = UnityEngine.Object.FindFirstObjectByType<Alive>();
+        clips = Clips();
+        clips["idle"].SampleAnimation(alive.gameObject, 0);
+        him.Setup();
+        Debug.Log("AXE right hand: " + him.arms.Hands.Map(1));
+        Transform t = him.transform;
+        Weapon(false);
+
+        Stand(0, 0, 0);
+        Play("idle", 0, 40);
+        Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
+        Shot("02-front", .9f, 1.1f, 2.4f, .8f);
+        Vector3 fist = him.arms.RightHand.position;
+        Close("03-axe-a", fist, .7f, .1f, .35f);
+        Close("04-axe-b", fist, .1f, .25f, .75f);
+        Close("05-axe-c", fist, -.35f, -.5f, .35f);
+        Shot("06-treetops", t.position + new Vector3(0, .5f, -3.2f), t.position + new Vector3(0, 5, 6), 60, 1280, 592);
+        Shot("07-tops-close", t.position + new Vector3(0, 9, -2), t.position + new Vector3(4, 10.5f, 14), 45, 1280, 592);
+        Shot("08-above", t.position + new Vector3(0, 16.5f, -6), t.position + new Vector3(0, 12, 20), 52, 1280, 592);
+        Shot("09-floor", t.position + new Vector3(0, .9f, -1), t.position + new Vector3(1.2f, 0, 2.2f), 52, 1280, 592);
+
+        // feet: every sole's gap to the real ground, standing about on slopes and in all moves
+        foreach (string clip in new[] { "idle", "walk", "run" })
+        {
+            float worst = 0, sum = 0, deep = 0;
+            int n = 0;
+            for (int s = 0; s < 6; s++)
+            {
+                Stand(-9 + s * 3.4f, s * 2.7f - 7, s * 67);
+                for (int k = 0; k < 24; k++)
+                {
+                    Play(clip, k * .11f, k == 0 ? 30 : 6, clip == "idle" ? 0 : clip == "walk" ? 1.2f : 3.4f);
+                    float g = Mathf.Min(him.feet.SoleGap(0), him.feet.SoleGap(1)) * 1000;
+                    if (g > 900) continue;
+                    worst = Mathf.Max(worst, g); deep = Mathf.Min(deep, g); sum += g; n++;
+                }
+            }
+            Debug.Log($"AXE feet {clip}: lower sole {sum / n:0.0} mm off the ground on average, most {worst:0.0}, deepest {deep:0.0}");
+        }
+        Stand(-5.6f, 1.3f, 67);
+        Play("idle", 0, 40);
+        Close("10-feet", t.position + Vector3.up * .08f, .7f, .22f, .5f, 34);
+        Stand(0, -6, 0);
+        Play("run", 0, 75, 3.4f);
+        Shot("11-run", -2.4f, 1.1f, .5f, .8f);
+        Shot("12-run-back", .5f, 1.4f, -2.2f, .9f);
+
+        // the swing, both ways, at its four key places
+        for (int c = 0; c < 2; c++)
+        {
+            Stand(0, 0, 0);
+            var s = him.swing;
+            s.Press();
+            int step = 0, name = 0;
+            float bend = 0;
+            var stage = Swing.Stage.Rest;
+            do
+            {
+                Play("idle", 0, 1, 0, i => s.Step(Tick, out _));
+                bend = Mathf.Max(bend, him.arms.Hands.Bend(1));
+                bool end = s.stage != stage;
+                stage = s.stage;
+                if (end && stage != Swing.Stage.Rest && stage != Swing.Stage.Wind || stage == Swing.Stage.Strike && Mathf.Abs(s.t - .12f) < Tick * .6f) Shot($"13-{(s.chop ? "chop" : "sweep")}-{++name}", 1.5f, 1.3f, 1.9f, .8f, 40, 480, 444);
+            } while (s.On && ++step < 200);
+            Debug.Log($"AXE swing {(c == 0 ? "chop" : "sweep")} {step} ticks, wrist bent {bend:0} at most");
+        }
+
+        // the marker
+        Weapon(true);
+        Stand(0, 0, 0);
+        him.look = Vector3.forward;
+        him.sim.Draw();
+        Play("idle", 0, 90, 0, i => him.sim.Tick(false, false, false, 0, out _));
+        Shot("14-gun-low", .9f, 1.1f, 2.2f, .75f);
+        Play("idle", 0, 70, 0, i => him.sim.Tick(false, true, false, 0, out _));
+        Shot("15-gun-aim-front", .9f, 1.1f, 2.0f, .8f);
+        Shot("16-gun-aim-side", 2, .9f, .3f, .8f);
+        Close("17-gun-grip", him.arms.RightHand.position, .6f, .1f, .35f);
+        Close("18-gun-fore", him.arms.Hands.Hand(0).position, -.6f, .05f, .5f);
+        Shot("19-gun-camera", t.position + new Vector3(.42f, 1.15f, -1.75f), t.position + new Vector3(.42f, 1.15f, 10), 39, 1280, 592);
+        Play("walk", 0, 60, 1.2f, i => him.sim.Tick(true, true, false, 1.2f, out _));
+        Shot("20-gun-walk", -1.6f, 1.1f, 1.6f, .8f);
+        him.sim.mag = 0;
+        Play("idle", 0, 40, 0, i => him.sim.Tick(false, false, i == 0, 0, out _));
+        Shot("21-reload", -.9f, 1.2f, 1.7f, .85f);
+
+        // paint, on a trunk, a rock and the ground
+        var paint = him.GetComponent<Paint>();
+        var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).OrderBy(x => x.transform.position.sqrMagnitude).First().transform;
+        UnityEngine.Random.InitState(5);
+        Vector3 side = (t.position - tree.position).normalized, mid = tree.position + Vector3.up * 1.1f, cross = Vector3.Cross(side, Vector3.up);
+        int hits = 0;
+        for (int i = 0; i < 16; i++)
+        {
+            Vector3 from = mid + side * 3 + cross * (i < 9 ? 0 : 1.6f), to = mid + cross * UnityEngine.Random.Range(-.22f, .22f) + Vector3.up * UnityEngine.Random.Range(-.5f, .45f);
+            if (Physics.Raycast(from, to - from, out var h, 9, Feet.World)) { paint.Hit(h, (to - from).normalized); hits++; }
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            Vector3 from = mid + side * 2.5f, to = tree.position + side * UnityEngine.Random.Range(.5f, 1.2f) + cross * UnityEngine.Random.Range(-.6f, .6f);
+            if (Physics.Raycast(from, to - from, out var h, 9, Feet.World)) { paint.Hit(h, (to - from).normalized); hits++; }
+        }
+        Debug.Log("AXE paint landed " + hits + " of 21");
+        Shot("22-paint", mid + side * 1.5f + Vector3.up * .15f, mid - Vector3.up * .15f, 50);
+
+        // jump and jetpack
+        Weapon(false);
+        Stand(0, 0, 0);
+        var f = him.flight;
+        float height = 0, ground = t.position.y;
+        void Fly(int ticks, bool hold, Vector3 way)
+        {
+            Play("run", 0, ticks, 0, i =>
+            {
+                f.Button(hold);
+                f.Step(Tick, height <= 0, height, way, way == Vector3.zero ? 0 : 3.4f, 20);
+                if (f.Airborne) height = Mathf.Max(0, height + f.up * Tick);
+                t.position = new Vector3(0, ground + height, 0);
+            });
+        }
+        Fly(20, false, Vector3.forward);
+        Fly(4, true, Vector3.forward);
+        Fly(8, false, Vector3.forward);
+        Shot("23-leap", 2.2f, .9f, .6f, .75f);
+        f.Button(false);
+        Fly(60, true, Vector3.forward);
+        Shot("24-fly", 1.9f, .6f, -1.3f, .75f);
+        Close("25-pack", t.position + Vector3.up * .7f, .25f, .25f, -1.4f, 40);
+        him.jet.Burn(false, 9);
+        f.stage = Flight.Stage.Ground; f.up = f.dip = f.dipSpeed = 0; f.across = Vector3.zero; f.thrust = false; f.t = 9;
+
+        // the ragdoll: knocked down four ways, lies, gets up when asked
+        var mode = Physics.simulationMode;
+        Physics.simulationMode = SimulationMode.Script;
+        for (int k = 0; k < 4; k++)
+        {
+            Stand(k * 1.1f - 1.5f, .4f, k * 90);
+            Play("idle", 0, 5);
+            Vector3 push = new[] { new Vector3(0, .5f, 3.5f), new Vector3(0, 1, -5), new Vector3(4, 0, 0), new Vector3(1.2f, 0, 1.2f) }[k];
+            him.Fall(k == 1 ? t.forward * 3.4f : Vector3.zero, t.rotation * push);
+            int n = 0;
+            float fastest = 0, low = 9;
+            string path = "";
+            var phase = (DollActs.Phase)(-1);
+            bool done = false;
+            for (; n < 900 && !done; n++)
+            {
+                done = him.Step(n > 150);
+                Physics.Simulate(Tick);
+                if (done) break;
+                if (him.Phase != phase) { phase = him.Phase; path += $" {phase}@{n}"; }
+                foreach (var part in him.doll.parts.Values) { fastest = Mathf.Max(fastest, part.body.linearVelocity.magnitude); low = Mathf.Min(low, part.body.worldCenterOfMass.y - H(part.body.position.x, part.body.position.z)); }
+                if (k < 2 && (n == 12 || n == 30 || n == 110 || n == 215 || n == 260)) { Play("idle", 0, 1); Shot($"26-fall{k}-{n:000}", him.doll.Pelvis.position + new Vector3(1.5f, .7f, 1.3f), him.doll.Pelvis.position, 45, 480, 444); }
+            }
+            Vector3 hip = done ? him.doll.Pelvis.position : Vector3.zero;
+            Debug.Log($"AXE ragdoll {k}: {(done ? "stood up" : "STILL DOWN")} after {n} ticks,{path}; fastest part {fastest:0.0} m/s, lowest part {low:0.00} m, hips {hip.y - H(hip.x, hip.z):0.00} m up when done");
+            if (!done) { him.Step(true); }
+            him.Stand(out var at, out float yaw);
+            t.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+            Play("idle", 0, 30);
+            if (k == 0) Shot("27-stood", .9f, 1.1f, 2.4f, .8f, 40, 480, 444);
+        }
+        Physics.simulationMode = mode;
+        Debug.Log("AXE pictures done");
+    }
+}

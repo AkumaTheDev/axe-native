@@ -3,8 +3,11 @@ Shader "Hidden/Axe/Film"
     Properties { _MainTex ("", 2D) = "black" {} }
     CGINCLUDE
     #include "UnityCG.cginc"
-    sampler2D _MainTex, _Glow, _Glow2;
+    sampler2D _MainTex, _Glow, _Glow2, _Rays;
+    float4 _Sun;
+    half3 _SunTint;
     float4 _MainTex_TexelSize;
+    half _Expose;
     half3 box (float2 uv)
     {
         float4 d = _MainTex_TexelSize.xyxy * float4(-1, -1, 1, 1);
@@ -17,10 +20,29 @@ Shader "Hidden/Axe/Film"
         return half4(c * saturate((b - .85) * 1.2) , 1);
     }
     half4 blur (v2f_img i) : SV_Target { return half4(box(i.uv), 1); }
+    // sun shafts: the bright gaps between the trees smeared away from the sun
+    half4 gaps (v2f_img i) : SV_Target
+    {
+        half3 c = min(box(i.uv), 4);
+        half2 d = (i.uv - _Sun.xy) * half2(_Sun.w, 1);
+        return half4((saturate(dot(c, .333) - .62) * 1.6 * saturate(1.25 - length(d))).xxx, 1);
+    }
+    half4 shafts (v2f_img i) : SV_Target
+    {
+        float2 step = (_Sun.xy - i.uv) * (_Sun.z / 12);
+        float2 u = i.uv + step * frac(52.98 * frac(dot(i.pos.xy, float2(.0671, .00584))));
+        half s = 0, w = 1, n = 0;
+        for (int k = 0; k < 12; k++) { s += tex2D(_MainTex, u).r * w; n += w; w *= .93; u += step; }
+        return half4((s / n).xxx, 1);
+    }
     half4 film (v2f_img i) : SV_Target
     {
         half3 c = tex2D(_MainTex, i.uv).rgb + tex2D(_Glow, i.uv).rgb * .35 + tex2D(_Glow2, i.uv).rgb * .3;
-        c *= half3(1.05, 1, .93);
+        c += tex2D(_Rays, i.uv).r * _SunTint;
+        half l = dot(c, half3(.3, .59, .11));
+        // cool shadows, warm light, a little more colour
+        c = lerp(l.xxx, c, 1.12) * lerp(half3(.95, 1.0, 1.06), half3(1.04, 1.0, .95), saturate(l * 1.6));
+        c = max(c, 0) * _Expose;
         c = saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
         float2 p = i.uv - .5;
         c *= 1 - dot(p, p) * .75;
@@ -41,6 +63,14 @@ Shader "Hidden/Axe/Film"
         Pass { CGPROGRAM
             #pragma vertex vert_img
             #pragma fragment film
+            ENDCG }
+        Pass { CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment gaps
+            ENDCG }
+        Pass { CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment shafts
             ENDCG }
     }
 }

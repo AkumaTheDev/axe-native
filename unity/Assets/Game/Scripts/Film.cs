@@ -5,7 +5,11 @@ using UnityEngine;
 public class Film : MonoBehaviour
 {
     public Shader shader;
+    public Transform sun;
+    public float expose = 1, shafts = .55f;
+    public Color sunTint = new Color(1, .84f, .62f);
     Material mat;
+    Camera cam;
 
     void Awake()
     {
@@ -16,7 +20,7 @@ public class Film : MonoBehaviour
         QualitySettings.shadowCascades = 2;
         QualitySettings.antiAliasing = 4;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-        QualitySettings.lodBias = 1.5f;
+        QualitySettings.lodBias = 1.6f;
     }
 
     void OnRenderImage(RenderTexture src, RenderTexture dst)
@@ -30,7 +34,27 @@ public class Film : MonoBehaviour
         Graphics.Blit(b, c, mat, 1);
         mat.SetTexture("_Glow", b);
         mat.SetTexture("_Glow2", c);
+        mat.SetFloat("_Expose", expose);
+        // sun shafts fade in as the camera turns towards the sun
+        RenderTexture g = RenderTexture.GetTemporary(w, h, 0, src.format), r = RenderTexture.GetTemporary(w, h, 0, src.format);
+        g.filterMode = r.filterMode = FilterMode.Bilinear;
+        if (!cam) cam = GetComponent<Camera>();
+        Vector3 to = -sun.forward, at = cam.WorldToViewportPoint(cam.transform.position + to * 50);
+        float facing = Mathf.Clamp01((Vector3.Dot(cam.transform.forward, to) - .25f) * 1.8f);
+        if (facing > 0 && at.z > 0)
+        {
+            mat.SetVector("_Sun", new Vector4(at.x, at.y, .55f, cam.aspect));
+            Graphics.Blit(a, g, mat, 3);
+            Graphics.Blit(g, r, mat, 4);
+            mat.SetVector("_Sun", new Vector4(at.x, at.y, .16f, cam.aspect));
+            Graphics.Blit(r, g, mat, 4);
+            mat.SetTexture("_Rays", g);
+        }
+        else mat.SetTexture("_Rays", Texture2D.blackTexture);
+        mat.SetColor("_SunTint", sunTint * (shafts * facing));
         Graphics.Blit(src, dst, mat, 2);
+        RenderTexture.ReleaseTemporary(g);
+        RenderTexture.ReleaseTemporary(r);
         RenderTexture.ReleaseTemporary(a);
         RenderTexture.ReleaseTemporary(b);
         RenderTexture.ReleaseTemporary(c);
