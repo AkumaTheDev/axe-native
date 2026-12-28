@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 // over this one. Saves, settings and the icon stay; nothing is uninstalled.
 public class Updater : MonoBehaviour
 {
-    const string Latest = "https://api.github.com/repos/AkumaTheDev/axe-native/releases/latest", Mark = "axe.INSTALL";
+    const string Latest = "https://api.github.com/repos/AkumaTheDev/axe-native/releases/latest";
     [System.Serializable] class Asset { public string name, browser_download_url; public long size; }
     [System.Serializable] class Release { public string tag_name; public Asset[] assets; }
 
@@ -16,7 +16,7 @@ public class Updater : MonoBehaviour
     public float Share { get; private set; }
     string link;
     long size;
-    bool busy, asked;
+    bool busy;
 
     static int Mine => int.TryParse(Application.version.Substring(Application.version.LastIndexOf('.') + 1), out int n) ? n : 0;
 
@@ -65,90 +65,40 @@ public class Updater : MonoBehaviour
             }
         }
         Share = 0;
-        Label = "INSTALLING";
-        yield return null;
-        try { if (!Install(file)) Label = "ALLOW IT IN SETTINGS, THEN TAP AGAIN"; }
-        catch (System.Exception e)
-        {
-            // an unusual phone: its browser does the rest
-            Debug.LogException(e);
-            Application.OpenURL(link);
-            Label = "TAP TO TRY AGAIN";
-        }
-        yield return new WaitForSecondsRealtime(3);
+        yield return Install(file);
         busy = false;
     }
 
-    // Android's own installer, straight from the game; false: the player must first allow this app to install
-    bool Install(string file)
+    // Android's own installer (AxeInstall.java) puts it over this build
+    IEnumerator Install(string file)
     {
-        if (Application.platform != RuntimePlatform.Android) return true;
-        using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-        using var act = player.GetStatic<AndroidJavaObject>("currentActivity");
-        using var pm = act.Call<AndroidJavaObject>("getPackageManager");
-        string me = Application.identifier;
-        if (!pm.Call<bool>("canRequestPackageInstalls"))
-        {
-            using var uri = new AndroidJavaClass("android.net.Uri").CallStatic<AndroidJavaObject>("parse", "package:" + me);
-            using var ask = new AndroidJavaObject("android.content.Intent", "android.settings.MANAGE_UNKNOWN_APP_SOURCES", uri);
-            act.Call("startActivity", ask);
-            return false;
-        }
-        int sdk = new AndroidJavaClass("android.os.Build$VERSION").GetStatic<int>("SDK_INT");
-        using var tool = pm.Call<AndroidJavaObject>("getPackageInstaller");
-        using var how = new AndroidJavaObject("android.content.pm.PackageInstaller$SessionParams", 1);
-        how.Call("setAppPackageName", me);
-        // an app may update itself without asking again, from Android 12 on
-        if (sdk >= 31) how.Call("setRequireUserAction", 2);
-        int id = tool.Call<int>("createSession", how);
-        using var session = tool.Call<AndroidJavaObject>("openSession", id);
-        using (var to = session.Call<AndroidJavaObject>("openWrite", "axe", 0L, new FileInfo(file).Length))
-        using (var from = new FileStream(file, FileMode.Open, FileAccess.Read))
-        {
-            var part = new byte[1 << 20];
-            for (int n; (n = from.Read(part, 0, part.Length)) > 0;)
-            {
-                var bit = new sbyte[n];
-                System.Buffer.BlockCopy(part, 0, bit, 0, n);
-                to.Call("write", bit);
-            }
-            session.Call("fsync", to);
-            to.Call("close");
-        }
-        using var type = act.Call<AndroidJavaObject>("getClass");
-        using var back = new AndroidJavaObject("android.content.Intent", act, type);
-        back.Call<AndroidJavaObject>("setAction", Mark).Dispose();
-        using var pend = new AndroidJavaClass("android.app.PendingIntent").CallStatic<AndroidJavaObject>("getActivity", act, id, back, 0x08000000 | (sdk >= 31 ? 0x02000000 : 0));
-        using var sender = pend.Call<AndroidJavaObject>("getIntentSender");
-        asked = true;
-        session.Call("commit", sender);
-        return true;
-    }
-
-    // Android answers by sending the game a note: either "ask the player", with the question to show, or how it went
-    void OnApplicationFocus(bool on) { if (on) Answer(); }
-    void Update() { if (asked && Time.frameCount % 20 == 0) Answer(); }
-    void Answer()
-    {
-        if (!asked || Application.platform != RuntimePlatform.Android) return;
+        if (Application.platform != RuntimePlatform.Android) yield break;
+        AndroidJavaClass tool = null;
+        AndroidJavaObject act = null;
+        bool may = false, broken = false;
         try
         {
-            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-            using var act = player.GetStatic<AndroidJavaObject>("currentActivity");
-            using var note = act.Call<AndroidJavaObject>("getIntent");
-            if (note == null || note.Call<string>("getAction") != Mark) return;
-            int status = note.Call<int>("getIntExtra", "android.content.pm.extra.STATUS", -99);
-            if (status == -99) return;
-            note.Call<AndroidJavaObject>("setAction", "axe.DONE").Dispose();
-            if (status == -1)
-            {
-                using var show = note.Call<AndroidJavaObject>("getParcelableExtra", "android.intent.extra.INTENT");
-                act.Call("startActivity", show);
-                return;
-            }
-            asked = false;
-            if (status != 0) Label = "NOT INSTALLED, TAP TO TRY AGAIN";
+            act = new AndroidJavaClass("com.unity3d.player.UnityPlayer").GetStatic<AndroidJavaObject>("currentActivity");
+            tool = new AndroidJavaClass("io.schizod.axe.AxeInstall");
+            may = tool.CallStatic<bool>("allowed", act);
+            tool.CallStatic(may ? "start" : "askToAllow", may ? new object[] { act, file } : new object[] { act });
         }
-        catch (System.Exception e) { asked = false; Debug.LogException(e); }
+        catch (System.Exception e) { Debug.LogException(e); broken = true; }
+        if (broken) { Browser(); yield break; }
+        if (!may) { Label = "ALLOW IT IN SETTINGS, THEN TAP AGAIN"; yield break; }
+        for (; ; )
+        {
+            string state = tool.GetStatic<string>("state");
+            if (state.StartsWith("failed")) { Debug.LogError("AXE update " + state); Label = "NOT INSTALLED, TAP TO TRY AGAIN"; yield break; }
+            Label = state == "asking" ? "TAP UPDATE" : "INSTALLING, THEN OPEN THE GAME AGAIN";
+            yield return new WaitForSecondsRealtime(.25f);
+        }
+    }
+
+    // an unusual phone: its browser does the rest
+    void Browser()
+    {
+        Application.OpenURL(link);
+        Label = "TAP TO TRY AGAIN";
     }
 }

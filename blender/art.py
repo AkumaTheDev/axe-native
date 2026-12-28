@@ -65,6 +65,9 @@ for i in range(8):
     links=1+round((smear-1)*3.5);yy=0
     for l in range(links): t=l/max(links,2);r=(1-.6*t)*q.uniform(.92,1.08);yy=max(-.2,min(.2,yy+q.uniform(-.08,.08)));d=smin(d,np.hypot(x-.4*l,y-yy)-r,.18)
     for _ in range(q.randint(5,8)): a=q.uniform(0,6.283);r=q.uniform(.22,.42);d=smin(d,np.hypot(x-math.cos(a)*.84*(smear**.5 if math.cos(a)>0 else 1),y-math.sin(a)*.84)-r,.22)
+    # a torn, uneven rim: many small lobes, so no blot looks like a block
+    for _ in range(26):
+        a=q.uniform(0,6.283);out=np.hypot(np.arange(60)*.05*math.cos(a),0)*0+np.arange(60)*.05;ix=np.clip(((out*math.cos(a)+off)/half+1)/2*S,0,S-1).astype(int);iy=np.clip((out*math.sin(a)/half+1)/2*S,0,S-1).astype(int);rim=out[np.argmax(d[iy,ix]>0)];r=q.uniform(.05,.17);k=rim+q.uniform(-.06,.10);d=smin(d,np.hypot(x-math.cos(a)*k,y-math.sin(a)*k)-r,.09)
     for _ in range(q.randint(3,5)):
         a=q.uniform(-math.pi/smear,math.pi/smear);L=q.uniform(1.25,1.9);x1,y1=math.cos(a)*L*(1+(smear-1)*.45),math.sin(a)*L;t=np.clip((x*x1+y*y1)/(x1*x1+y1*y1),0,1);d=smin(d,np.hypot(x-t*x1,y-t*y1)-(.16*(1-t)+.03),.12);d=smin(d,np.hypot(x-x1,y-y1)-q.uniform(.07,.13),.08)
     for _ in range(q.randint(7,12)): a=q.uniform(-math.pi/smear,math.pi/smear);L=q.uniform(1.3,2.6);k=1+(smear-1)*.6;d=np.minimum(d,np.hypot((x-math.cos(a)*L*k)/(1.35 if smear>1 else 1),y-math.sin(a)*L)-q.uniform(.05,.19)*(1.6/(L**.6))*.62)

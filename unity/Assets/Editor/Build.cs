@@ -110,7 +110,7 @@ public static partial class Build
                 m = New("Ground");
                 m.mainTexture = Must("ground_diff"); m.SetTexture("_BumpMap", Must("ground_nor")); m.SetTexture("_RoughTex", Must("ground_rough"));
                 m.SetTexture("_LitterTex", Must("litter_diff")); m.SetTexture("_LitterBump", Must("litter_nor"));
-                m.SetColor("_Moss", new Color(.64f, .68f, .50f)); m.SetColor("_Litter", new Color(.86f, .78f, .68f));
+                m.SetColor("_Moss", new Color(.70f, .80f, .54f)); m.SetColor("_Litter", new Color(.86f, .78f, .68f));
                 break;
             default:
                 bool leaf = key == "fern_02" || key == "shrub_sorrel_01" || key == "grass_medium_01";

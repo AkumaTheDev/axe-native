@@ -26,10 +26,10 @@ Shader "Axe/Wet"
             half3 n = half3((t.rg * 2 - 1) * .55, 0);
             n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
             o.Albedo = _Color.rgb * (.82 + .18 * t.b);
-            o.Emission = _Color.rgb * .05;
+            o.Emission = _Color.rgb * .1;
             o.Normal = n;
-            o.Smoothness = .74;
-            o.Occlusion = .45;
+            o.Smoothness = .8;
+            o.Occlusion = .7;
             o.Alpha = a;
         }
         ENDCG
