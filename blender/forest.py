@@ -118,6 +118,19 @@ for fr in range(1,32):
         S.frame_set(g);q.append([arm.matrix_world@arm.pose.bones[n].head for n in('toes.L','toes.R')])
     i=0 if q[0][0].z<q[0][1].z else 1;sp.append((q[0][i]-q[1][i]).y*30)
 sp.sort();SPEED=sp[len(sp)//2];ad.action=None;WALK=64;END=WALK+40
+# same rotation can be stored with either sign; line both clips up so the crossfade takes the short way
+def fc(act):
+    r={}
+    for f in act.fcurves:
+        if f.data_path.endswith('rotation_quaternion'): r.setdefault(f.data_path,{})[f.array_index]=f
+    return r
+wk,sw=fc(ac['walk']),fc(ac['swing']);flips=0
+for k,q in sw.items():
+    if k in wk and sum(wk[k][i].evaluate(30)*q[i].evaluate(1) for i in range(4))<0:
+        flips+=1
+        for i in range(4):
+            for kp in q[i].keyframe_points: kp.co.y*=-1;kp.handle_left.y*=-1;kp.handle_right.y*=-1
+print('WALK->swing sign fixes',flips)
 t=ad.nla_tracks.new();z=t.strips.new('walk',1,ac['walk']);z.repeat=2.1;t=ad.nla_tracks.new();z=t.strips.new('swing',WALK-3,ac['swing']);z.blend_in=7;z.extrapolation='HOLD_FORWARD'
 def stage(fr):
     y=-SPEED*max(0,WALK-fr)/30;S.frame_set(fr);arm.location=(0,y,h(0,y)-.008);bpy.context.view_layer.update()
