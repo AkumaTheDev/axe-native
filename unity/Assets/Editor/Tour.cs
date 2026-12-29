@@ -168,7 +168,7 @@ public static partial class Build
         Physics.SyncTransforms();
     }
 
-    static void Around()
+    static void Plants()
     {
         Transform t = him.transform;
         Weapon(false);
@@ -189,8 +189,12 @@ public static partial class Build
         Shot("41-shrooms-blue", At3(-1.8f, 2.2f, .5f), At3(-2.7f, 3.4f, .1f), 45, 1280, 592);
         Shot("41-shrooms-bell", At3(2.6f, 7.3f, .45f), At3(3.4f, 8.6f, .1f), 45, 1280, 592);
         Shot("42-way", At3(.4f, 5, 1.6f), At3(.4f, 14, 1.2f), 58, 1280, 592);
+    }
 
-        // the dispensary
+    static void Dispensary()
+    {
+        Transform t = him.transform;
+        Weapon(false);
         var shop = Find(Land.Place.Shop, Vector2.zero);
         Vector3 door = new Vector3(Land.Door.x, shop.height + .1f, Land.Door.y);
         Stand(door + new Vector3(.2f, 0, -4), 0);
@@ -247,12 +251,14 @@ public static partial class Build
         Boxes(door);
         Knocks(door);
         Fights(door);
-        Served(World.Main.Shop.transform);
         Shut(door);
+    }
 
-        Stored();
-
-        // the fort: along its wall, up its ladder, hanging from its walk
+    // the fort: along its wall, up its ladder, hanging from its walk; and the lookout
+    static void Walls()
+    {
+        Transform t = him.transform;
+        Weapon(false);
         var fort = Find(Land.Place.Fort, new Vector2(58, 6));
         Stand(In(fort, 1.44f, 0, 12.9f), fort.turn + 180);
         Shot("45-fort", In(fort, 9, 5, 24), In(fort, 0, 2, 0), 60, 1280, 592);
@@ -299,8 +305,14 @@ public static partial class Build
 
         Play(50);
         Close("49-hand", him.arms.RightHand.position, .7f, .1f, .35f);
+    }
 
-        // up a trunk
+    // up a trunk, and as high and as far as he likes
+    static void Heights()
+    {
+        Transform t = him.transform;
+        Weapon(false);
+        float up;
         Stand(0, 0, 0);
         var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(x => x.transform.position.magnitude > 4 && x.transform.position.z < 2).OrderBy(x => x.transform.position.sqrMagnitude).First();
         Debug.Log("AXE hand after climbing: " + him.arms.Where);

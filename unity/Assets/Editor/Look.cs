@@ -254,23 +254,36 @@ public static partial class Build
         who = him.GetComponent<Player>();
         him.Setup();
         Debug.Log("AXE right hand: " + him.arms.Hands.Map(1));
-        Transform t = him.transform;
         Weapon(false);
 
         Stand(0, 0, 0);
         Play(40);
-        // a quick look at one part while it is being made ("look guns desk" in ci/stage); the app is only built after all of it
-        var parts = File.ReadAllText("../ci/stage").Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
-        if (parts.Length > 0)
+        // the parts do not need each other, so that several copies of Unity can share them out (ci/once.sh hands them over in PARTS), and so that
+        // one can be looked at while it is being made ("look guns desk" in ci/stage). An app is only released after all of them.
+        string asked = Environment.GetEnvironmentVariable("PARTS");
+        var parts = (string.IsNullOrEmpty(asked) ? File.ReadAllText("../ci/stage") : "- " + asked).Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
+        foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
+        foreach (var part in Parts)
         {
-            if (parts.Contains("guns")) Guns();
-            if (parts.Contains("hills")) Hills();
-            if (parts.Contains("desk")) Desk();
-            if (parts.Contains("ware")) Stored();
-            if (parts.Contains("button")) Button();
-            Debug.Log("AXE looked only at " + string.Join(" and ", parts));
-            return;
+            if (parts.Length > 0 && !parts.Contains(part.Key)) continue;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            part.Value();
+            Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
         }
+        Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
+        Debug.Log("AXE " + heaviest);
+        Debug.Log("AXE pictures done");
+    }
+
+    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
+    {
+        ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights,
+    };
+
+    static void First()
+    {
+        Transform t = him.transform;
         Worn("standing");
         Debug.Log("AXE hand at first: " + him.arms.Where);
         Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
@@ -283,11 +296,13 @@ public static partial class Build
         Shot("07-tops-close", t.position + new Vector3(0, 9, -2), t.position + new Vector3(4, 10.5f, 14), 45, 1280, 592);
         Shot("08-above", t.position + new Vector3(0, 16.5f, -6), t.position + new Vector3(0, 12, 20), 52, 1280, 592);
         Shot("09-floor", t.position + new Vector3(0, .9f, -1), t.position + new Vector3(1.2f, 0, 2.2f), 52, 1280, 592);
+    }
 
-        Button();
-
-        // feet: every sole's gap to the real ground, standing about on slopes and in all moves
-        Hills();
+    // feet: every sole's gap to the real ground, standing about on slopes and in all moves
+    static void Soles()
+    {
+        Transform t = him.transform;
+        Weapon(false);
         foreach (string clip in new[] { "stand", "walk", "jog", "sprint" })
         {
             float worst = 0, sum = 0, deep = 0, slide = 0;
@@ -340,8 +355,12 @@ public static partial class Build
         for (int k = 0; k < 6; k++) { Play(7, 1, true); Worn("sprinting"); }
         Close("12-pack-run", t.position + Vector3.up * .72f, .5f, .15f, -1.1f, 40);
         Screen("28-screen-axe", new[] { "A" }, new Vector2(430, 760), new Vector2(.5f, .7f));
+    }
 
-        // the swing, both ways, at its four key places
+    // the swing, both ways, at its four key places
+    static void Swings()
+    {
+        Weapon(false);
         for (int c = 0; c < 2; c++)
         {
             if (c == 0) Stand(0, 0, 0); else Play(60);
@@ -361,8 +380,11 @@ public static partial class Build
             } while (s.On && ++step < 200);
             Debug.Log($"AXE swing {(c == 0 ? "chop" : "sweep")} {step} ticks, wrist bent {bend:0} at most");
         }
+    }
 
-        // the marker
+    static void Marked()
+    {
+        Transform t = him.transform;
         Weapon(true);
         Stand(0, 0, 0);
         him.look = Vector3.forward;
@@ -403,10 +425,12 @@ public static partial class Build
         Debug.Log("AXE paint landed " + hits + " of 21");
         Need(hits > 17, "paint does not land");
         Shot("22-paint", mid + side * 1.5f + Vector3.up * .15f, mid - Vector3.up * .15f, 50);
+    }
 
-        Guns();
-
-        // jump and jetpack
+    // jump and jetpack
+    static void Air()
+    {
+        Transform t = him.transform;
         Weapon(false);
         Stand(0, 0, 0);
         Play(50, 1, true);
@@ -433,7 +457,6 @@ public static partial class Build
         Shot("25-lift", 1.8f, .8f, -1.9f, .4f, 45);
         him.jet.Burn(false, Vector3.zero, 9);
         him.jet.smoke.Clear(); him.jet.sparks.Clear();
-        Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
 
         // the bomb: wound back, let go, stuck, burst
         Stand(0, 0, 0);
@@ -454,8 +477,13 @@ public static partial class Build
         Shot("31-burst", t.position + new Vector3(1.4f, 1.3f, -1.6f), t.position + new Vector3(.4f, .5f, 4), 45);
         Loose(200, Vector3.zero);
         him.jet.smoke.Clear();
+    }
 
-        // the ragdoll: knocked down four ways, lies, gets up when asked
+    // the ragdoll: knocked down four ways, lies, gets up when asked
+    static void Falls()
+    {
+        Transform t = him.transform;
+        Weapon(false);
         var mode = Physics.simulationMode;
         Physics.simulationMode = SimulationMode.Script;
         for (int k = 0; k < 4; k++)
@@ -489,8 +517,5 @@ public static partial class Build
             if (k == 0) Shot("27-stood", .9f, 1.1f, 2.4f, .8f, 40, 480, 444);
         }
         Physics.simulationMode = mode;
-        Around();
-        Debug.Log("AXE " + heaviest);
-        Debug.Log("AXE pictures done");
     }
 }
