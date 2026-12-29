@@ -189,15 +189,21 @@ public static partial class Build
             Need(Mine().z >= to && aside < .25f && up < .06f, "he does not get through " + name);
         }
 
-        // up with the jetpack: the roof stops him, and so does the office's ceiling
+        // 00's rule: under any roof the jetpack does not light, however the button is worked; he jumps as high as anywhere, his head clear of the ceiling
         foreach (var (name, x, z, lid) in new[] { ("the roof", 4.6f, -3.2f, 5.7f), ("the office's ceiling", 3.6f, 7.8f, 2.5f) })
         {
             Stand(W(x, .02f, z), Yaw(0));
             Play(40);
             float high = 0;
-            Go(240, 0, false, i => i < 4 || i > 9, i => high = Mathf.Max(high, Mine().y));
-            Debug.Log($"AXE under {name} he flies {high:0.00} m up:{road}");
-            Need(high > .3f && high < lid - 1, "he flies through " + name);
+            bool lit = false;
+            void See(int i) { high = Mathf.Max(high, Mine().y); lit |= him.flight.thrust; }
+            Go(100, 0, false, i => i < 80, See);
+            string full = road;
+            Go(140, 0, false, i => i < 4 || i > 9, See);
+            Debug.Log($"AXE under {name} he jumps {high:0.00} m up, jetpack {(lit ? "on" : "off")}:{full} |{road}");
+            Need(high > .3f && high < lid - 1.45f, "he does not jump as he should under " + name);
+            Need(!lit, "the jetpack lights under " + name);
+            Need(Mathf.Abs(Mine().y) < .06f, "he does not land again under " + name);
         }
 
         Stand(0, 0, 0);
