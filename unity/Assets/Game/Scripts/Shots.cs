@@ -267,7 +267,7 @@ public class Shots : MonoBehaviour
         }
         for (int i = 0; i < 26; i++) Bit(grit, mid, Out(Random.Range(3, 10f)), .05f, new Color(.20f, .16f, .11f));
         if (!lamp) Flash(mid, normal, 1, 1, 6);
-        Light(mid + normal * .5f, 7, 24, 3.2f);
+        Light(mid + normal * .5f, 4.5f, 24, 3.2f);
         if (on && Physics.Raycast(at + normal * .4f, -normal, out var h, .8f, Feet.World, QueryTriggerInteraction.Ignore) && !h.rigidbody) Scar(h, scorch, 2.4f, HoleLife);
         Sfx.Boom(at);
         Loose.Blast(at, Reach * .8f);

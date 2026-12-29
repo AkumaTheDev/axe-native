@@ -9,7 +9,7 @@ Shader "Axe/Blood"
         Offset -3, -3
         ZWrite Off
         CGPROGRAM
-        #pragma surface surf Standard decal:blend vertex:vert
+        #pragma surface surf Lambert decal:blend vertex:vert
         #pragma target 3.0
         sampler2D _MainTex;
         float _Now;
@@ -25,7 +25,7 @@ Shader "Axe/Blood"
             o.cell = v.texcoord.xy;
             o.kind = float3(smoothstep(v.texcoord2.z, v.texcoord2.w, age), v.texcoord1.w * saturate((v.texcoord1.y - age) / v.texcoord1.z), v.color.g);
         }
-        void surf (Input i, inout SurfaceOutputStandard o)
+        void surf (Input i, inout SurfaceOutput o)
         {
             half a = tex2D(_MainTex, i.cell).a * i.kind.y;
             clip(a - .02);
@@ -33,8 +33,9 @@ Shader "Axe/Blood"
             #ifndef UNITY_COLORSPACE_GAMMA
             c = GammaToLinearSpace(c);
             #endif
-            o.Albedo = c;
-            o.Smoothness = lerp(.45, .1, i.kind.x);
+            // half its own colour, as 00's, which no light touches; half lit, so that it is dark in the dark
+            o.Albedo = c * .5;
+            o.Emission = c * .35;
             o.Alpha = a;
         }
         ENDCG

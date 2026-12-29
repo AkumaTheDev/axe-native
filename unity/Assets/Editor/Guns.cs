@@ -63,7 +63,7 @@ public static partial class Build
             Shot($"81-{n}-aim-left", -1.9f, 1.0f, .9f, .8f, 40, 740, 592);
             Close($"82-{n}-grip", arms.RightHand.position, .6f, .1f, .35f);
             Close($"82-{n}-fore", arms.Hands.Hand(0).position, -.6f, .05f, .5f);
-            Shot($"83-{n}-camera", t.position + new Vector3(.42f, 1.15f, -1.75f), t.position + new Vector3(.42f, 1.15f, 10), 39, 1280, 592);
+            Screen($"83-{n}-screen", new[] { "aim" }, null, Vector2.zero);
             foreach (float up in new[] { -.6f, .6f })
             {
                 him.look = new Vector3(0, up, 1).normalized;

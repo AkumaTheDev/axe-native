@@ -138,7 +138,7 @@ public class Person : MonoBehaviour
         float p = Ik.Smooth(push);
         fingers = Vector3.Slerp(ahead, (Vector3.up + ahead * .15f).normalized, p);
         back = Vector3.Slerp(out_, -ahead, p);
-        return box.position + Vector3.Lerp(out_ * H - ahead * (H * .5f) - Vector3.up * (H * .35f), out_ * (H * .62f) - ahead * H - Vector3.up * (H * .2f), p);
+        return box.position + Vector3.Lerp(out_ * H - ahead * (H * .72f) - Vector3.up * (H * .3f), out_ * (H * .62f) - ahead * H - Vector3.up * (H * .2f), p);
     }
 
     void Reach(int i, Vector3 at, Vector3 fingers, Vector3 back, float w)
@@ -162,11 +162,21 @@ public class Person : MonoBehaviour
             float want = 0;
             if (box && grip > 0)
             {
-                Vector3 hip = spine.position, s = (arm[0].position + arm[1].position) / 2 - hip, g = (Hold(0, out _, out _) + Hold(1, out _, out _)) / 2 - hip;
-                for (; want < 42; want += 2) if ((g - Quaternion.AngleAxis(want, right) * s).magnitude < armLong * .98f + palm[0].z * .8f) break;
+                // where each wrist must be, from the shoulder it hangs on
+                Vector3 hip = spine.position;
+                for (; want < 46; want += 2)
+                {
+                    bool far = false;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Vector3 at = Hold(i, out var fingers, out var back) - Quaternion.LookRotation(fingers, back) * palm[i];
+                        far |= (at - hip - Quaternion.AngleAxis(want, right) * (arm[i].position - hip)).magnitude > armLong * .97f;
+                    }
+                    if (!far) break;
+                }
             }
             lean = Mathf.Lerp(lean, want * Ik.Smooth(grip), Ik.Ease(.09f, dt));
-            if (lean > .1f) { Ik.Turn(spine, right, lean * .5f); Ik.Turn(chest, right, lean * .5f); }
+            if (lean > .1f) Ik.Turn(spine, right, lean);
             sting = Mathf.MoveTowards(sting, 0, dt / .5f);
             if (sting > 0) Ik.Turn(chest, stung, 16 * Ik.Smooth(Mathf.Min(sting * 1.3f, (1 - sting) * 6)));
             Gaze(dt);

@@ -152,7 +152,7 @@ public static partial class Build
     {
         // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
         var frozen = new List<GameObject>();
-        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>();
+        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).ToArray();
         foreach (var skin in skins)
         {
             var pose = new Mesh();
@@ -161,6 +161,9 @@ public static partial class Build
             copy.transform.SetParent(skin.transform, false);
             copy.GetComponent<MeshFilter>().sharedMesh = pose;
             copy.GetComponent<MeshRenderer>().sharedMaterials = skin.sharedMaterials;
+            var dots = new MaterialPropertyBlock();
+            skin.GetPropertyBlock(dots);
+            copy.GetComponent<MeshRenderer>().SetPropertyBlock(dots);
             frozen.Add(copy);
             skin.enabled = false;
         }
