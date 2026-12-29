@@ -243,8 +243,7 @@ public class Arms
 
     // root: which way he faces; look: where the crosshair looks; pose weights come from the gun
     // how far the gun has come to his left shoulder, by how much each hand misses its place; how busy that hand is with a reload
-    Vector3 near;
-    float taken;
+    float near, taken;
     int had;
     public void Aim(float dt, bool armed, Transform root, Vector3 look, GunSim g, GunRig rig, int which)
     {
@@ -278,16 +277,6 @@ public class Arms
         Vector3 x = Vector3.Cross(z, dir);
         Vector3 grip = hands.Shoulder(1).position + dir * (Mathf.Lerp(.62f, .66f, k * up) * arm) - Vector3.up * (Mathf.Lerp(.5f, .28f, k * up) * arm) + right * .055f - dir * (back * kick);
         Vector3 G(Vector3 at) => grip + (x * at.x + z * (at.y - p.hold.y) - dir * (at.z - p.hold.z)) * S;
-        // his arms are short: when a hand would not reach its place on a long gun, the gun comes nearer to that shoulder
-        if (p.kind != GunSpec.Kind.Paint)
-        {
-            float q = GunRig.Into(g);
-            Vector3 home = p.kind == GunSpec.Kind.Rocket ? new Vector3(0, -.1f, -.265f) : q > .1f ? new Vector3(0, -.10f, -.055f) : new Vector3(0, .008f, -.165f);
-            if (had != which) { had = which; near = Vector3.zero; }
-            if (taken < .5f || q < 0) near += ((hands.Shoulder(0).position - G(home)).normalized * Miss[0] + (hands.Shoulder(1).position - G(p.grip)).normalized * Miss[1]) * Ik.Ease(.10f, dt);
-            near = Vector3.ClampMagnitude(near * Mathf.Exp(-dt * .5f), .18f);
-            grip += near;
-        }
         // a long one goes past his big head, not through it
         Deep = 0;
         if (p.kind != GunSpec.Kind.Paint)
@@ -306,6 +295,16 @@ public class Arms
                 if (deep < .001f || turn == 4) break;
                 grip += off * 1.15f;
             }
+        // his arms are short: when the other hand would not reach its place on a long gun, the gun comes nearer to it, as far as his right hand
+        // can follow; the bazooka only a little, for the tube runs close past his head
+        if (p.kind != GunSpec.Kind.Paint)
+        {
+            float q = GunRig.Into(g);
+            Vector3 home = p.kind == GunSpec.Kind.Rocket ? new Vector3(0, -.1f, -.265f) : q > .1f ? new Vector3(0, -.10f, -.055f) : new Vector3(0, .008f, -.165f);
+            if (had != which) { had = which; near = 0; }
+            if (taken < .5f || q < 0) near = Mathf.Clamp(near + (Miss[0] - 1.5f * Miss[1] - .004f) * Ik.Ease(.12f, dt), 0, p.kind == GunSpec.Kind.Rocket ? .022f : .16f);
+            grip += (hands.Shoulder(0).position - G(home)).normalized * near;
+        }
         rig.t.SetPositionAndRotation(G(Vector3.zero), Quaternion.LookRotation(dir, z));
         rig.Move(g);
         Muzzle = G(p.muzzle);
