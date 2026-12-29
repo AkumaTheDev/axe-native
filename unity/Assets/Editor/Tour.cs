@@ -33,6 +33,60 @@ public static partial class Build
     }
     static bool Did(int stage) => (stages >> stage & 1) != 0;
 
+    // He runs at everything in and around the shop, from many places every way: nowhere may he pass through what can be seen.
+    static void Shut(Vector3 door)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var seen = new List<GameObject>();
+        foreach (var f in GameObject.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Where(f => f.name.Contains("shop_") && f.GetComponentInParent<Site>() && !f.GetComponentInParent<Door>().leaf.Any(l => f.transform.IsChildOf(l))))
+        {
+            var g = new GameObject(f.name) { layer = 2 };
+            g.transform.SetPositionAndRotation(f.transform.position, f.transform.rotation);
+            g.transform.localScale = f.transform.lossyScale;
+            g.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
+            seen.Add(g);
+        }
+        Physics.SyncTransforms();
+        int runs = 0, through = 0;
+        var where = new List<string>();
+        for (int a = -13; a <= 7; a += 4)
+            for (int b = -8; b <= 20; b += 4)
+            {
+                Vector3 from = door + new Vector3(-a - 3.4f, .05f, b + .7f);
+                // only where he can stand: free all round him, with something near that he can run into
+                if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .42f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+                for (int k = 0; k < 8; k++)
+                {
+                    Stand(from, k * 45 + 11);
+                    runs++;
+                    Vector3 last = him.transform.position;
+                    for (int i = 0; i < 65; i++)
+                    {
+                        Play(1, 1, true);
+                        Vector3 now = him.transform.position, by = now - last;
+                        by.y = 0;
+                        // what is seen lies on a layer that he himself takes no notice of
+                        Physics.queriesHitBackfaces = true;
+                        var met = by.magnitude < .001f ? null : Physics.RaycastAll(last + Vector3.up * .7f, by.normalized, by.magnitude, 1 << 2).Where(h => seen.Contains(h.collider.gameObject)).ToArray();
+                        Physics.queriesHitBackfaces = false;
+                        if (met != null && met.Length > 0)
+                        {
+                            var h = met[0];
+                            through++;
+                            Vector3 q = h.point - door;
+                            where.Add($"{h.collider.name}({q.x:0.0},{q.y:0.0},{q.z:0.0})");
+                            break;
+                        }
+                        last = now;
+                    }
+                }
+            }
+        foreach (var g in seen) UnityEngine.Object.DestroyImmediate(g);
+        Debug.Log($"AXE ran at the shop's walls {runs} times in {clock.Elapsed.TotalSeconds:0} s, through them {through}: {string.Join(" ", where.Distinct().Take(14))}");
+        Need(runs > 60, "the shop's walls were not tried");
+        Need(through == 0, "he walks through the shop's walls");
+    }
+
     static void Around()
     {
         Transform t = him.transform;
@@ -71,6 +125,14 @@ public static partial class Build
         Shot("44-inside-b", door + new Vector3(5.2f, 2.2f, 1.6f), door + new Vector3(-4, 1, 9), 68, 1280, 592);
         Shot("44-inside-c", door + new Vector3(-7, 1.6f, 11), door + new Vector3(3, 1.1f, 2), 68, 1280, 592);
         Shot("44-inside-d", door + new Vector3(-1, 1.5f, 6), door + new Vector3(-9, 1.2f, 7), 60, 1280, 592);
+
+        Shot("43-shop-sign", door + new Vector3(-3.4f, 2.4f, -8.5f), door + new Vector3(-1.2f, 3.0f, 0), 55, 1280, 592);
+        Shot("43-shop-side", door + new Vector3(9, 3.2f, -13), door + new Vector3(5, 2.6f, 0), 62, 1280, 592);
+        Shot("43-shop-far", door + new Vector3(-16, 9, -14), door + new Vector3(-3, 2, 5), 60, 1280, 592);
+        var pack = GameObject.FindObjectsByType<Renderer>(FindObjectsSortMode.None).First(r => r.name.Contains("shell_c6")).bounds;
+        Vector3 room = new Vector3(door.x - 4, pack.center.y, door.z + 7), shelf = pack.ClosestPoint(room);
+        Shot("44-packs", shelf + (room - shelf).normalized * 1.8f + Vector3.up * .3f, shelf, 55, 1280, 592);
+        Shut(door);
 
         // the fort: along its wall, up its ladder, hanging from its walk
         var fort = Find(Land.Place.Fort, new Vector2(58, 6));

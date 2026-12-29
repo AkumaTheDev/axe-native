@@ -29,7 +29,7 @@ Shader "Axe/Shop"
         samplerCUBE _Room;
         half _Gloss, _Mirror, _Shine, _Cut, _Lamp;
         float4 _RoomAt, _RoomHalf;
-        struct Input { float2 uv_MainTex; float2 baked; float3 worldPos; float3 worldRefl; float3 worldNormal; float face : VFACE; INTERNAL_DATA };
+        struct Input { float2 uv_MainTex; float2 baked; float4 color : COLOR; float3 worldPos; float3 worldNormal; INTERNAL_DATA };
         struct Out { fixed3 Albedo; fixed3 Normal; half3 Emission; half Specular; fixed Gloss; fixed Alpha; };
         half4 LightingShop (Out s, half3 l, half3 v, half atten)
         {
@@ -46,16 +46,11 @@ Shader "Axe/Shop"
         {
             fixed4 c = tex2D(_MainTex, i.uv_MainTex);
             clip(c.a - _Cut);
-            // from inside the shop nothing shows its back
-            bool within = all(abs(_WorldSpaceCameraPos.xz - _RoomAt.xz) < _RoomHalf.xz);
-            clip(i.face < 0 && within ? -1 : 1);
-            half3 b = tex2D(_LightTex, i.baked).rgb;
+            // what is small carries its light in its corners
+            half3 b = lerp(tex2D(_LightTex, i.baked).rgb, i.color.rgb, i.color.a);
             b = b * b * 4 * _Lamp;
-            // a wall seen from outside does not show the light of the room behind it, but the sky's
-            half behind = i.face > 0 ? 0 : 1;
-            b = lerp(b, half3(.40, .43, .45) * (.75 + .25 * saturate(i.worldPos.y - _RoomAt.y + 1.7)), behind);
-            o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex)) * (i.face > 0 ? 1 : -1);
-            half g = _Gloss * tex2D(_GlossTex, i.uv_MainTex).g * (1 - behind * .7);
+            o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex));
+            half g = _Gloss * tex2D(_GlossTex, i.uv_MainTex).g;
             float3 v = normalize(i.worldPos - _WorldSpaceCameraPos), n = WorldNormalVector(i, o.Normal), r = reflect(v, n);
             // where the mirrored ray leaves the room, seen from where the room's picture was taken
             float3 a = (_RoomAt.xyz + _RoomHalf.xyz - i.worldPos) / r, z = (_RoomAt.xyz - _RoomHalf.xyz - i.worldPos) / r, far = max(a, z);

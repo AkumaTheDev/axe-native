@@ -229,10 +229,13 @@ public static partial class Build
         m.mainTexture = Tex(key) ?? throw new Exception("no texture " + key);
         m.SetTexture("_Room", room);
         if (glass) { if (t.Contains("fridge")) m.SetColor("_Tint", new Color(.8f, .92f, .95f, .06f)); return m; }
+        if (t == "out_neon") { m.shader = Load<Shader>("Shaders/Neon.shader"); return m; }
         m.SetTexture("_LightTex", Tex("shop_light") ?? throw new Exception("no light"));
         bool Is(params string[] n) => n.Any(t.Contains);
         void Polish(float gloss, float mirror) { m.SetFloat("_Gloss", gloss); m.SetFloat("_Mirror", mirror); }
         if (t == "shell_floor") { m.SetTexture("_BumpMap", Tex("shop_shell_floor_n")); m.SetTexture("_GlossTex", Tex("shop_shell_floor_s")); Polish(.92f, .05f); }
+        else if (t == "out_blue") { m.SetTexture("_BumpMap", Tex("shop_out_blue_n")); Polish(.45f, .04f); }
+        else if (Is("out_roof")) Polish(.05f, .01f);
         else if (Is("chrome", "aluminium", "galvanised", "metal")) Polish(.75f, .35f);
         else if (Is("plank_wood")) Polish(.35f, .03f);
         else if (Is("wall")) Polish(.12f, .02f);
@@ -240,8 +243,6 @@ public static partial class Build
         else Polish(.42f, .04f);
         if (shine.TryGetValue(t, out float s)) m.SetFloat("_Shine", s);
         if ((Is("shell_cookies", "logo", "door_bud") || t == "plate3_c16") && t != "shell_cookies2") { m.SetFloat("_Cut", .4f); m.SetOverrideTag("RenderType", "TransparentCutout"); }
-        // its outer walls belonged to another building: the inner ones are seen from both sides
-        else if (t == "shell_wall" || t == "shell_metal") m.SetFloat("_Cull", 0);
         return m;
     }
 
@@ -275,6 +276,7 @@ public static partial class Build
             var to = root.worldToLocalMatrix * f.transform.localToWorldMatrix;
             Vector3[] v = m.vertices.Select(p => to.MultiplyPoint3x4(p)).ToArray(), n = m.normals.Select(p => to.MultiplyVector(p).normalized).ToArray();
             Vector2[] uv = m.uv, lit = m.uv2;
+            Color[] own = m.colors;
             int[] t = m.triangles;
             // pieces that hang together, by welded places
             var link = Enumerable.Range(0, v.Length).ToArray();
@@ -289,7 +291,7 @@ public static partial class Build
                 var pick = new List<int>();
                 for (int i = 0; i < t.Length; i += 3) { Vector3 c = mids[Root(t[i])]; if ((Off(c, 0) <= Off(c, 1) ? 0 : 1) == d) { pick.Add(t[i]); pick.Add(t[i + 1]); pick.Add(t[i + 2]); } }
                 if (pick.Count == 0) continue;
-                var one = new Mesh { name = f.name + d, vertices = v.Select(p => p - hinge[d]).ToArray(), normals = n, uv = uv, uv2 = lit, triangles = pick.ToArray() };
+                var one = new Mesh { name = f.name + d, vertices = v.Select(p => p - hinge[d]).ToArray(), normals = n, uv = uv, uv2 = lit, colors = own, triangles = pick.ToArray() };
                 one.RecalculateTangents();
                 one.RecalculateBounds();
                 AssetDatabase.CreateAsset(one, $"{Out}{f.name}_{d}.asset");
@@ -299,6 +301,12 @@ public static partial class Build
                 g.GetComponent<MeshRenderer>().sharedMaterial = f.GetComponent<Renderer>().sharedMaterial;
                 g.GetComponent<MeshRenderer>().shadowCastingMode = f.GetComponent<Renderer>().shadowCastingMode;
                 count += pick.Count / 3;
+                if (f.name.Contains("glass"))
+                {
+                    // the leaf is solid when it stands still
+                    var pane = door.leaf[d].gameObject.AddComponent<BoxCollider>();
+                    pane.center = one.bounds.center; pane.size = Vector3.Max(one.bounds.size, Vector3.one * .06f);
+                }
                 Debug.Log($"AXE door {d} {f.name}: {pick.Count / 3} triangles, {one.bounds.min} to {one.bounds.max}");
             }
             Object.DestroyImmediate(f.gameObject);
@@ -323,17 +331,26 @@ public static partial class Build
             f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
             Object.DestroyImmediate(f.GetComponent<Renderer>());
         }
+        // a surface only stops what comes at its face, and many walls here are a single sheet: another stands back to back with it
+        var fronts = solid.GetComponentsInChildren<Collider>();
+        foreach (var f in solid.GetComponentsInChildren<MeshFilter>())
+        {
+            var back = new Mesh { name = f.name + "_back", indexFormat = f.sharedMesh.indexFormat, vertices = f.sharedMesh.vertices, triangles = f.sharedMesh.triangles.Reverse().ToArray() };
+            AssetDatabase.CreateAsset(back, Out + back.name + ".asset");
+            f.gameObject.AddComponent<MeshCollider>().sharedMesh = back;
+        }
         var b = Whole(o);
         // the plot's middle, seen from the door, as Land.cs has it (a quarter turn there)
         Vector3 middle = Quaternion.Euler(0, -90, 0) * new Vector3(-6.62f, 0, 4.39f);
         Debug.Log($"AXE shop {b.size} middle {b.center}, taken as {middle}");
-        if (Vector3.Distance(new Vector3(b.center.x, 0, b.center.z), middle) > .2f) throw new Exception("the shop is not where its plot is");
+        Vector3 most = b.max - middle, least = b.min - middle;
+        if (Mathf.Max(most.x, -least.x) > 10.8f || Mathf.Max(most.z, -least.z) > 12.8f || b.size.x < 19 || b.size.z < 21) throw new Exception("the shop is not where its plot is");
         o.transform.position -= middle; solid.transform.position -= middle;
         Shadows(o, ShadowCastingMode.TwoSided);
         foreach (var r in o.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.shader.name == "Axe/Glass") r.shadowCastingMode = ShadowCastingMode.Off;
         Leaves(root, o, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
         var s = root.gameObject.AddComponent<Site>();
-        s.layers = Layers("shop_layers", solid.GetComponentsInChildren<Collider>(), -.45f);
+        s.layers = Layers("shop_layers", fronts, -.45f);
 
         // the room as it stands in the forest, photographed all round for what is polished
         var spot = new List<Land.Spot>();

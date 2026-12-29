@@ -52,7 +52,7 @@ public class Import : AssetPostprocessor
         if (nor) t.textureType = TextureImporterType.NormalMap;
         t.sRGBTexture = !nor && !rough && !splat;
         bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
-        if (assetPath.EndsWith("shop_shell_floor_n.png")) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
+        if ((assetPath.EndsWith("shop_shell_floor_n.png") || assetPath.EndsWith("shop_out_blue_n.png"))) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
         if (light || assetPath.EndsWith("shop_shell_floor_s.png")) t.sRGBTexture = false;
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = !assetPath.EndsWith("/sky.png");
