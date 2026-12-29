@@ -112,7 +112,7 @@ def inside():
         a,b=block(w,u0,u1,d,d,z0,z1);o.quad('shell_win',[(a[0],a[1],z0),(b[0],b[1],z0),(b[0],b[1],z1),(a[0],a[1],z1)])
     for w in WINDOWS:
         g,(u0,u1),bars=w[3:];f=lambda *a:o.box('shell_metal',*block(w,a[0],a[1],g-.07,g+.05,a[2],a[3]))
-        rows=((.40,.50),(2.15,2.21),(3.82,HI))
+        rows=((.33,.50),(2.15,2.21),(3.82,HI))
         for z in rows: f(u0,u1,*z)
         edge=[(u0,u0+.06)]+[(b-.03,b+.03) for b in bars]+[(u1-.06,u1)]
         for z0,z1 in((.50,2.15),(2.21,3.82)):
@@ -121,13 +121,24 @@ def inside():
         panes.append(block(w,u0,u1,.01,g+.05,.46,3.80))
     # over the side door
     w=WINDOWS[2];f=lambda *a:o.box('shell_metal',*block(w,a[0],a[1],.34,.46,a[2],a[3]))
-    f(4.92,6.15,2.385,2.46);f(4.92,6.15,3.82,HI);f(4.92,4.98,2.46,3.82);f(6.09,6.15,2.46,3.82);glass(w,4.98,6.09,2.46,3.82,.41);glass(w,5.03,6.06,.29,2.27,.48)
-    panes.append(block(w,4.92,6.15,.01,.53,-.1,3.80))
-    # the side door itself, with a handle on either side
-    for a,b in(((5.718,-5.11,.012),(5.83,-5.03,2.385)),((6.86,-5.11,.012),(6.952,-5.03,2.385)),((5.83,-5.11,.012),(6.86,-5.03,.29)),((5.83,-5.11,2.27),(6.86,-5.03,2.385))): o.box('shell_metal',a,b)
+    f(4.92,6.15,2.385,2.46);f(4.92,6.15,3.82,HI);f(4.92,4.98,2.46,3.82);f(6.09,6.15,2.46,3.82);glass(w,4.98,6.09,2.46,3.82,.41)
+    panes.append(block(w,4.92,6.15,.01,.46,2.42,3.80))
+    # what it shuts against, and the pillar beside it out to both openings
+    for a,b in(((5.70,-5.17,-.02),(5.765,-5.116,2.39)),((6.905,-5.17,-.02),(6.965,-5.116,2.39)),((5.765,-5.17,2.335),(6.905,-5.116,2.39))): o.box('shell_metal',a,b)
+    for q in(o,s): q.box('shell_wall',(6.956,-5.175,-.02),(7.785,-5.02,CEIL))
+    # white all round the windows inside, up to their frames
+    for i,(w,sides) in enumerate(zip(WINDOWS,((1,0),(0,1),(1,0),(0,1),(1,1)))):
+        g,(u0,u1)=w[3:5];f=lambda *a:o.box('shell_wall',*block(w,a[0],a[1],g-.05,g+.045,a[2],a[3]))
+        if sides[0]: f(u0-.12,u0,.30,CEIL)
+        if sides[1]: f(u1,u1+.12,.30,CEIL)
+        f(u0,u1,HI,CEIL)
+    # the side door: it hangs at its right edge and swings in (Sites.cs), so it has pictures of its own to be told by
+    X0,X1,YO,YI=5.724,6.946,-5.11,-5.03
+    for a,b in(((X0,YO,.03),(X0+.11,YI,2.38)),((X1-.11,YO,.03),(X1,YI,2.38)),((X0+.11,YO,.03),(X1-.11,YI,.29)),((X0+.11,YO,2.27),(X1-.11,YI,2.38))): o.box('side_metal',a,b)
+    o.quad('side_glass',[(X0+.11,-5.07,.29),(X1-.11,-5.07,.29),(X1-.11,-5.07,2.27),(X0+.11,-5.07,2.27)])
     for k in(-1,1):
-        near,mid,far=(-5.11,-5.145,-5.165) if k<0 else(-5.03,-4.995,-4.975)
-        for z0,z1,e in((.98,1.0,near),(1.20,1.22,near),(1.0,1.20,mid)): o.box('out_black',(5.765,min(e,far),z0),(5.785,max(e,far),z1))
+        near,mid,far=(YO,YO-.035,YO-.055) if k<0 else(YI,YI+.035,YI+.055)
+        for z0,z1,e in((.98,1.0,near),(1.20,1.22,near),(1.0,1.20,mid)): o.box('side_black',(X0+.045,min(e,far),z0),(X0+.065,max(e,far),z1))
     for q in(o,s): q.box('shell_wall',(-.74,1.08,-.02),(-.37,1.37,CEIL));q.box('shell_wall',(1.12,-.86,-.02),(1.41,-.40,CEIL))
     # the curved wall over the door, its lower edge flared, and what is seen of it from below
     c=[(1.35,-.40),(1.37,-.30),(1.29,.27),(1.0,.77),(.53,1.11),(-.03,1.25),(-.37,1.20)];n=[]

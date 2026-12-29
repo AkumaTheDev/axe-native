@@ -13,7 +13,7 @@ SAME={}
 for q in sorted(os.listdir(S+'tex')): SAME.setdefault(hashlib.md5(open(S+'tex/'+q,'rb').read()).hexdigest(),q[:-4])
 ONE={q[:-4]:SAME[hashlib.md5(open(S+'tex/'+q,'rb').read()).hexdigest()] for q in os.listdir(S+'tex')}
 def mat(t):
-    if t not in GLOW: t=ONE[t]
+    if t not in GLOW and not t.startswith('side_'): t=ONE[t]
     if t in M: return M[t]
     m=M[t]=bpy.data.materials.new(t);m.use_nodes=True;n=m.node_tree;b=n.nodes['Principled BSDF'];i=n.nodes.new('ShaderNodeTexImage');i.image=bpy.data.images.load(S+'tex/'+t+'.png');n.links.new(i.outputs[0],b.inputs[0]);b.inputs['Roughness'].default_value=.8
     if t in GLOW: n.links.new(i.outputs[0],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=GLOW[t]
@@ -166,7 +166,9 @@ for k,p,q in d['place']:
     X=FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4();o0=len(V);V+=[X@Vector([(lo,hi)[i>>a&1][a] for a in range(3)]) for i in range(8)];F+=[[o0+i for i in t] for t in((0,2,1),(1,2,3),(4,5,6),(5,7,6),(0,1,4),(1,5,4),(2,6,3),(3,6,7),(0,4,2),(2,4,6),(1,3,5),(3,7,5))]
 # (without the post that stood unseen in the middle of the doorway)
 post=lambda p:.5<p.x<.73 and .47<p.y<.72
-for b in d['solid'][1:]: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t)]
+# (nor the side door as it came: it could not open)
+old=lambda t:all(5.70<p.x<6.97 and -5.30<p.y<-4.9 and -.05<p.z<2.42 for p in t) and max(p.z for p in t)>.06
+for b in d['solid'][1:]: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t) and not old([Y[x] for x in t])]
 q=bpy.data.meshes.new('shop_solid');q.from_pydata(V,[],F);q.validate();x=bpy.data.objects.new('shop_solid',q);sc.collection.objects.link(x);wins=[]
 # the glass is a thick block in the whole opening: he can neither pass it nor hang on to a sill in front of it
 for i,(a,b) in enumerate(panes):

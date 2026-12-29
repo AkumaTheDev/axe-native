@@ -2,6 +2,7 @@
 # the closed and the open box, both cartons, the bag, the tube, the tray.   blender -b --python store.py -- [names]
 import bpy,json,os,sys
 from collections import defaultdict
+from mathutils import Vector
 S='/root/projects/axe-native/source/store/';O=S+'ready/';os.makedirs(O,exist_ok=True);IX=json.load(open(S+'tex.json'));LOW={k.lower():v for k,v in IX.items()}
 def picture(o,t):
     a=LOW.get((o+'/'+t).lower()) or next((v for k,v in LOW.items() if k.split('/')[1]==t.lower()),None);return a and S+'tex/'+a+'.png'
@@ -27,7 +28,12 @@ def make(name,src,G,F=None):
         if len(set(t))==3: by[i].append(t)
     obs=[]
     for i,T in by.items():
-        g=G[i];use={x:k for k,x in enumerate(sorted({x for t in T for x in t}))};me=bpy.data.meshes.new(name);me.from_pydata([[c-m for c,m in zip(g['v'][x],mid)] for x in use],[],[[use[x] for x in t] for t in T]);u=me.uv_layers.new(name='UVMap');u.data.foreach_set('uv',[c for t in T for x in t for c in(g['uv'][x][0],1-g['uv'][x][1])]);me.normals_split_custom_set([g['n'][x] for t in T for x in t])
+        g=G[i];use={x:k for k,x in enumerate(sorted({x for t in T for x in t}))};me=bpy.data.meshes.new(name);me.from_pydata([[c-m for c,m in zip(g['v'][x],mid)] for x in use],[],[[use[x] for x in t] for t in T]);u=me.uv_layers.new(name='UVMap');uvs=[]
+        for t in T:
+            # a sign laid on back to front is turned round
+            A,B,C=[g['uv'][x] for x in t];p,q,r=[Vector(g['v'][x]) for x in t];back=((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))*((q-p).cross(r-p).dot(Vector(g['n'][t[0]])))>0 and 'boxbottom' in g['tex']
+            for x in t: uvs+=[(1-g['uv'][x][0]) if back else g['uv'][x][0],1-g['uv'][x][1]]
+        u.data.foreach_set('uv',uvs);me.normals_split_custom_set([g['n'][x] for t in T for x in t])
         m=bpy.data.materials.new(g['tex'][:40] or 'plain');m.use_nodes=True;n=m.node_tree;b=n.nodes['Principled BSDF'];b.inputs['Roughness'].default_value=.55;p=picture(src,g['tex']) if g['tex'] else None
         if p and os.path.exists(p):
             q=n.nodes.new('ShaderNodeTexImage');q.image=bpy.data.images.load(p,check_existing=True);n.links.new(q.outputs[0],b.inputs[0])

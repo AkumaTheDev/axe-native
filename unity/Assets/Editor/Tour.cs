@@ -129,6 +129,45 @@ public static partial class Build
         Need(through == 0, "he walks through the shop's walls");
     }
 
+    // The side door: it swings clear of everything, shuts tight, and he walks in and out through it.
+    static void Aside(Door one, Vector3 door)
+    {
+        var leaf = one.leaf[0];
+        var c = leaf.GetComponent<BoxCollider>();
+        one.Set(0);
+        Physics.SyncTransforms();
+        Bounds shut = c.bounds;
+        Vector3 mid = shut.center, way = shut.size.x < shut.size.z ? Vector3.right : Vector3.forward, along = shut.size.x < shut.size.z ? Vector3.forward : Vector3.right;
+        var ground = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).First(r => r.name.Contains("shell_t3")).bounds.center;
+        if (Vector3.Dot(ground - mid, way) < 0) way = -way;
+        foreach (float open in new[] { 0, .1f, .25f, .5f, .75f, .9f, 1 })
+        {
+            one.Set(open);
+            Physics.SyncTransforms();
+            foreach (var o in Physics.OverlapBox(leaf.TransformPoint(c.center), c.size / 2 - new Vector3(.012f, .012f, .012f), leaf.rotation, Feet.World, QueryTriggerInteraction.Ignore))
+                if (o != c && o.name != "Ground" && !o.transform.IsChildOf(him.transform)) Need(false, $"the side door goes through {o.name} at {open:0.00}");
+        }
+        Vector3 At(float into, float off, float up) => new Vector3(mid.x, door.y + up, mid.z) + way * into + along * off;
+        foreach (int from in new[] { -1, 1 })
+        {
+            one.Set(1);
+            Stand(At(from * 2.2f, 0, .05f), Quaternion.LookRotation(way * -from).eulerAngles.y);
+            Go(230, .56f, false, i => false);
+            float got = Vector3.Dot(him.transform.position - mid, way) * -from;
+            Debug.Log($"AXE through the side door {(from < 0 ? "in" : "out")}: {got:0.00} m past it, {him.transform.position.y - door.y:0.00} up");
+            Need(got > 1, $"he cannot walk {(from < 0 ? "in" : "out")} through the side door");
+        }
+        foreach (int k in new[] { 0, 1 })
+        {
+            one.Set(k);
+            Shot($"45-side-in-{k}", At(2.9f, .9f, 1.6f), At(0, 0, 1.15f), 60, 1280, 592);
+            Shot($"45-side-near-{k}", At(1.3f, -1.3f, 1.4f), At(0, .4f, .9f), 60, 1280, 592);
+            Shot($"45-side-out-{k}", At(-3.2f, 1.0f, 1.6f), At(0, 0, 1.15f), 60, 1280, 592);
+        }
+        one.Set(0);
+        Physics.SyncTransforms();
+    }
+
     static void Around()
     {
         Transform t = him.transform;
@@ -159,8 +198,11 @@ public static partial class Build
         Shot("43-shop", door + new Vector3(3.6f, 1.9f, -9), door + new Vector3(-1.5f, 1.5f, 0), 60, 1280, 592);
         Shot("43-shop-door", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         // its doors swing clear of the posts, the walls and each other, and close without a gap between them
-        var doors = UnityEngine.Object.FindFirstObjectByType<Door>();
-        Need(doors.leaf.All(l => l.GetComponent<BoxCollider>()), "a door is not solid");
+        var every = UnityEngine.Object.FindObjectsByType<Door>(FindObjectsSortMode.None);
+        var doors = every.First(d => d.leaf.Length == 2);
+        var aside = every.First(d => d.leaf.Length == 1);
+        Need(every.All(d => d.leaf.All(l => l.GetComponent<BoxCollider>())), "a door is not solid");
+        Aside(aside, door);
         foreach (float open in new[] { 0, .15f, .3f, .5f, .7f, .85f, 1 })
         {
             doors.Set(open);

@@ -320,6 +320,42 @@ public static partial class Build
             Object.DestroyImmediate(f.gameObject);
         }
         if (count < 60) throw new Exception("the shop's doors were not found");
+
+        // the side door has pictures of its own; it hangs at its right edge, seen from outside, and swings in
+        var mine = o.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains("shop_side_")).ToArray();
+        if (mine.Length != 3) throw new Exception("the shop's side door was not found");
+        var side = new GameObject("SideDoor").AddComponent<Door>();
+        side.transform.SetParent(root, false);
+        var hang = new GameObject("Door").transform;
+        hang.SetParent(side.transform, false);
+        hang.localPosition = Place(6.946f, -5.03f);
+        Vector3 reach = Place(5.724f, -5.03f) - hang.localPosition;
+        side.leaf = new[] { hang };
+        side.open = new[] { Vector3.Dot(Quaternion.Euler(0, 90, 0) * reach, Place(0, 3) - Place(0, 0)) > 0 ? 90f : -90f };
+        foreach (var f in mine)
+        {
+            var to = hang.worldToLocalMatrix * f.transform.localToWorldMatrix;
+            var one = Object.Instantiate(f.sharedMesh);
+            one.name = f.name + "_leaf";
+            one.vertices = one.vertices.Select(p => to.MultiplyPoint3x4(p)).ToArray();
+            one.normals = one.normals.Select(p => to.MultiplyVector(p).normalized).ToArray();
+            one.RecalculateTangents();
+            one.RecalculateBounds();
+            AssetDatabase.CreateAsset(one, $"{Out}{one.name}.asset");
+            var g = new GameObject(f.name, typeof(MeshFilter), typeof(MeshRenderer));
+            g.transform.SetParent(hang, false);
+            g.GetComponent<MeshFilter>().sharedMesh = one;
+            g.GetComponent<MeshRenderer>().sharedMaterial = f.GetComponent<Renderer>().sharedMaterial;
+            g.GetComponent<MeshRenderer>().shadowCastingMode = f.GetComponent<Renderer>().shadowCastingMode;
+            if (f.name.Contains("metal"))
+            {
+                var pane = hang.gameObject.AddComponent<BoxCollider>();
+                pane.center = one.bounds.center; pane.size = one.bounds.size;
+                Debug.Log($"AXE side door is {pane.size} about {pane.center}");
+                if (Mathf.Min(pane.size.x, pane.size.z) > .1f || Mathf.Max(pane.size.x, pane.size.z) > 1.25f) throw new Exception("the side door is not as big as it should be");
+            }
+            Object.DestroyImmediate(f.gameObject);
+        }
     }
 
     static GameObject Shop()
