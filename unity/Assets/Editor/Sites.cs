@@ -202,8 +202,9 @@ public static partial class Build
         Physics.SyncTransforms();
         float z = 3, face = -99, top = 0;
         foreach (var c in solid)
-        {
             for (float y = .4f; y < 4; y += .4f) if (c.Raycast(new Ray(new Vector3(2.6f, y, z), Vector3.left), out var h, 3)) face = Mathf.Max(face, h.point.x);
+        foreach (var c in solid)
+        {
             if (c.Raycast(new Ray(new Vector3(face - .35f, 12, z), Vector3.down), out var t, 14)) top = Mathf.Max(top, t.point.y);
         }
         Debug.Log($"AXE fort ladder at {face:0.00}, up to {top:0.00}");
