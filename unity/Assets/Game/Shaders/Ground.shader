@@ -35,9 +35,9 @@ Shader "Axe/Ground"
             o.Smoothness = (1 - tex2D(_RoughTex, u).g) * .55 * (1 - k * .5);
             o.Occlusion = i.color.r;
             // the glow lies on what stands up and leaves the hollows dark
-            half3 hue = saturate(abs(frac(i.color.a * .62 + half3(.52, .19, .86)) * 6 - 3) - 1);
+            half3 hue = saturate(abs(frac(i.color.a + half3(1, .6667, .3333)) * 6 - 3) - 1);
             half beat = .85 + .15 * sin(_Time.y * 1.1 + i.color.a * 20);
-            o.Emission = lerp(half3(.55, .75, .75), hue, .72) * (i.color.b * beat) * (.05 + dot(c, half3(.6, .9, .6)) * 2.6);
+            o.Emission = lerp(half3(.6, .6, .6), hue, .75) * (i.color.b * beat) * (.02 + dot(c, half3(.6, .9, .6)) * 1.5);
         }
         ENDCG
     }

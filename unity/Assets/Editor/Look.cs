@@ -14,6 +14,7 @@ public static partial class Build
     const float Tick = 1f / 60;
 
     static float face;
+    static bool shoved;
     // what would make a build not worth releasing
     static readonly List<string> wrong = new List<string>();
     static void Need(bool good, string what) { if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
@@ -31,7 +32,7 @@ public static partial class Build
                 World.Main.Fill(him.moves.At, him.moves);
                 World.Main.Ladders(him.moves.At, him.flight.Airborne);
                 him.moves.Step(Tick);
-                if (!him.moves.Holds) who.Walls(him.moves);
+                shoved = !him.moves.Holds && who.Walls(him.moves);
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
                 him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
@@ -228,13 +229,15 @@ public static partial class Build
                     if (k % 2 == 0) face = Mathf.Max(face, InFace());
                     for (int i = 0; i < 2; i++)
                     {
-                        if (!him.moves.Planted(i)) { was[i] = null; continue; }
+                        // against a trunk or a rock he is pushed aside, feet and all
+                        if (!him.moves.Planted(i) || shoved) { was[i] = null; continue; }
                         // a foot that stands: how far it is off the real ground, and whether it slides
                         float g = him.feet.SoleGap(i) * 1000;
                         Vector3 ball = him.arms == null ? Vector3.zero : Ik.Find(him.model, i == 0 ? "toes.L" : "toes.R").position;
                         if (was[i] is Vector3 w) slide = Mathf.Max(slide, new Vector2(ball.x - w.x, ball.z - w.z).magnitude * 1000);
                         was[i] = ball;
                         if (g > 900) continue;
+                        if (g < -60) Debug.Log($"AXE foot {g:0} mm deep at {him.transform.position}, in {(Physics.Raycast(ball + Vector3.up * .5f, Vector3.down, out var what, 2, Feet.World) ? what.collider.name + ' ' + what.point.y : "")}, ground {H(ball.x, ball.z):0.00}");
                         worst = Mathf.Max(worst, g); deep = Mathf.Min(deep, g); sum += Mathf.Abs(g); n++;
                         if (clip == "stand") lift = Mathf.Max(lift, him.feet.SoleLift(i) * 1000);
                     }

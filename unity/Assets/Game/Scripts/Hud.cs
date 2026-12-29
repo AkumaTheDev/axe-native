@@ -207,9 +207,9 @@ public class Hud : MonoBehaviour
     {
         float k = f.hud * AmmoScale;
         m.Pane((f.cluster.x + ClusterW * f.k - AmmoW * k) * f.css, (f.cluster.y - AmmoH * k) * f.css, AmmoW, AmmoH, k * f.css, -16, -10, .22f);
-        m.Label(name, AmmoW, 11, Marks.Dim, 1);
+        m.Label(name, AmmoW, 11, Marks.Soft, 1);
         m.Text(number, AmmoW, 63, 40, tone, Marks.Face.Mono, 0, 1);
-        if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Dim, Marks.Face.Mono, 0, 1);
+        if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Soft, Marks.Face.Mono, 0, 1);
     }
     void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + GunSim.Mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
     void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), null, Marks.Ink);
@@ -224,7 +224,7 @@ public class Hud : MonoBehaviour
         bool low = fuel <= .1f;
         Color tone = flying || low ? Marks.Ink : Marks.Faint;
         m.Pane((f.left + HudMargin * f.hud) * f.css, (f.h - f.bottom - (HudMargin + ReadH + 8 + ReadH) * f.hud) * f.css, ReadW, ReadH, f.hud * f.css, 16, -10, .22f);
-        m.Label(low ? "Thrust — low" : flying ? "Thrust" : "Refuelling", 0, 11, Marks.Dim);
+        m.Label(low ? "Thrust — low" : flying ? "Thrust" : "Refuelling", 0, 11, Marks.Soft);
         m.Meter(0, 27, ReadW, 14, fuel, 10, tone);
         m.Text(Mathf.RoundToInt(fuel * 100) + "%", 0, 67, 22, tone, Marks.Face.MonoStrong);
     }

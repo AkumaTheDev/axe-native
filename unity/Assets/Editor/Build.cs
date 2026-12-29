@@ -136,7 +136,7 @@ public static partial class Build
             case "plasma": m = New("Plasma"); m.SetTexture("_Noise", Noise()); break;
             case "spore": m = New("Spark"); break;
             case "picture": m = New("Picture"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Out + "pictures_diff.png"); break;
-            case "weedleaf": m = New("Plant"); m.mainTexture = Must("weedleaf_diff"); m.color = new Color(1.12f, 1.2f, 1); m.SetFloat("_Glow", .75f); break;
+            case "weedleaf": m = New("Plant"); m.mainTexture = Must("weedleaf_diff"); m.color = new Color(.86f, .90f, .80f); m.SetFloat("_Glow", .55f); break;
             case "weedbud": m = New("Plant"); m.mainTexture = Must("weedbud_diff"); m.SetTexture("_BumpMap", Must("weedbud_nor")); m.SetFloat("_Flower", 1); m.SetFloat("_Glow", .35f); m.color = new Color(1.15f, 1.2f, 1.05f); break;
             case "shroombell": m = New("Shroom"); m.SetFloat("_Made", 1); m.SetColor("_Light", new Color(.10f, .95f, .72f) * 1.5f); break;
             case "shroomagaric": m = Shroom(new Color(1, .42f, .20f) * 1.2f, .9f); break;
@@ -251,7 +251,7 @@ public static partial class Build
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = Mist;
-        RenderSettings.fogDensity = .033f;
+        RenderSettings.fogDensity = .025f;
         var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1, .90f, .76f);

@@ -4,7 +4,7 @@ using UnityEngine;
 // each sharp at the screen's own size. A readout leans back like a pane beside the view, as 00's do (ui/surface).
 public class Marks
 {
-    public static readonly Color Ink = Rgb(0xf2f6f8), Dim = Rgb(0xa8b6bd), Faint = Rgb(0x6f7d84), Night = Rgb(0x080c11), Rail = Rgb(0x101820);
+    public static readonly Color Ink = Rgb(0xf2f6f8), Dim = Rgb(0xa8b6bd), Faint = Rgb(0x6f7d84), Soft = Rgb(0xdbe4e8), Night = Rgb(0x080c11), Rail = Rgb(0x101820);
     static Color Rgb(int c) => new Color((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
     public static Color Fade(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
 

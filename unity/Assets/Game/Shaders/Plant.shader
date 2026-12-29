@@ -55,9 +55,12 @@ Shader "Axe/Plant"
             if (_Flower > .5)
             {
                 half hair = step(.93, i.c.b);
+                // fresh, not dried: the photographed bud's own marks on living green
+                c = lerp(pow(c, .82) * 1.15, half3(.50, .74, .25) * pow(grey, .6) * 1.35, .62);
+                grey = dot(c, half3(.35, .5, .15));
                 c = lerp(c, grey * half3(1.25, .72, 1.6), purple * .75);
                 c = lerp(c, c * half3(1.12, 1.18, .72), lime);
-                c = lerp(c, half3(.72, .25, .045) * (.55 + i.c.r * .6), hair);
+                c = lerp(c, half3(.86, .33, .06) * (.55 + i.c.r * .6), hair);
                 // resin: grains that catch the light one after another
                 float3 q = floor(i.worldPos * 420);
                 half grain = frac(sin(dot(q, float3(12.9898, 78.233, 37.719))) * 43758.5453);

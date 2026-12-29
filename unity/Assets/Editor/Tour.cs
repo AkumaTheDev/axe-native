@@ -58,7 +58,8 @@ public static partial class Build
         Play(30);
         Shot("43-shop", door + new Vector3(3.6f, 1.9f, -9), door + new Vector3(-1.5f, 1.5f, 0), 60, 1280, 592);
         Shot("43-shop-door", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
-        Go(200, .56f, false, i => false);
+        UnityEngine.Object.FindFirstObjectByType<Door>().Set(1);
+        Go(460, .56f, false, i => false);
         Debug.Log($"AXE into the shop:{road} ends {t.position.x:0.0}, {t.position.y - shop.height:0.00}, {t.position.z:0.0}");
         Need(t.position.z > door.z + 1.2f, "he cannot walk into the shop");
         Need(Mathf.Abs(t.position.y - door.y) < .12f, "the shop's floor is not where it looks");
@@ -69,9 +70,9 @@ public static partial class Build
 
         // the fort: along its wall, up its ladder, hanging from its walk
         var fort = Find(Land.Place.Fort, new Vector2(58, 6));
-        Stand(In(fort, 1.75f, 0, 12.6f), fort.turn + 180);
+        Stand(In(fort, 1.44f, 0, 12.9f), fort.turn + 180);
         Shot("45-fort", In(fort, 9, 5, 24), In(fort, 0, 2, 0), 60, 1280, 592);
-        Shot("45-fort-yard", In(fort, -5, 1.7f, 9), In(fort, 1, 2, -6), 65, 1280, 592);
+        Shot("45-fort-yard", In(fort, -2.5f, 1.8f, 10.5f), In(fort, 5, 2, -8), 65, 1280, 592);
         bool shot = false;
         float ran = 0, up = 0;
         Go(200, 1, true, i => { float z = (Quaternion.Euler(0, -fort.turn, 0) * (t.position - In(fort, 0, 0, 0))).z; return z < 8.7f && z > 7.4f; }, i =>
@@ -88,7 +89,7 @@ public static partial class Build
         Debug.Log($"AXE fort ladder, {up:0.0} m up:{road}");
         Need(Did(5) && up > 3.6f, "the fort's ladder does not take him up");
         Stand(In(fort, 2.35f, 0, 0), fort.turn + 270);
-        Go(160, 0, false, i => t.position.y - fort.height < 3.1f && i < 90);
+        Go(160, 0, false, i => t.position.y - fort.height < 3.9f && (i < 8 || i > 10) && i < 140);
         Shot("48-hang", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592);
         Debug.Log("AXE hang:" + road);
         Need(Did(7) || Did(3), "he does not catch the wall's edge");
@@ -107,11 +108,15 @@ public static partial class Build
         // up a trunk
         Stand(0, 0, 0);
         var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(x => x.transform.position.magnitude > 4 && x.transform.position.z < 2).OrderBy(x => x.transform.position.sqrMagnitude).First();
+        Debug.Log("AXE hand after climbing: " + him.arms.Where);
+        Need(him.arms.Slip < .01f, "the axe has left his hand");
         Vector3 from = tree.transform.position + Vector3.ProjectOnPlane(-tree.transform.position, Vector3.up).normalized * 1.5f;
         Stand(from.x, from.z, Quaternion.LookRotation(Vector3.ProjectOnPlane(tree.transform.position - from, Vector3.up)).eulerAngles.y);
+        Debug.Log($"AXE trunk at {tree.transform.position}, {tree.thick:0.00} thick, stands {tree.Stands}, he is at {t.position}");
         up = 0;
         Go(330, 1, false, i => i > 8 && i < 14, i => { up = Mathf.Max(up, t.position.y - tree.transform.position.y); if (i == 210) { Shot("50-trunk", 1.7f, .9f, -1.1f, .7f, 50, 960, 592); Shot("50-trunk-side", 1.6f, .6f, .5f, .7f, 40, 480, 444); } });
         Debug.Log($"AXE trunk, {up:0.0} m up:{road}");
+        foreach (var c in Physics.OverlapSphere(t.position + Vector3.up * .6f, .5f, Feet.World)) Debug.Log($"AXE beside him: {c.name} of {c.transform.root.name} {c.bounds}");
         Need(Did(5) && up > 1.5f, "he does not climb a trunk");
 
         // no edge and no lid: straight up, and far out

@@ -239,8 +239,71 @@ public static partial class Build
         else if (Is("plate")) Polish(.55f, .04f);
         else Polish(.42f, .04f);
         if (shine.TryGetValue(t, out float s)) m.SetFloat("_Shine", s);
-        if ((Is("shell_cookies", "logo", "door_bud") || t == "plate3_c16") && t != "shell_cookies2") { m.SetFloat("_Cut", .4f); m.SetFloat("_Cull", 0); m.SetOverrideTag("RenderType", "TransparentCutout"); }
+        if ((Is("shell_cookies", "logo", "door_bud") || t == "plate3_c16") && t != "shell_cookies2") { m.SetFloat("_Cut", .4f); m.SetOverrideTag("RenderType", "TransparentCutout"); }
+        // its outer walls belonged to another building: the inner ones are seen from both sides
+        else if (t.StartsWith("shell")) m.SetFloat("_Cull", 0);
         return m;
+    }
+
+    // The two doors came as part of the whole: each is taken out and hung on its hinge again. 'at' takes a place in the model to the holder's.
+    static void Leaves(Transform root, GameObject o, Func<float, float, float, Vector3> at)
+    {
+        // hinges and free ends as they stand in the file, turned and sized as blender/shop.py does
+        Vector3 File(float x, float y)
+        {
+            const float a = 5.06f * Mathf.Deg2Rad, k = .8f;
+            float bx = (x * Mathf.Cos(a) + y * Mathf.Sin(a)) * k, by = (y * Mathf.Cos(a) - x * Mathf.Sin(a)) * k;
+            return at(-bx, 0, -by);
+        }
+        Vector3[] hinge = { File(-.75f, .93f), File(.76f, -.94f) }, end = { File(.86f, .80f + .13f), File(.80f, .69f) }, inside = { File(0, 3) - File(0, 0), File(3, 0) - File(0, 0) };
+        var door = root.gameObject.AddComponent<Door>();
+        door.leaf = new Transform[2];
+        door.open = new float[2];
+        for (int i = 0; i < 2; i++)
+        {
+            var h = door.leaf[i] = new GameObject("Door").transform;
+            h.SetParent(root, false);
+            h.localPosition = hinge[i];
+            // it opens inwards
+            Vector3 along = end[i] - hinge[i];
+            door.open[i] = Vector3.Dot(Quaternion.Euler(0, 90, 0) * along, inside[i]) > 0 ? 95 : -95;
+        }
+        int count = 0;
+        foreach (var f in o.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains("shop_door_")).ToArray())
+        {
+            var m = f.sharedMesh;
+            var to = root.worldToLocalMatrix * f.transform.localToWorldMatrix;
+            Vector3[] v = m.vertices.Select(p => to.MultiplyPoint3x4(p)).ToArray(), n = m.normals.Select(p => to.MultiplyVector(p).normalized).ToArray();
+            Vector2[] uv = m.uv, lit = m.uv2;
+            int[] t = m.triangles;
+            // pieces that hang together, by welded places
+            var link = Enumerable.Range(0, v.Length).ToArray();
+            int Root(int i) { while (link[i] != i) i = link[i] = link[link[i]]; return i; }
+            var same = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < v.Length; i++) { var key = Vector3Int.RoundToInt(v[i] * 500); if (same.TryGetValue(key, out int j)) link[Root(i)] = Root(j); else same[key] = i; }
+            for (int i = 0; i < t.Length; i += 3) { link[Root(t[i])] = Root(t[i + 1]); link[Root(t[i + 1])] = Root(t[i + 2]); }
+            var mids = Enumerable.Range(0, v.Length).GroupBy(Root).ToDictionary(g => g.Key, g => { Vector3 s = Vector3.zero; foreach (int i in g) s += v[i]; return s / g.Count(); });
+            float Off(Vector3 p, int d) { p.y = 0; Vector3 a = hinge[d], b = end[d]; a.y = b.y = 0; float k = Mathf.Clamp01(Vector3.Dot(p - a, b - a) / (b - a).sqrMagnitude); return Vector3.Distance(p, Vector3.Lerp(a, b, k)); }
+            for (int d = 0; d < 2; d++)
+            {
+                var pick = new List<int>();
+                for (int i = 0; i < t.Length; i += 3) { Vector3 c = mids[Root(t[i])]; if ((Off(c, 0) <= Off(c, 1) ? 0 : 1) == d) { pick.Add(t[i]); pick.Add(t[i + 1]); pick.Add(t[i + 2]); } }
+                if (pick.Count == 0) continue;
+                var one = new Mesh { name = f.name + d, vertices = v.Select(p => p - hinge[d]).ToArray(), normals = n, uv = uv, uv2 = lit, triangles = pick.ToArray() };
+                one.RecalculateTangents();
+                one.RecalculateBounds();
+                AssetDatabase.CreateAsset(one, $"{Out}{f.name}_{d}.asset");
+                var g = new GameObject(f.name, typeof(MeshFilter), typeof(MeshRenderer));
+                g.transform.SetParent(door.leaf[d], false);
+                g.GetComponent<MeshFilter>().sharedMesh = one;
+                g.GetComponent<MeshRenderer>().sharedMaterial = f.GetComponent<Renderer>().sharedMaterial;
+                g.GetComponent<MeshRenderer>().shadowCastingMode = f.GetComponent<Renderer>().shadowCastingMode;
+                count += pick.Count / 3;
+                Debug.Log($"AXE door {d} {f.name}: {pick.Count / 3} triangles, {one.bounds.min} to {one.bounds.max}");
+            }
+            Object.DestroyImmediate(f.gameObject);
+        }
+        if (count < 60) throw new Exception("the shop's doors were not found");
     }
 
     static GameObject Shop()
@@ -268,6 +331,7 @@ public static partial class Build
         o.transform.position -= middle; solid.transform.position -= middle;
         Shadows(o, ShadowCastingMode.TwoSided);
         foreach (var r in o.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.shader.name == "Axe/Glass") r.shadowCastingMode = ShadowCastingMode.Off;
+        Leaves(root, o, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
         var s = root.gameObject.AddComponent<Site>();
         s.layers = Layers("shop_layers", solid.GetComponentsInChildren<Collider>(), -.45f);
 

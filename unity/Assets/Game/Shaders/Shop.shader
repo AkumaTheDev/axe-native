@@ -29,7 +29,7 @@ Shader "Axe/Shop"
         samplerCUBE _Room;
         half _Gloss, _Mirror, _Shine, _Cut, _Lamp;
         float4 _RoomAt, _RoomHalf;
-        struct Input { float2 uv_MainTex; float2 baked; float3 worldPos; float3 worldRefl; float3 worldNormal; float3 local; INTERNAL_DATA };
+        struct Input { float2 uv_MainTex; float2 baked; float3 worldPos; float3 worldRefl; float3 worldNormal; float face : VFACE; INTERNAL_DATA };
         struct Out { fixed3 Albedo; fixed3 Normal; half3 Emission; half Specular; fixed Gloss; fixed Alpha; };
         half4 LightingShop (Out s, half3 l, half3 v, half atten)
         {
@@ -41,7 +41,6 @@ Shader "Axe/Shop"
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
             o.baked = v.texcoord1.xy;
-            o.local = mul(unity_ObjectToWorld, v.vertex).xyz - mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz;
         }
         void surf (Input i, inout Out o)
         {
@@ -49,7 +48,7 @@ Shader "Axe/Shop"
             clip(c.a - _Cut);
             half3 b = tex2D(_LightTex, i.baked).rgb;
             b = b * b * 4 * _Lamp;
-            o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex));
+            o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex)) * (i.face > 0 ? 1 : -1);
             half g = _Gloss * tex2D(_GlossTex, i.uv_MainTex).g;
             float3 v = normalize(i.worldPos - _WorldSpaceCameraPos), n = WorldNormalVector(i, o.Normal), r = reflect(v, n);
             // where the mirrored ray leaves the room, seen from where the room's picture was taken

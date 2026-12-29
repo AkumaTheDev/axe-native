@@ -94,6 +94,10 @@ public class Arms
         if (armed && hold > 0) hands.Close(1, onGrip, hold);
     }
 
+    // how far the axe has slipped from where his fist holds it
+    public float Slip => Vector3.Distance(axe.localPosition, axeAt) * RightHand.lossyScale.x + Quaternion.Angle(axe.localRotation, axeTurn);
+    public string Where => $"{axe.parent.name} at {axe.localPosition * 1000} scale {axe.lossyScale}, fist {hands.Point(1, onAxe.seat)}, handle {axe.GetComponent<Renderer>().bounds.center}, free {free} hold {hold}";
+
     public void Stow(bool on, float dt) => free = Mathf.MoveTowards(free, on ? 1 : 0, dt / (on ? .13f : .22f));
 
     // through his belt: the axe on the right, its head at his hip and its handle down his thigh; the marker on the same side, its nose down

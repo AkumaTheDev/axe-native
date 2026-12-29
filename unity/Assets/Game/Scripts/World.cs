@@ -169,7 +169,7 @@ public class World : MonoBehaviour
         {
             foreach (var p in plots)
             {
-                float o = Land.Out(p, x, z); if (p.place == Land.Place.Shop) { if (o < margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
+                float o = Land.Out(p, x, z); if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
             }
             return 0;
         }
@@ -239,22 +239,22 @@ public class World : MonoBehaviour
         for (int i = 0; i < 2; i++) Ring(Spot(), d.Of(5), 1 + d.Of(4), .6f);
 
         // ferns, clover, grass: thicker where it is damp
-        for (int i = 0; i < 52; i++)
+        for (int i = 0; i < 66; i++)
         {
             var p = Spot();
             if (p.magnitude < 1.3f || Land.Noise(p.x, p.y, .2f, 5, 8) < .46f || !Free(p.x, p.y, .42f) || Plot(p.x, p.y, .3f) > 1) continue;
             Put(greens.fern + (d.One < .7f ? d.One < .5f ? 0 : 3 : 1 + d.Of(2)), p.x, p.y, d.In(.7f, 1.45f), 8, .01f, false, d.In(.6f, 1));
         }
-        for (int i = 0; i < 95; i++)
+        for (int i = 0; i < 150; i++)
         {
             var p = Spot();
             if (p.magnitude < .6f || Land.Noise(p.x, p.y, .3f, 50, 0) < .47f || !Free(p.x, p.y, .3f) || Plot(p.x, p.y, .1f) > 1) continue;
             Put(greens.clump + d.Of(2), p.x, p.y, d.In(.7f, 1.4f), -5, 0, false, d.In(.5f, 1));
         }
-        for (int i = 0; i < 470; i++)
+        for (int i = 0; i < 860; i++)
         {
             var p = Spot();
-            if (p.magnitude < .4f || Land.Noise(p.x, p.y, .23f, 11, 31) + d.One * .3f > .64f || !Free(p.x, p.y, .3f) || Plot(p.x, p.y, .1f) > 1) continue;
+            if (p.magnitude < .4f || Land.Noise(p.x, p.y, .23f, 11, 31) + d.One * .3f > .74f || !Free(p.x, p.y, .3f) || Plot(p.x, p.y, .1f) > 1) continue;
             Put(greens.grass + d.Of(3), p.x, p.y, d.In(.7f, 1.5f), -7, 0, false, d.In(.4f, 1));
         }
     }
@@ -262,8 +262,8 @@ public class World : MonoBehaviour
     // x, z, how wide, how many
     static readonly Vector4[] First = { new Vector4(-5.2f, 7.5f, 1.9f, 9), new Vector4(6.4f, 11, 2.2f, 11), new Vector4(5.2f, 18.6f, 1.9f, 9), new Vector4(-8.5f, 13, 1.8f, 8) };
     static readonly Vector3[] Magic = { new Vector3(2.6f, 4.2f, 2), new Vector3(-2.7f, 3.4f, 3), new Vector3(3.4f, 8.6f, 0), new Vector3(-3.1f, 11.5f, 4), new Vector3(2.9f, 14.5f, 1) };
-    // the colour each kind gives off, along Ground.shader's row of colours
-    static readonly float[] Hue = { .0f, .12f, .85f, .3f, .55f };
+    // the colour each kind gives off, round the colour wheel (Ground.shader)
+    static readonly float[] Hue = { .46f, .49f, .055f, .60f, .77f };
 
     void Cover(Square s, Land.Tree[] round)
     {
@@ -293,14 +293,13 @@ public class World : MonoBehaviour
                     light *= Mathf.Lerp(.42f, 1, Mathf.SmoothStep(0, 1, d));
                     litter += .35f * (1 - d);
                 }
-                float glow = 0, hue = 0;
+                // the colour is that of the nearest ones even where their light has ended, or it would run through the rainbow at its edge
+                float glow = 0, hue = 0, close = 1e9f;
                 foreach (var g in s.glow)
                 {
                     float d = Mathf.Sqrt((g.x - x) * (g.x - x) + (g.y - z) * (g.y - z)) / g.z;
-                    if (d >= 1) continue;
-                    float k = (1 - d) * (1 - d);
-                    if (k > glow) hue = Hue[(int)g.w];
-                    glow += k;
+                    if (d < close) { close = d; hue = Hue[(int)g.w]; }
+                    if (d < 1) glow += (1 - d) * (1 - d) * .8f;
                 }
                 col[q] = new Color(light, Mathf.Clamp01(litter), Mathf.Clamp01(glow), hue);
             }
@@ -362,7 +361,7 @@ public class World : MonoBehaviour
             if (moves != null) Feel(s, c);
         }
     }
-    void Feel(Square s, MeshCollider c)
+    void Feel(Square s, MeshCollider c, float most = float.MaxValue)
     {
         var b = c.bounds;
         if (b.size.y < .05f) return;
@@ -370,7 +369,7 @@ public class World : MonoBehaviour
         int nz = Mathf.CeilToInt(b.size.z / step) + 1, nx = Mathf.CeilToInt(b.size.x / step) + 1;
         var h = new float[nz * nx];
         for (int j = 0, q = 0; j < nx; j++)
-            for (int i = 0; i < nz; i++) h[q++] = c.Raycast(new Ray(new Vector3(b.max.x - j * step, b.max.y + .5f, b.min.z + i * step), Vector3.down), out var hit, b.size.y + 1) ? hit.point.y : float.NaN;
+            for (int i = 0; i < nz; i++) h[q++] = c.Raycast(new Ray(new Vector3(b.max.x - j * step, b.max.y + .5f, b.min.z + i * step), Vector3.down), out var hit, b.size.y + 1) && hit.point.y < most ? hit.point.y : float.NaN;
         moves.Field(s.id, false, b.max.x, b.min.z, step, nz, nx, h);
     }
     void Soften(Square s)
@@ -395,6 +394,8 @@ public class World : MonoBehaviour
         c.cut *= t.size;
         c.thick *= t.size;
         if (cut.Contains(t.id)) c.Stump();
+        // he steps up on its roots; higher up it is a trunk and no floor
+        if (moves != null) foreach (var m in o.GetComponentsInChildren<MeshCollider>()) if (!m.transform.IsChildOf(c.top)) Feel(s, m, s.treeY[s.grown - 1] + .3f);
         s.live.Add(c);
     }
     public void Fell(long id) { cut.Add(id); far.Clear(); }
@@ -460,9 +461,9 @@ public class World : MonoBehaviour
         bool indoors = false;
         foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5) indoors = true;
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
-        float fog = Mathf.Lerp(Mathf.Lerp(.033f, .0095f, thin), .012f, inside), sees = Mathf.Min(260, 2.35f / fog);
+        float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0075f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
         RenderSettings.fogDensity = fog;
-        cam.farClipPlane = 280;
+        cam.farClipPlane = 300;
         GeometryUtility.CalculateFrustumPlanes(cam, view);
         greens.Begin(cam);
         foreach (var s in squares.Values)

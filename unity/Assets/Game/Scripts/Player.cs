@@ -136,7 +136,8 @@ public class Player : MonoBehaviour
     }
 
     // trunks, walls and big rocks put him aside; 00 slides him along them
-    public void Walls(Moves m)
+    // true when something pushed him
+    public bool Walls(Moves m)
     {
         if (!mover) mover = GetComponent<CapsuleCollider>();
         for (int turn = 0; turn < 2; turn++)
@@ -150,10 +151,11 @@ public class Player : MonoBehaviour
                     way.y = 0;
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;
                 }
-            if (push.sqrMagnitude < 1e-8f) return;
+            if (push.sqrMagnitude < 1e-8f) return turn > 0;
             m.Push(Vector3.ClampMagnitude(push, .3f));
             m.Step(0);
         }
+        return true;
     }
 
     // how far in front of him the blade lands (measured from 00's sweep on his arm and this axe)
