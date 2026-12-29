@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-// Hangs the wardrobe (Models/wardrobe.fbx, blender/wardrobe.py) on the hero's own bones, and tries everything on.
+// Hangs the wardrobe (Models/closet.fbx, blender/wardrobe.py) on the hero's own bones, and tries everything on.
 public static partial class Build
 {
     static void Closet(GameObject p, Transform hero, Body body)
@@ -15,7 +15,7 @@ public static partial class Build
         var bones = hero.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
         var bind = new Dictionary<string, Matrix4x4>();
         for (int i = 0; i < w.first.bones.Length; i++) bind[w.first.bones[i].name] = w.first.sharedMesh.bindposes[i];
-        var rack = UnityEngine.Object.Instantiate(Load<GameObject>("Models/wardrobe.fbx"));
+        var rack = UnityEngine.Object.Instantiate(Load<GameObject>("Models/closet.fbx"));
         var hung = new Dictionary<string, SkinnedMeshRenderer>();
         float off = 0;
         foreach (var s in rack.GetComponentsInChildren<SkinnedMeshRenderer>())

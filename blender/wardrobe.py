@@ -222,5 +222,5 @@ for k,P in got.items():
 bpy.ops.wm.save_as_mainfile(filepath=R+'wardrobe.blend',copy=True)
 bpy.ops.object.select_all(action='DESELECT');A.select_set(True);A.animation_data_clear()
 for o in made: o.select_set(True)
-bpy.ops.export_scene.fbx(filepath=MODELS+'/wardrobe.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,mesh_smooth_type='OFF',path_mode='STRIP')
+bpy.ops.export_scene.fbx(filepath=MODELS+'/closet.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,mesh_smooth_type='OFF',path_mode='STRIP')
 print('W DONE')
