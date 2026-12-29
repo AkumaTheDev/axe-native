@@ -104,6 +104,8 @@ public class Delivery : MonoBehaviour
             Vector3 way = off.sqrMagnitude > 1e-6f ? off.normalized : Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward, across = Quaternion.Inverse(b.turn) * way;
             // a corner reaches further than a side
             float clear = Clear + Half * (Mathf.Abs(across.x) + Mathf.Abs(across.y) + Mathf.Abs(across.z));
+            // and beside him, before it has come round, his knees come up under it
+            clear += .035f * Mathf.Sin(Mathf.Min(90, Vector3.Angle(way, Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward)) * Mathf.Deg2Rad);
             if (off.magnitude < clear)
             {
                 b.at += way * (clear - off.magnitude);
