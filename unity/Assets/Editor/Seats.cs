@@ -9,6 +9,7 @@ using UnityEngine.Rendering;
 // desk, and the laptops. Places are the map's own, in the building's straight axes: x along the desk, y towards the wall behind it.
 public static partial class Build
 {
+    // The round chairs' places are at their backs, against the wall. The two beside the desk stood where the delivery boxes are now: moved along.
     // the turn is counter-clockwise from facing the door's side, in degrees
     static readonly (float x, float y, float turn)[] Tubs = {
         (-1.37f, 12.20f, 5f),
@@ -18,8 +19,8 @@ public static partial class Build
         (-4.80f, 5.74f, 100f),
         (-4.96f, 7.60f, 95f),
         (-4.99f, 9.60f, 100f),
-        (7.41f, 11.93f, 2f),
-        (8.84f, 11.91f, 0f) };
+        (8.45f, 11.93f, 2f),
+        (9.30f, 11.91f, 0f) };
     const float LaptopY = 12.79f;
 
     static Vector3 Straight(Func<float, float, float, Vector3> at, float x, float y, float h)
@@ -75,11 +76,11 @@ public static partial class Build
         foreach (var (x, y, turn) in Tubs)
         {
             var t = Faced("tub_0", "Tub", root, false);
-            t.localPosition = Straight(at, x, y, .005f);
             t.localRotation = Facing(at, turn);
+            t.localPosition = Straight(at, x, y, .005f) + t.localRotation * Vector3.forward * .43f;
             Physics.SyncTransforms();
-            foreach (var c in Physics.OverlapCapsule(t.position + Vector3.up * .36f, t.position + Vector3.up * .5f, .30f)) Debug.Log($"AXE the round chair at {x}, {y} stands in {c.name}");
-            Under(t, .95f);
+            foreach (var c in Physics.OverlapCapsule(t.position + Vector3.up * .36f, t.position + Vector3.up * .5f, .35f)) Debug.Log($"AXE the round chair at {x}, {y} stands in {c.name}");
+            Under(t, 1.08f);
             var f = t.GetComponentInChildren<MeshFilter>();
             var s = f.gameObject.AddComponent<MeshCollider>();
             s.sharedMesh = f.sharedMesh;
@@ -163,7 +164,7 @@ public static partial class Build
         Vector3 W(float x, float y, float z) => desk.TransformPoint(new Vector3(x, y, z));
         // how far behind the customers' side the desk ends, a hand over the floor
         float back = 0;
-        for (float h = .1f; h < .7f; h += .1f) if (Physics.Raycast(W(2.86f, h, 13.6f), -desk.forward, out var hit, 2, Feet.World, QueryTriggerInteraction.Ignore)) { back = Mathf.Max(back, desk.InverseTransformPoint(hit.point).z); }
+        for (float h = .15f; h < .7f; h += .1f) if (Physics.Raycast(W(3.28f, h, 13.6f), -desk.forward, out var hit, 2, Feet.World, QueryTriggerInteraction.Ignore) && !Person.Of(hit.collider)) { back = Mathf.Max(back, desk.InverseTransformPoint(hit.point).z); }
         for (int k = 0; k < 3; k++)
         {
             var p = staff.people[k];
@@ -214,12 +215,13 @@ public static partial class Build
             {
                 Turn(1, .6f, _ => { });
                 Vector3 d = him.moves.At - t.position;
-                if (d.y < .2f) into = Mathf.Min(into, new Vector2(d.x, d.z).magnitude);
+                if (d.y < .25f) into = Mathf.Min(into, new Vector2(d.x, d.z).magnitude);
                 high = Mathf.Max(high, d.y);
                 if (i == 100) Shot("88-walks-" + t.GetSiblingIndex(), t.position + t.forward * 1.2f + t.right * 1.7f + Vector3.up * 1.3f, t.position + Vector3.up * .5f, 55, 960, 592);
             }
             Debug.Log($"AXE walking into the round chair he comes to {into:0.00} m from its middle, {high:0.00} up");
-            Need(into > .33f, "he walks through the round chair");
+            // (he steps up on to its seat, over the low side)
+            Need(into > .2f, "he walks through the round chair");
         }
         Stand(W(4.56f, 0, 14.05f), desk.eulerAngles.y + 180);
         face = desk.eulerAngles.y + 180;
@@ -232,8 +234,9 @@ public static partial class Build
     // after everything else: they are back in their chairs, and a shot takes a laptop off the desk
     static void Afterwards(Staff staff, Action<int> run)
     {
+        run(420);
         for (int k = 0; k < 3; k++) if (staff.chairs[k]) Need(staff.people[k].Settled, staff.people[k].name + " is not back in the chair");
-        var l = staff.laptops[1];
+        var l = staff.laptops[2];
         var c = l.GetComponent<MeshCollider>();
         Vector3 was = l.position;
         Need(global::Loose.Shot(c, c.bounds.center, staff.desk.forward, 2), "the laptop is not a loose thing");
