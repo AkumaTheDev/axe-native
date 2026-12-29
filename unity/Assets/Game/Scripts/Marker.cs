@@ -80,6 +80,8 @@ public class Marker : MonoBehaviour
             if (Time.time < f.due) continue;
             flights.RemoveAt(i);
             if (!f.lands || !f.hit.collider || !f.hit.collider.enabled) continue;
+            var who = Person.Of(f.hit.collider);
+            if (who) { who.Flinch(f.dir); Landed = true; continue; }
             Loose.Shot(f.hit.collider, f.hit.point, f.dir);
             paint.Hit(f.hit, f.dir);
             Landed = true;

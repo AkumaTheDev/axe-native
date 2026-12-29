@@ -239,6 +239,7 @@ public class Player : MonoBehaviour
         }
         body.down = down;
         Loose.Cut(s, body.arms.AxeHead, transform.forward, Time.deltaTime);
+        if (hit && !target) Person.Cut(transform.position, transform.forward);
         if (!hit || !target) return;
         s.bit = true;
         body.moves.Bite();

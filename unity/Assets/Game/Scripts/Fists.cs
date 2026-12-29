@@ -30,6 +30,7 @@ public static class Fists
         if (!hit && (Physics.Linecast(elbow, tip, out var h, World, QueryTriggerInteraction.Ignore) || Physics.Linecast(from, tip, out h, World, QueryTriggerInteraction.Ignore)))
         {
             hit = true;
+            Person.Hit(h.collider, speed * .7f + Vector3.up * .5f);
             var b = h.rigidbody;
             if (b && !b.isKinematic) b.AddForceAtPosition(speed * Mathf.Min(b.mass, 2), h.point, ForceMode.Impulse);
             var tree = h.collider.GetComponentInParent<ChopTree>();

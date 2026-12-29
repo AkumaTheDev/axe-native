@@ -90,7 +90,7 @@ public static partial class Build
         var d = who.boxes;
         d.Tick(Tick);
         Physics.SyncTransforms();
-        Need(d.all.Count == 3, "the shop has no boxes");
+        Need(d.all.Count == 6, "the shop has no boxes");
         foreach (var c in d.all)
         {
             foreach (var o in Physics.OverlapBox(c.t.position, Vector3.one * (Delivery.Half - .006f), c.t.rotation, Feet.World, QueryTriggerInteraction.Ignore))

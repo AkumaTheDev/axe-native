@@ -151,6 +151,7 @@ public class Bombs : MonoBehaviour
         if (!Application.isPlaying) return;
         player.hud.wood += ChopTree.Blast(at, 1.5f);
         Loose.Blast(at, Reach);
+        Person.Blast(at, Reach, Shove);
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float d = to.magnitude, near = 1 - d / Reach;
         player.cam.Shake(.12f * Mathf.Clamp01(1.4f - d / 12));

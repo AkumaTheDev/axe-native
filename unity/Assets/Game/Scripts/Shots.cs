@@ -106,6 +106,7 @@ public class Shots : MonoBehaviour
         l.r.SetPosition(1, to);
         Glow(l);
         if (!lands || !hit.collider) return;
+        if (Person.Hit(hit.collider, way * 2.6f + Vector3.up * .5f)) return;
         bool loose = Loose.Shot(hit.collider, hit.point, way, 2.2f);
         var kind = loose ? Sfx.Surface.Wood : What(hit.collider);
         Impact(hit.point, -way, hit.normal, kind);
@@ -263,6 +264,7 @@ public class Shots : MonoBehaviour
         if (on && Physics.Raycast(at + normal * .4f, -normal, out var h, .8f, Feet.World, QueryTriggerInteraction.Ignore) && !h.rigidbody) Scar(h, scorch, 2.4f, HoleLife);
         Sfx.Boom(at);
         Loose.Blast(at, Reach * .8f);
+        Person.Blast(at, Reach, Throw);
         int n = Physics.OverlapSphereNonAlloc(at, Reach, near, Feet.World, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {

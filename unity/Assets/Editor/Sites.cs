@@ -573,6 +573,7 @@ public static partial class Build
             EditorUtility.SetDirty(m);
         }
         root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        Hire(root, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
         return Prefab(root.gameObject, "shop");
     }
 }

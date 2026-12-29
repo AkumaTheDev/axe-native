@@ -16,7 +16,7 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -60,6 +60,24 @@ public class Delivery : MonoBehaviour
         return true;
     }
 
+    // one of the staff has it in their hands; then it stands on the desk, for him to take
+    public void Take(Crate c)
+    {
+        c.slot = -1;
+        c.hands = true;
+        c.body.isKinematic = true;
+        c.body.interpolation = RigidbodyInterpolation.None;
+        c.body.detectCollisions = false;
+    }
+    public void Give(Crate c)
+    {
+        c.hands = false;
+        c.body.detectCollisions = true;
+        c.body.isKinematic = false;
+        c.body.linearVelocity = c.body.angularVelocity = Vector3.zero;
+        c.body.interpolation = RigidbodyInterpolation.Interpolate;
+    }
+
     // the nearest before him that nothing stands on and nothing hides
     Crate Find()
     {
@@ -69,7 +87,7 @@ public class Delivery : MonoBehaviour
         foreach (var c in all)
         {
             Vector3 p = c.t.position;
-            if (c.done || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
+            if (c.done || c.hands || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
             bool under = false;
             foreach (var o in all) { Vector3 d = o.t.position - p; under |= o != c && d.y > Half && d.y < Edge * 1.4f && new Vector2(d.x, d.z).magnitude < Edge * .9f; }
             if (under || Physics.Linecast(eye, p, out var h, Feet.World, QueryTriggerInteraction.Ignore) && h.collider != c.box && !Loose(h.collider)) continue;
@@ -178,7 +196,7 @@ public class Delivery : MonoBehaviour
     }
 
     // ---- the shop's stock, the lying boxes and the pay
-    readonly Transform[] slots = new Transform[3];
+    readonly Transform[] slots = new Transform[6];
     public void Tick(float dt)
     {
         Since += dt;
@@ -199,9 +217,9 @@ public class Delivery : MonoBehaviour
         for (int i = all.Count - 1; i >= 0; i--)
         {
             var c = all[i];
-            if (c == Held) continue;
+            if (c == Held || c.hands && shop) continue;
             float far = (c.t.position - me).magnitude;
-            if (c.slot >= 0 ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
+            if (c.slot >= 0 || c.hands ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
             if (c.slot >= 0) continue;
             // the ground far from him is not solid
             if (c.body.isKinematic != far > Frozen) c.body.isKinematic = far > Frozen;

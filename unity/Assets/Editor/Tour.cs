@@ -195,6 +195,7 @@ public static partial class Build
         Vector3 door = new Vector3(Land.Door.x, shop.height + .1f, Land.Door.y);
         Stand(door + new Vector3(.2f, 0, -4), 0);
         Play(30);
+        Attend(40);
         Shot("43-shop", door + new Vector3(3.6f, 1.9f, -9), door + new Vector3(-1.5f, 1.5f, 0), 60, 1280, 592);
         Shot("43-shop-door", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         // its doors swing clear of the posts, the walls and each other, and close without a gap between them
@@ -246,6 +247,7 @@ public static partial class Build
         Boxes(door);
         Knocks(door);
         Fights(door);
+        Served(World.Main.Shop.transform);
         Shut(door);
 
         // the fort: along its wall, up its ladder, hanging from its walk

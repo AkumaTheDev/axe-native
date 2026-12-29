@@ -1,0 +1,281 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Anyone who is not the player: walks with 00's own movement, looks about, waves, carries a box, and is knocked over and gets up
+// again as he is. What a person does with it all is told from outside (Staff.cs); everybody met in the streets later is one too.
+public class Person : MonoBehaviour
+{
+    public Transform model;
+    public SkinnedMeshRenderer skin;
+    public Transform[] blobs;
+    public Collider[] solid;
+    public static readonly List<Person> all = new List<Person>();
+
+    Moves moves;
+    Wear wear;
+    Feet feet;
+    Doll doll;
+    DollActs acts;
+    Transform hips, spine, chest, neck, head;
+    readonly Transform[] arm = new Transform[2], fore = new Transform[2], hand = new Transform[2], knuckle = new Transform[2];
+    readonly Quaternion[] flat = new Quaternion[2];
+    readonly Vector3[] palm = new Vector3[2];
+    readonly Dictionary<Transform, Matrix4x4> rest = new Dictionary<Transform, Matrix4x4>();
+    float armLong, trunk;
+
+    public Vector3 At => moves.At;
+    public float Yaw => moves.Yaw;
+    public bool Down => acts != null;
+    public bool Ready => moves != null;
+    public float Tall { get; private set; }
+
+    public void Setup(float floor)
+    {
+        if (Ready) return;
+        // the model comes in its T shape
+        foreach (var t in model.GetComponentsInChildren<Transform>()) rest[t] = transform.worldToLocalMatrix * t.localToWorldMatrix;
+        Matrix4x4 Rest(Transform t) => Matrix4x4.TRS(rest[t].GetColumn(3), rest[t].rotation, Vector3.one);
+        Transform B(string n) => Ik.Find(model, n);
+        hips = B("hips"); spine = B("spine"); chest = B("chest"); neck = B("neck"); head = B("head");
+        for (int i = 0; i < 2; i++)
+        {
+            string s = i == 0 ? ".L" : ".R";
+            arm[i] = B("upper_arm" + s); fore[i] = B("lower_arm" + s); hand[i] = B(i == 0 ? "hand.l" : "hand.R"); knuckle[i] = B("middle_proximal" + s);
+            Vector3 fingers = Rest(knuckle[i]).GetColumn(3) - Rest(hand[i]).GetColumn(3);
+            // turns a hand whose fingers point along z and whose back is up into this one
+            flat[i] = Quaternion.Inverse(Quaternion.LookRotation(fingers, Vector3.up)) * Rest(hand[i]).rotation;
+            palm[i] = Vector3.forward * fingers.magnitude + Vector3.down * .02f;
+        }
+        Vector3 P(Transform t) => Rest(t).GetColumn(3);
+        armLong = Vector3.Distance(P(arm[0]), P(fore[0])) + Vector3.Distance(P(fore[0]), P(hand[0]));
+        trunk = P(arm[0]).y - P(spine).y;
+        Tall = P(head).y;
+        feet = new Feet(model, blobs, Rest);
+        wear = new Wear(model, Rest);
+        doll = new Doll(model, Rest);
+        moves = new Moves(wear.lengths);
+        Floor(floor);
+        moves.Place(transform.position, transform.eulerAngles.y);
+        face = transform.eulerAngles.y;
+        if (!all.Contains(this)) all.Add(this);
+    }
+    void OnDestroy() { all.Remove(this); }
+
+    // the floor all round here is level
+    void Floor(float y)
+    {
+        const int N = 81;
+        var h = new float[N * N];
+        for (int i = 0; i < h.Length; i++) h[i] = y;
+        moves.Field(0, false, transform.position.x + 20, transform.position.z - 20, .5f, N, N, h);
+    }
+
+    // ---- where to: one place after another, and which way to face at the last
+    readonly Queue<Vector3> route = new Queue<Vector3>();
+    float face;
+    public bool There { get; private set; } = true;
+    const float Walk = 1.15f;
+    public void Go(float yaw, params Vector3[] by)
+    {
+        route.Clear();
+        foreach (var p in by) route.Enqueue(p);
+        face = yaw;
+        There = false;
+    }
+    public void Face(float yaw) { if (route.Count == 0) face = yaw; }
+
+    // one step of time; `wait`: something is in the way
+    public void Step(float dt, bool wait)
+    {
+        if (Down || dt <= 0) return;
+        moves.Ask(Vector2.zero, face, 0, false, false, false, false, 0);
+        Vector3 to = Vector3.zero;
+        while (route.Count > 0)
+        {
+            to = route.Peek() - moves.At;
+            to.y = 0;
+            if (to.magnitude > (route.Count > 1 ? .16f : .025f)) break;
+            route.Dequeue();
+            to = Vector3.zero;
+        }
+        float far = to.magnitude, yaw = face;
+        if (far > .3f || route.Count > 1) yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+        // turned well away from where to go: round first
+        float off = Mathf.Abs(Mathf.DeltaAngle(moves.Yaw, yaw));
+        float speed = wait || far < 1e-3f ? 0 : Mathf.Min(Walk * Mathf.Clamp01(1.3f - off / 100), route.Count > 1 ? 9 : far * 5);
+        moves.Tell(far > 1e-3f ? to / far * speed : Vector3.zero, yaw);
+        moves.Step(dt);
+        There = route.Count == 0 && Mathf.Abs(Mathf.DeltaAngle(moves.Yaw, face)) < 6;
+        transform.SetPositionAndRotation(moves.At, Quaternion.Euler(0, moves.Yaw, 0));
+    }
+
+    // ---- hands on a box, a wave, a look
+    [System.NonSerialized] public Vector3? look;
+    // the box, how much the hands are on it, and how much they push it from behind rather than hold its sides
+    [System.NonSerialized] public Transform box;
+    [System.NonSerialized] public float grip, push;
+    float wave, waved, lean, side, up, held;
+    public void Wave() { wave = 1.7f; }
+    public bool Waving => wave > 0;
+    public float Miss { get; private set; }
+    public float Lean => lean;
+
+    Vector3 Hold(int i, out Vector3 fingers, out Vector3 back)
+    {
+        Vector3 ahead = box.forward, out_ = i == 0 ? -box.right : box.right;
+        // the box is the same turned a quarter: the way he faces counts
+        ahead = Quaternion.AngleAxis(Mathf.Round(Mathf.DeltaAngle(box.eulerAngles.y, moves.Yaw) / 90) * 90, Vector3.up) * ahead;
+        out_ = Vector3.Cross(Vector3.up, ahead) * (i == 0 ? -1 : 1);
+        const float H = Delivery.Half;
+        float p = Ik.Smooth(push);
+        fingers = Vector3.Slerp(ahead, (Vector3.up + ahead * .15f).normalized, p);
+        back = Vector3.Slerp(out_, -ahead, p);
+        return box.position + Vector3.Lerp(out_ * H - ahead * (H * .5f) - Vector3.up * (H * .35f), out_ * (H * .62f) - ahead * H - Vector3.up * (H * .2f), p);
+    }
+
+    void Reach(int i, Vector3 at, Vector3 fingers, Vector3 back, float w)
+    {
+        Quaternion q = Quaternion.LookRotation(fingers, back);
+        Vector3 pole = -transform.up + transform.right * (i == 0 ? -.55f : .55f) - transform.forward * .25f;
+        Ik.TwoBone(arm[i], fore[i], hand[i], at - q * palm[i], pole, w);
+        hand[i].rotation = Quaternion.Slerp(hand[i].rotation, q * flat[i], w);
+    }
+
+    public void Pose(float dt)
+    {
+        if (!Ready) return;
+        if (!Down)
+        {
+            wear.Put(moves);
+            feet.Plant(moves, dt);
+            feet.Shade();
+            Vector3 right = transform.right;
+            // he leans to what his arms do not reach
+            float want = 0;
+            if (box && grip > 0)
+            {
+                Vector3 hip = spine.position, s = (arm[0].position + arm[1].position) / 2 - hip, g = (Hold(0, out _, out _) + Hold(1, out _, out _)) / 2 - hip;
+                for (; want < 42; want += 2) if ((g - Quaternion.AngleAxis(want, right) * s).magnitude < armLong * .98f + palm[0].z * .8f) break;
+            }
+            lean = Mathf.Lerp(lean, want * Ik.Smooth(grip), Ik.Ease(.09f, dt));
+            if (lean > .1f) { Ik.Turn(spine, right, lean * .5f); Ik.Turn(chest, right, lean * .5f); }
+            sting = Mathf.MoveTowards(sting, 0, dt / .5f);
+            if (sting > 0) Ik.Turn(chest, stung, 16 * Ik.Smooth(Mathf.Min(sting * 1.3f, (1 - sting) * 6)));
+            Gaze(dt);
+            Miss = 0;
+            wave = Mathf.Max(0, wave - dt);
+            waved = Mathf.MoveTowards(waved, wave > .25f && !(box && grip > 0) ? 1 : 0, dt / .3f);
+            if (waved > 0)
+            {
+                float t = wave * 9;
+                Vector3 r = transform.right, f = transform.forward, tip = (Vector3.up + r * (.25f + .35f * Mathf.Sin(t)) + f * .1f).normalized;
+                Reach(1, arm[1].position + r * (armLong * .55f) + Vector3.up * (armLong * .62f) + f * .07f + r * (.03f * Mathf.Sin(t)), tip, -f, Ik.Smooth(waved));
+            }
+            if (box && grip > 0)
+                for (int i = 0; i < 2; i++)
+                {
+                    Vector3 at = Hold(i, out var fingers, out var back);
+                    Reach(i, at, fingers, back, Ik.Smooth(grip));
+                    if (grip >= 1) Miss = Mathf.Max(Miss, (hand[i].position + hand[i].rotation * Quaternion.Inverse(flat[i]) * palm[i] - at).magnitude);
+                }
+            blend = Mathf.MoveTowards(blend, 0, dt / .35f);
+        }
+        else feet.Hide();
+        if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
+    }
+
+    void Gaze(float dt)
+    {
+        float y = 0, p = 0;
+        if (look.HasValue)
+        {
+            Vector3 d = Quaternion.Inverse(transform.rotation) * (look.Value - (head.position + Vector3.up * .17f));
+            y = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            // what is behind him he does not turn his head off for
+            y = Mathf.Abs(y) > 120 ? 0 : Mathf.Clamp(y, -62, 62);
+            p = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -20, 26);
+        }
+        side = Mathf.Lerp(side, y, Ik.Ease(.16f, dt));
+        up = Mathf.Lerp(up, p - lean * .7f, Ik.Ease(.16f, dt));
+        Quaternion q = transform.rotation, un = Quaternion.Inverse(q);
+        Ik.Turn(neck, q * Quaternion.Euler(up * .35f, side * .35f, 0) * un);
+        Ik.Turn(head, q * Quaternion.Euler(up * .65f, side * .65f, 0) * un);
+    }
+
+    // ---- knocked over, as the player is (Body.cs), and up again by himself
+    float blend;
+    int ticks;
+    public void Fall(Vector3 jolt)
+    {
+        if (!Ready || Down) return;
+        doll.Start(moves.Across + jolt);
+        Vector3 across = new Vector3(jolt.x, 0, jolt.z);
+        float hard = across.magnitude;
+        if (hard > 1e-3f)
+        {
+            foreach (string n in new[] { "thighL", "thighR", "shinL", "shinR" }) doll.parts[n].body.linearVelocity += across * .6f + Vector3.up * (.25f * hard);
+            foreach (string n in new[] { "torso", "head" }) doll.parts[n].body.linearVelocity -= across * (.6f * 17.6f / 30.3f);
+        }
+        doll.parts["pelvis"].body.constraints = RigidbodyConstraints.FreezeAll;
+        acts = new DollActs(doll);
+        blend = 1;
+        ticks = 0;
+        box = null;
+        grip = push = wave = waved = 0;
+        route.Clear();
+        foreach (var c in solid) c.enabled = false;
+    }
+    void FixedUpdate() { Lie(); }
+    // sixty times a second while down
+    public void Lie()
+    {
+        if (!Down) return;
+        if (++ticks > 1) doll.parts["pelvis"].body.constraints = RigidbodyConstraints.None;
+        if (!acts.Step(ticks > 150) && ticks < 900) return;
+        acts = null;
+        Vector3 f = (doll.parts["footL"].body.position + doll.parts["footR"].body.position) / 2, fwd = doll.Pelvis.forward;
+        doll.Stop();
+        f.y = transform.parent ? transform.parent.position.y : f.y;
+        moves.Place(f, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
+        transform.SetPositionAndRotation(moves.At, Quaternion.Euler(0, moves.Yaw, 0));
+        face = moves.Yaw;
+        There = true;
+        foreach (var c in solid) c.enabled = true;
+    }
+
+    // ---- what hits people
+    public static Person Of(Collider c) => c ? c.GetComponentInParent<Person>() : null;
+    public static bool Hit(Collider c, Vector3 jolt)
+    {
+        var p = Of(c);
+        if (!p) return false;
+        p.Fall(jolt);
+        return true;
+    }
+    // the axe lands on whoever stands before him
+    public static void Cut(Vector3 from, Vector3 ahead)
+    {
+        foreach (var p in all)
+        {
+            if (!p || !p.Ready || p.Down) continue;
+            Vector3 to = p.At - from;
+            if (Mathf.Abs(to.y) > .6f) continue;
+            to.y = 0;
+            if (to.magnitude < 1.15f && Vector3.Angle(to, ahead) < 42) p.Fall(to.normalized * 3 + Vector3.up * .6f);
+        }
+    }
+    // a paintball only stings
+    public void Flinch(Vector3 way) { sting = 1; stung = Vector3.Cross(Vector3.up, new Vector3(way.x, 0, way.z).normalized); }
+    float sting;
+    Vector3 stung;
+    public static void Blast(Vector3 at, float reach, float speed)
+    {
+        foreach (var p in all)
+        {
+            if (!p || !p.Ready) continue;
+            Vector3 to = p.At + Vector3.up * .7f - at;
+            float far = to.magnitude, close = 1 - far / reach;
+            if (close > .1f) p.Fall((to / Mathf.Max(far, .1f) + Vector3.up * .5f) * (speed * close));
+        }
+    }
+}

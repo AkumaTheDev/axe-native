@@ -6,6 +6,7 @@ public class Import : AssetPostprocessor
 {
     bool Mine => assetPath.StartsWith("Assets/Game/");
     bool Hero => assetPath.EndsWith("/hero.fbx");
+    bool Person => assetPath.Contains("/Models/person_");
 
     void OnPreprocessModel()
     {
@@ -15,8 +16,8 @@ public class Import : AssetPostprocessor
         m.importCameras = m.importLights = false;
         m.isReadable = true;
         m.importAnimation = Hero;
-        m.animationType = Hero ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
-        if (Hero) m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+        m.animationType = Hero || Person ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+        if (Hero || Person) m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
     }
 
     void OnPreprocessAnimation()
