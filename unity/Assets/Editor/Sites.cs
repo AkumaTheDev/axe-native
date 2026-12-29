@@ -14,10 +14,10 @@ public static partial class Build
 
     static Bounds Whole(GameObject o)
     {
-        var rs = o.GetComponentsInChildren<Renderer>();
-        var b = rs[0].bounds;
-        foreach (var r in rs) b.Encapsulate(r.bounds);
-        return b;
+        var p = o.GetComponentsInChildren<MeshFilter>().SelectMany(f => { var to = f.transform.localToWorldMatrix; return f.sharedMesh.vertices.Select(v => to.MultiplyPoint3x4(v)); });
+        Vector3 lo = Vector3.one * 1e6f, hi = -lo;
+        foreach (var v in p) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
+        return new Bounds((lo + hi) / 2, hi - lo);
     }
 
     // Every surface over each spot of a grid, sorted into sheets in which neighbours always belong together: a floor and the top of
@@ -262,9 +262,9 @@ public static partial class Build
         }
         var b = Whole(o);
         // the plot's middle, seen from the door, as Land.cs has it (a quarter turn there)
-        Vector3 middle = Quaternion.Euler(0, -90, 0) * new Vector3(-5.2f, 0, 5.9f);
+        Vector3 middle = Quaternion.Euler(0, -90, 0) * new Vector3(-6.62f, 0, 4.39f);
         Debug.Log($"AXE shop {b.size} middle {b.center}, taken as {middle}");
-        if (Vector3.Distance(new Vector3(b.center.x, 0, b.center.z), middle) > 1.2f) throw new Exception("the shop is not where its plot is");
+        if (Vector3.Distance(new Vector3(b.center.x, 0, b.center.z), middle) > .2f) throw new Exception("the shop is not where its plot is");
         o.transform.position -= middle; solid.transform.position -= middle;
         Shadows(o, ShadowCastingMode.TwoSided);
         foreach (var r in o.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.shader.name == "Axe/Glass") r.shadowCastingMode = ShadowCastingMode.Off;

@@ -41,7 +41,7 @@ public static class Land
     // the dispensary's door, straight ahead of where he starts
     public static readonly Vector2 Door = new Vector2(.4f, 21);
     // the open corner of its plot before the door
-    public static bool Yard(Spot s, float x, float z) => x > s.at.x + 4.7f && z < s.at.y - 6.6f;
+    public static bool Yard(Spot s, float x, float z) => x > s.at.x + 5.7f && z < s.at.y - 5f;
 
     static Spot At(int a, int b)
     {
@@ -51,10 +51,10 @@ public static class Land
         s = new Spot { id = k, at = new Vector2(a * Square + d.In(-14, 14), b * Square + d.In(-14, 14)), turn = d.Of(4) * 90 };
         float roll = d.One;
         s.place = roll < .38f ? Place.Fort : roll < .72f ? Place.Lookout : Place.None;
-        if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Door + new Vector2(-5.2f, 5.9f); s.turn = 90; }
+        if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Door + new Vector2(-6.62f, 4.39f); s.turn = 90; }
         if (a == 1 && b == 0) { s.place = Place.Fort; s.at = new Vector2(58, 6); s.turn = 270; }
         if (a == -1 && b == 0) { s.place = Place.Lookout; s.at = new Vector2(-34, 9); s.turn = 0; }
-        s.half = s.place == Place.Shop ? new Vector2(11.7f, 13.4f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
+        s.half = s.place == Place.Shop ? new Vector2(10.7f, 12.7f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
         if (s.turn % 180 != 0) s.half = new Vector2(s.half.y, s.half.x);
         s.height = Wild(s.at.x, s.at.y);
         return spots[k] = s;
