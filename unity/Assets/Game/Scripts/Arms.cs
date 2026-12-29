@@ -10,6 +10,7 @@ public class Arms
     readonly Transform[] spine = new Transform[3];
     readonly Transform neck, head, axe, offArm;
     readonly Hands.Hold onAxe, onGrip, onFore, onPod, onBall;
+    readonly Hands.Hold[] fist = new Hands.Hold[2];
     float lob;
     readonly Vector3 axeAt, axeHandle, axeEdge, axeHead;
     readonly Quaternion axeTurn;
@@ -77,6 +78,7 @@ public class Arms
         onFore = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.021f * S), Y, X, .021f * S, .021f * S, .021f * S, .055f * S, .055f * S) });
         onPod = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.074f * S), Y, X, .074f * S, .074f * S, .074f * S, .15f * S, .13f * S) });
         onBall = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(Bombs.Size), Y, X, Bombs.Size, Bombs.Size, Bombs.Size, Bombs.Size * .6f, Bombs.Size * .6f) });
+        for (int i = 0; i < 2; i++) fist[i] = hands.Take(i, new[] { HandMap.Bar.Of(hands.Map(i).Seat(.009f), Y, X, .009f, .009f, .009f, .2f, .2f) });
         Debug.Log($"AXE marker finger gaps: grip {Gaps(onGrip)}, front {Gaps(onFore)}, pod {Gaps(onPod)} mm");
     }
     public static string Gaps(Hands.Hold h) => string.Join(" ", System.Array.ConvertAll(h.gaps, g => (g * 1000).ToString("0.0")));
@@ -103,11 +105,57 @@ public class Arms
         }
     }
 
+    // his head is far bigger than 00's: how big, in its own bone's space
+    Vector3 skullAt, skull;
+    public void Skull(System.Func<Transform, Matrix4x4> rest, System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Transform, Vector3>> flesh)
+    {
+        Matrix4x4 to = rest(head).inverse;
+        Vector3 lo = Vector3.one * 9, hi = -lo;
+        foreach (var p in flesh)
+        {
+            if (p.Key != head) continue;
+            Vector3 v = Quaternion.Inverse(rest(head).rotation) * (p.Value - (Vector3)rest(head).GetColumn(3));
+            lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v);
+        }
+        skullAt = (lo + hi) / 2; skull = (hi - lo) / 2;
+        Debug.Log($"AXE his head is {skull * 2000} mm about {skullAt * 1000}");
+    }
+    // how far (m) a point is inside it, and the way out
+    public float InHead(Vector3 p, float round, out Vector3 way)
+    {
+        Vector3 v = Quaternion.Inverse(head.rotation) * (p - head.position) - skullAt, wide = skull + Vector3.one * round;
+        Vector3 q = new Vector3(v.x / wide.x, v.y / wide.y, v.z / wide.z);
+        float far = q.magnitude;
+        way = far > 1e-4f ? head.rotation * v.normalized : root.forward;
+        return far >= 1 || far < 1e-4f ? 0 : v.magnitude * (1 / far - 1);
+    }
+    Transform root => axe.root;
+    const float Knuckles = .045f;
+    // 00 holds its fists by its chin: his go round his face instead of into it
+    public void Clear()
+    {
+        for (int i = 0; i < 2; i++)
+            for (int k = 0; k < 2; k++)
+            {
+                float deep = InHead(hands.Palm(i), Knuckles, out var way);
+                if (deep > 0) hands.Nudge(i, way * deep);
+            }
+    }
+    public Vector3 Elbow(int side) => hands.Elbow(side);
+
     // the axe rides in the fist; the animation knows nothing of the palm
-    public void Fist(bool armed)
+    public void Fist(bool armed, bool bare = false, float guard = 0)
     {
         axe.localPosition = axeAt;
         axe.localRotation = axeTurn;
+        if (bare)
+        {
+            // open hands hang loose; the guard closes them
+            float w = Ik.Smooth(guard) * (1 - Ik.Smooth(free));
+            hands.Close(0, fist[0], w * (1 - Ik.Smooth(lob)));
+            hands.Close(1, fist[1], w);
+            return;
+        }
         hands.Close(1, onAxe, (1 - hold) * (1 - Ik.Smooth(free)));
         if (armed && hold > 0) hands.Close(1, onGrip, hold);
     }

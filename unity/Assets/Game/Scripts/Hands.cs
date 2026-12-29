@@ -139,5 +139,6 @@ public class Hands
     // how far the wrist is bent off the forearm's line, for checks
     public float Bend(int side) { var d = sides[side]; return Vector3.Angle(d.hand.position - d.low.position, d.hand.rotation * d.f); }
     public float ArmLength(int side) { var d = sides[side]; return Vector3.Distance(d.up.position, d.low.position) + Vector3.Distance(d.low.position, d.hand.position); }
+    public Vector3 Elbow(int side) => sides[side].low.position;
     public Transform Shoulder(int side) => sides[side].up;
 }

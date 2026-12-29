@@ -75,6 +75,7 @@ public class Moves
         i[(int)In.Sprint] = sprint ? 1 : 0; i[(int)In.Strafe] = strafe ? 1 : 0;
         i[(int)In.Jump] = jump ? 1 : 0; i[(int)In.Swing] = swing ? 1 : 0;
         i[(int)In.Pack] = 1; i[(int)In.Ceiling] = ceiling;
+        i[(int)In.Punch] = -1;
     }
     public void Tell(Vector3 speed, float yaw)
     {
@@ -109,6 +110,15 @@ public class Moves
     public bool Laden => Carrying is Carry.Reach or Carry.Lift or Carry.Hold;
     public float OnBox => held[1];
     public Load Held => new Load { at = V(held[2], held[3], held[4]), turn = new Quaternion(held[7], -held[8], -held[6], held[5]), speed = V(held[9], held[10], held[11]), spin = new Vector3(held[13], -held[14], -held[12]) };
+
+    // 00's bare fists (anim/punch.rs): each press throws the next of jab, cross, hook, hook and uppercut; between them the guard is up
+    public void Fists(bool press) => i[(int)In.Punch] = press ? 1 : 0;
+    public int Punches => (int)More_(28);
+    public int PunchSide => (int)More_(29);
+    public float Guard => More_(30);
+    // the fist hurts what it meets now
+    public bool FistLive => More_(31) > .5f;
+    public int PunchStage => (int)More_(21);
 
     // 00's overhand throw (anim/lob.rs) with the left hand, the free one: held it stays wound back, let go it throws
     public void Throw() => i[(int)In.Throw] = 2;

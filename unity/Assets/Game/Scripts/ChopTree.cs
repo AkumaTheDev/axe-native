@@ -55,6 +55,16 @@ public class ChopTree : MonoBehaviour
         return felled;
     }
 
+    // struck with a bare fist it only shakes
+    public void Shiver(Vector3 from)
+    {
+        if (falling) return;
+        Vector3 away = transform.position - from;
+        away.y = 0;
+        wobbleAxis = Vector3.Cross(Vector3.up, away.normalized);
+        wobble = Mathf.Max(wobble, .45f);
+    }
+
     // true when this hit brings the tree down
     public bool Hit(Vector3 from)
     {

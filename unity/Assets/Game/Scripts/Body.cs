@@ -10,7 +10,7 @@ public class Body : MonoBehaviour
     public SkinnedMeshRenderer skin;
     public Transform[] blobs;
     [System.NonSerialized] public GunSim sim = new GunSim();
-    [System.NonSerialized] public bool armed;
+    [System.NonSerialized] public bool armed, bare;
     public World world;
     // the box in his hands
     [System.NonSerialized] public Delivery.Crate load;
@@ -64,6 +64,7 @@ public class Body : MonoBehaviour
         BoneWeight[] w = skin.sharedMesh.boneWeights;
         for (int i = 0; i < v.Length; i++) flesh.Add(new KeyValuePair<Transform, Vector3>(bones[w[i].boneIndex0], to.MultiplyPoint3x4(v[i])));
         arms = new Arms(model, new Hands(model, Rest, flesh), axe);
+        arms.Skull(Rest, flesh);
         doll = new Doll(model, Rest);
         jet.Wear(transform, skin);
     }
@@ -125,18 +126,21 @@ public class Body : MonoBehaviour
             // his hands are for the wall, the ledge and the rungs: what he held hangs at his belt meanwhile
             bool holds = moves.Holds || moves.Laden;
             if (moves.Laden) laden = true; else if (arms.Free <= 0) laden = false;
-            if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
+            // with nothing in his hands both arms are 00's own
+            if (bare) { }
+            else if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
             feet.Plant(moves, dt);
             feet.Shade();
             arms.Aim(dt, armed && !holds, transform, look, sim, gun);
             arms.Stow(holds, dt);
-            if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
+            if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             arms.Lob(moves.ThrowStage, dt);
+            if (bare && load == null) arms.Clear();
             if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
-        arms.Fist(armed);
+        arms.Fist(armed, bare, moves.Guard);
         if (!Down) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), gun, armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);

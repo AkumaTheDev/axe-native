@@ -172,6 +172,21 @@ public class Loose : MonoBehaviour
         swung = true;
     }
 
+    // a bare fist on its way from one place to another; true when it met something
+    public static bool Punch(Vector3 from, Vector3 to, Vector3 speed)
+    {
+        int n = Physics.OverlapCapsuleNonAlloc(from, to, .08f, near, Mask);
+        bool any = false;
+        for (int i = 0; i < n; i++)
+        {
+            var t = Of(near[i]);
+            if (!t) continue;
+            any = true;
+            Push(t, to, (new Vector3(speed.x, Mathf.Max(0, speed.y) * .6f, speed.z) + Vector3.up * .9f) * Mathf.Lerp(1, .5f, t.body.mass / .4f));
+        }
+        return any;
+    }
+
     public static void Blast(Vector3 at, float reach)
     {
         // all of the trays first, so that what stands behind is there to be hit

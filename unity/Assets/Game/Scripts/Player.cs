@@ -13,7 +13,9 @@ public class Player : MonoBehaviour
     public Bombs bombs;
     public Delivery boxes;
     public World world;
-    const float HardLanding = 7.6f, Rim = .9f;
+    // the speed of a fall from ten metres: any less he lands on his feet, as 00 does
+    public const float HardLanding = 14;
+    const float Rim = .9f;
     CapsuleCollider mover;
     SphereCollider shoe;
     readonly Collider[] near = new Collider[16];
@@ -23,6 +25,10 @@ public class Player : MonoBehaviour
     // with a box in his hands what he held hangs at his belt
     public bool Laden => body.moves != null && body.moves.Laden;
     public bool GunOut => body.armed && !Laden;
+    // nothing in his hands: fire punches
+    public bool Bare => body.bare && !Laden;
+    enum Holds { Axe, Gun, Fists }
+    Holds holds;
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -33,18 +39,21 @@ public class Player : MonoBehaviour
         Time.fixedDeltaTime = 1f / 60;
         mover = GetComponent<CapsuleCollider>();
         Sfx.Warm();
-        Hold(false);
+        Hold(Holds.Axe);
     }
 
-    void Hold(bool gun)
+    void Hold(Holds what)
     {
+        holds = what;
+        bool gun = what == Holds.Gun;
         body.armed = gun;
-        axe.enabled = !gun;
+        body.bare = what == Holds.Fists;
+        axe.enabled = what == Holds.Axe;
         foreach (var r in body.gun.GetComponentsInChildren<Renderer>()) r.enabled = gun;
         if (gun) body.sim.Draw();
     }
 
-    // something hit him, or he lets himself drop
+    // something hit him, or he fell from high up
     public void Knock(Vector3 jolt)
     {
         if (body.Down || cooldown > 0) return;
@@ -89,12 +98,11 @@ public class Player : MonoBehaviour
             return;
         }
         var s = body.swing;
-        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds
-        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold(!GunOut); Sfx.Click(); }
-        if (hud.Pressed("B")) { Knock(transform.forward * (1.6f + body.flight.across.magnitude * .5f)); if (body.Down) return; }
+        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds: the axe, the marker, his bare fists
+        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold((Holds)(((int)holds + 1) % 3)); Sfx.Click(); }
         Move();
         if (body.Down) return;
-        Swinging(s);
+        if (Bare) Fists.Land(body, this, Time.deltaTime); else Swinging(s);
         if (GunOut) marker.Run(hud.Held("fire") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("X"), body.flight.across.magnitude);
     }
 
@@ -107,7 +115,10 @@ public class Player : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         Vector2 stick = hud.Stick;
         bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && !Laden && !m.Holds && hud.Held("fire"), 0);
+        // boxing he squares up to where he looks
+        bool boxing = Bare && !m.Holds && (hud.Held("fire") || m.Guard > .5f);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing || boxing, hud.Held("A"), !GunOut && !Bare && !Laden && !m.Holds && hud.Held("fire"), 0);
+        if (Bare) m.Fists(boxing && hud.Held("fire"));
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {

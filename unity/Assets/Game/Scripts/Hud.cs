@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 00's touch controls, mark for mark: a stick that appears under the left thumb, look with the right, and one column on the
-// right: Y, X, B, A in a diamond, AIM left of Y and the bomb right of it, FIRE in the corner. Every held button still looks
+// right: Y, X and A round a thumb (00's B lets him drop, which nobody wants), AIM left of Y and the bomb right of it, FIRE in the corner. Every held button still looks
 // when it is dragged. Places, sizes and rules are engine/input/touch.ts, ui/layout/hud.view.ts and ui/hud/*.view.ts.
 [DefaultExecutionOrder(-50)]
 public class Hud : MonoBehaviour
@@ -35,7 +35,6 @@ public class Hud : MonoBehaviour
     static readonly Cell[] cells =
     {
         new Cell { verb = "A", at = new Vector2(Dx, Dy + Reach), r = Face / 2 },
-        new Cell { verb = "B", at = new Vector2(Dx + Reach, Dy), r = Face / 2 },
         new Cell { verb = "X", at = new Vector2(Dx - Reach, Dy), r = Face / 2 },
         new Cell { verb = "Y", at = new Vector2(Dx, Dy - Reach), r = Face / 2 },
         new Cell { verb = "aim", at = new Vector2(Inset + Small / 2, Dy - Reach), r = Small / 2 },

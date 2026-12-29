@@ -245,6 +245,7 @@ public static partial class Build
         Shot("44-packs", shelf + (room - shelf).normalized * 1.8f + Vector3.up * .3f, shelf, 55, 1280, 592);
         Boxes(door);
         Knocks(door);
+        Fights(door);
         Shut(door);
 
         // the fort: along its wall, up its ladder, hanging from its walk
