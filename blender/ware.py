@@ -79,7 +79,7 @@ for s in(-1,1):
     p=[P(e,F-T-L,0),P(0,F-T-L,0),P(0,F-T,0),P(e,F-T,0)];put('roof','props',p if s>0 else p[::-1],rect('light'));p=[P(e,B+T+L,0),P(e,F-T-L,0),P(e,F-T-L,.14),P(e,B+T+L,.14)];put('roof','props',p if s<0 else [p[1],p[0],p[3],p[2]],rect('blue'))
     p=[P(e,F-T-L,0),P(e,B+T+L,0),P(W+T,B+T+L,0),P(W+T,F-T-L,0)];put('roof','props',p if s<0 else p[::-1],rect('light'))
     a=[P(0,F-T-L,.14),P(e,F-T-L,.14),P(e,B+T+L,.14),P(0,B+T+L,.14)];lo=[(x,y,q-.14) for x,y,q in a]
-    for to in(SOLID,BLOCK): q=[a[0],a[1],a[2],a[3],lo[3],lo[2],lo[1],lo[0],a[0],a[3],lo[3],lo[0],a[1],a[0],lo[0],lo[1],a[2],a[1],lo[1],lo[2],a[3],a[2],lo[2],lo[3]];to.append(q if s<0 else [q[i+3-j] for i in range(0,24,4) for j in range(4)])
+    for to in(SOLID,BLOCK): q=[a[0],a[1],a[2],a[3],lo[3],lo[2],lo[1],lo[0],a[0],a[3],lo[3],lo[0],a[1],a[0],lo[0],lo[1],a[2],a[1],lo[1],lo[2],a[3],a[2],lo[2],lo[3]];to.append(q if s>0 else [q[i+3-j] for i in range(0,24,4) for j in range(4)])
 def both(lo,hi): solid(lo,hi);block(lo,hi)
 for x0,x1 in((-W-T,IN-WIDE/2),(IN+WIDE/2,OUT-WIDE/2),(OUT+WIDE/2,W+T)): both((x0,F-T,-.1),(x1,F,EAVE))
 for d in(IN,OUT): both((d-WIDE/2,F-T,DOOR),(d+WIDE/2,F,EAVE))
@@ -231,7 +231,7 @@ box('pack',(bx1+.02,by0+.4,.50),(bx1+.12,by0+.62,.80),{'+x':'red','*':'yellow'},
 loaded('pack',5.62,-6.35,0,3,'-x');loaded('pack',5.62,-5.05,1,2,'-x');sign('front','poster4',(6.99,-3.1,1.65),.62,'-x','props')
 # ---- the machines along the right wall
 x1=6.84
-box('pack',(5.95,-.2,0),(x1,1.0,.92),{'-x':'plate','*':'light'},step=.45);box('pack',(6.10,-.05,.92),(x1-.08,.70,1.25),'steel',skip='')
+box('pack',(5.95,-.2,0),(x1,1.0,.92),'light',step=.45);sign('pack','plate',(6.40,-.2,.56),.76,'-y','props',.008);box('pack',(6.10,-.05,.92),(x1-.08,.70,1.25),'steel',skip='')
 X=M((6.44,.32,1.25))
 for a,b in(((.12,0),(.33,.42)),): lathe('pack',X,(a,(.33,.42),(.34,.46)),'steel',16)
 box('pack',(6.30,.72,.92),(6.36,.78,1.42),'dark');Y=M((6.25,.75,1.55))@turn(-90)@turn(-12,'X');box('pack',(-.17,-.012,-.11),(.17,.012,.11),{'-y':'board','*':'black'},Y,skip='');box('pack',(5.72,.18,.62),(5.95,.50,.66),'steel',skip='');box('pack',(5.60,.14,0),(5.90,.54,.44),{'-x':'crate','+x':'crate','*':'blue'});block((5.60,-.2,0),(x1,1.0,1.7))

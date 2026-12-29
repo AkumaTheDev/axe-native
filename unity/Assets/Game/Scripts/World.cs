@@ -264,7 +264,7 @@ public class World : MonoBehaviour
             Put(greens.grass + d.Of(3), p.x, p.y, d.In(.9f, 1.9f), -7, 0, false, d.In(.4f, 1));
         }
     }
-    static bool Way(Vector2 p, float wide) => Mathf.Abs(p.x - .4f) < wide && p.y > 0 && p.y < 19;
+    static bool Way(Vector2 p, float wide) => Mathf.Abs(p.x - .4f) < wide && p.y > -20 && p.y < 19;
     // x, z, how wide, how many
     static readonly Vector4[] First = { new Vector4(-5.2f, 7.5f, 1.9f, 9), new Vector4(6.4f, 11, 2.2f, 11), new Vector4(5.2f, 18.6f, 1.9f, 9), new Vector4(-8.5f, 13, 1.8f, 8) };
     static readonly Vector3[] Magic = { new Vector3(2.6f, 4.2f, 2), new Vector3(-2.7f, 3.4f, 3), new Vector3(3.4f, 8.6f, 0), new Vector3(-3.1f, 11.5f, 4), new Vector3(2.9f, 14.5f, 1) };

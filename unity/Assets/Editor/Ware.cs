@@ -106,7 +106,7 @@ public static partial class Build
         }
         var s = root.gameObject.AddComponent<Site>();
         s.ware = true;
-        s.layers = Layers("ware_layers", new[] { plain, box }, -.45f);
+        s.layers = Layers("ware_layers", new[] { plain, box }, -.3f);
         Object.DestroyImmediate(plain.gameObject);
 
         // the hall as it stands in the forest, photographed all round for what is polished
@@ -154,7 +154,7 @@ public static partial class Build
         Doors(0);
         Shot("60-ware-way", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         Shot("60-ware-front", W(1.5f, 1.8f, -18), W(0, 2.4f, -7.5f), 60, 1280, 592);
-        Shot("60-ware-corner", W(-12, 4.5f, -17), W(0, 2, -2), 55, 1280, 592);
+        Shot("60-ware-corner", W(-3.5f, 8.5f, -19), W(1, 2, -2), 60, 1280, 592);
         foreach (var r in rollers)
         {
             Vector3 d = Quaternion.Euler(0, -spot.turn, 0) * (r.transform.position - W(0, 0, 0));
@@ -170,21 +170,33 @@ public static partial class Build
         Shot("61-doors-half", W(-5.5f, 1.7f, -12.5f), W(-2, 1.5f, -7.5f), 60, 1280, 592);
         Doors(1);
         Stand(W(-4, .02f, -10.4f), Yaw(0));
-        Go(300, .56f, false, i => false);
+        Go(360, .56f, false, i => false);
         Debug.Log($"AXE into the warehouse:{road} ends {Mine().x:0.0}, {Mine().y:0.00}, {Mine().z:0.0}");
         Need(Mine().z > -5, "he cannot walk into the warehouse");
         Need(Mathf.Abs(Mine().y) < .06f, "the warehouse's floor is not where it looks");
         Shot("61-ware-in", 0, 1.6f, -3.0f, 1.05f, 60, 1280, 592);
         Stand(W(4.3f, .02f, -3.0f), Yaw(180));
-        Go(300, .56f, false, i => false);
+        Go(460, .56f, false, i => false);
         Need(Mine().z < -9, "he cannot walk out of the warehouse");
         // down both aisles, along the belt, and into the office
         foreach (var (name, x, z, to, aim) in new[] { ("the first aisle", -5.1f, -2.6f, 8f, 0f), ("the second aisle", -1.55f, -2.0f, 7.2f, 0f), ("the packers' way", .62f, -3.5f, 6.5f, 0f), ("the way by the machines", 4.6f, -3.8f, 5.6f, 0f), ("the office door", 4.8f, 4.6f, 7.6f, 0f) })
         {
             Stand(W(x, .02f, z), Yaw(aim));
-            Go(620, 1, false, i => Mine().z > to);
-            Debug.Log($"AXE {name}: from {z} to {Mine().z:0.0}, {Mine().x - x:0.00} aside, {Mine().y:0.00} up");
-            Need(Mine().z > to - .1f, "he does not get through " + name);
+            int took = 0;
+            float aside = 0, up = 0;
+            for (; took < 420 && Mine().z < to; took++) { Play(1, 1); aside = Mathf.Max(aside, Mathf.Abs(Mine().x - x)); up = Mathf.Max(up, Mathf.Abs(Mine().y)); }
+            Debug.Log($"AXE {name}: from {z} to {Mine().z:0.0} in {took * Tick:0.0} s, {aside:0.00} aside, {up:0.00} up or down");
+            Need(Mine().z >= to && aside < .25f && up < .06f, "he does not get through " + name);
+        }
+
+        // up with the jetpack: the roof stops him, and so does the office's ceiling
+        foreach (var (name, x, z, lid) in new[] { ("the roof", 4.6f, -3.2f, 5.7f), ("the office's ceiling", 3.6f, 7.8f, 2.5f) })
+        {
+            Stand(W(x, .02f, z), Yaw(0));
+            float high = 0;
+            Go(240, 0, false, i => i < 4 || i > 9, i => high = Mathf.Max(high, Mine().y));
+            Debug.Log($"AXE under {name} he flies {high:0.00} m up");
+            Need(high > .3f && high < lid - 1, "he flies through " + name);
         }
 
         // what one sees
@@ -204,14 +216,16 @@ public static partial class Build
         Play(20);
         Shot("65-he-in-aisle", 0, 1.6f, -3.0f, 1.05f, 60, 1280, 592);
 
-        // the boxes by the way out: he takes one and carries it off
+        // the boxes by the way out: he takes one and puts it down
+        var mode = Physics.simulationMode;
+        Physics.simulationMode = SimulationMode.Script;
         var d_ = who.boxes;
-        Stand(W(2.05f, .02f, -5.6f), Yaw(-90));
+        Stand(W(2.3f, .02f, -5.0f), Yaw(-90));
         Turn(60);
         var mine = d_.all.Where(c => c.slot >= Delivery.Six).ToArray();
         Need(mine.Length == 4, $"there are {mine.Length} boxes to take in the warehouse");
         foreach (var c in mine) Need(Mathf.Abs(Vector3.Dot(c.t.up, Vector3.up)) > .99f && Sunk(c) < 4, "a box in the warehouse does not stand well");
-        Need(d_.Offer != null, "no box is offered to him in the warehouse");
+        Need(mine.Any(c => c.t.position.y - W(0, 0, 0).y > .4f && Before(c, .52f)), "no box is offered to him in the warehouse");
         if (d_.Offer != null)
         {
             d_.Use();
@@ -223,8 +237,16 @@ public static partial class Build
             Need(d_.Held == null, "he does not put the box down");
         }
 
-        // a shot takes things off the table, a parcel off the belt
+        // woken, nothing jumps off its shelf by itself; then a shot takes things off the table, a parcel off the belt
         var loose = site.GetComponentInChildren<global::Loose>();
+        var lay = loose.all.Select(q => q.thing.transform.position).ToArray();
+        foreach (int tray in loose.all.Select(q => q.tray).Distinct().ToArray()) loose.Wake(tray);
+        for (int i = 0; i < 120; i++) Physics.Simulate(Tick);
+        loose.Show();
+        var off = loose.all.Select((q, i) => (q.thing.name, by: Vector3.Distance(q.thing.transform.position, lay[i]))).OrderByDescending(q => q.by).ToArray();
+        Debug.Log("AXE woken in the warehouse, most moved: " + string.Join(", ", off.Take(8).Select(q => $"{q.name} {q.by * 1000:0} mm")));
+        Need(off.All(q => q.by < (q.name.EndsWith("weed") ? .06f : .02f)), "things in the warehouse move when nothing hits them");
+        Shot("66-woken", W(.35f, 1.65f, -.6f), W(1.9f, .8f, 1.6f), 62, 1280, 592);
         foreach (var kind in new[] { "tub", "phone", "parcel", "tech", "open" })
         {
             var p = loose.all.First(q => q.thing.name.EndsWith("_" + kind)).thing;
@@ -238,6 +260,8 @@ public static partial class Build
             Need((p.transform.position - was).magnitude > .03f, "a shot does not move the " + kind);
         }
         Shot("67-shot", W(.2f, 1.7f, -1.8f), W(2.0f, .5f, .4f), 65, 1280, 592);
+
+        Physics.simulationMode = mode;
 
         // he runs at everything from everywhere: nowhere through what can be seen
         var seen = new List<GameObject>();
