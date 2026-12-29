@@ -203,6 +203,8 @@ public static partial class Build
         var aside = every.First(d => d.leaf.Length == 1);
         Need(every.All(d => d.leaf.All(l => l.GetComponent<BoxCollider>())), "a door is not solid");
         Aside(aside, door);
+        Stand(door + new Vector3(.2f, 0, -4), 0);
+        Play(30);
         foreach (float open in new[] { 0, .15f, .3f, .5f, .7f, .85f, 1 })
         {
             doors.Set(open);
