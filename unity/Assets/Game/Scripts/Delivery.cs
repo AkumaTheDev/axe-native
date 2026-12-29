@@ -105,7 +105,7 @@ public class Delivery : MonoBehaviour
             // a corner reaches further than a side
             float clear = Clear + Half * (Mathf.Abs(across.x) + Mathf.Abs(across.y) + Mathf.Abs(across.z));
             // and beside him, before it has come round, his knees come up under it
-            clear += .035f * Mathf.Sin(Mathf.Min(90, Vector3.Angle(way, Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward)) * Mathf.Deg2Rad);
+            clear += .012f * Mathf.Sin(Mathf.Min(90, Vector3.Angle(way, Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward)) * Mathf.Deg2Rad);
             if (off.magnitude < clear)
             {
                 b.at += way * (clear - off.magnitude);

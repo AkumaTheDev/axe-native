@@ -30,22 +30,22 @@ public static partial class Build
 
     static void Fights(Vector3 door)
     {
-        // jumps and hops with the jetpack, by how hard he comes down
+        // jumps and hops with the jetpack, by how far he drops at the end of them
         float Drop(int burn, float stick)
         {
             Stand(0, 0, 0);
             Play(20);
             Play(4, stick, false, true);
-            Play(3, stick);
+            Play(10, stick);
             if (burn > 0) Play(burn, stick, false, true);
-            float last = 0, top = 0, from = him.moves.At.y;
-            for (int i = 0; i < 400 && him.flight.Airborne; i++) { last = him.flight.up; top = Mathf.Max(top, him.moves.At.y - from); Play(1, stick); }
+            float top = -99, from = him.moves.At.y, fell = 0;
+            for (int i = 0; i < 900 && fell == 0; i++) { top = Mathf.Max(top, him.moves.At.y - from); if (!him.flight.Airborne) break; Play(1, stick); fell = him.flight.fell; }
             Need(!him.flight.Airborne, "he never comes down");
-            Debug.Log($"AXE came down at {-last:0.0} m/s from {top:0.0} m up after {burn} steps of thrust");
-            return -last;
+            Debug.Log($"AXE came down {fell:0.0} m after {burn} steps of thrust, {top:0.0} m up at most");
+            return fell;
         }
-        foreach (int burn in new[] { 0, 30, 60, 90 }) foreach (float stick in new[] { 0f, 1f }) Need(Drop(burn, stick) < Player.HardLanding, "he falls over landing from a jump or a hop with the jetpack");
-        Need(Mathf.Sqrt(2 * 9.81f * 14) > Player.HardLanding, "a fall from high up does not hurt him");
+        foreach (int burn in new[] { 0, 30, 60, 90 }) foreach (float stick in new[] { 0f, 1f }) Need(Drop(burn, stick) < Player.HighFall, "he falls over landing from a jump or a hop with the jetpack");
+        Need(Drop(240, 0) > Player.HighFall, "a fall from high up does not take him off his feet");
 
         // the five punches of the chain, one tap each
         Bare(true);
@@ -53,7 +53,7 @@ public static partial class Build
         for (int i = 0; i < 40; i++) Box(false);
         Shot("70-bare", 1.5f, .9f, 1.7f, .75f, 38, 640, 592);
         string sides = "", names = "";
-        float inHead = 0, reach = 0;
+        float inHead = 0, reach = 0, bent = 0, open = 0, straight = 1;
         int first = him.moves.Punches;
         string[] name = { "jab", "cross", "hook-left", "hook-right", "uppercut" };
         for (int n = 0; n < 5; n++)
@@ -69,7 +69,15 @@ public static partial class Build
                     inHead = Mathf.Max(inHead, him.arms.InHead(him.arms.Hands.Palm(s), .02f, out _));
                     if (him.moves.FistLive && s == him.moves.PunchSide) far = Mathf.Max(far, Vector3.Dot(him.arms.Hands.Palm(s) - him.transform.position, him.transform.forward));
                 }
-                if (!shot && him.moves.PunchStage == 3) { shot = true; sides += him.moves.PunchSide == 0 ? "L" : "R"; Shot($"71-{n}-{name[n]}", 1.5f, .9f, 1.5f, .8f, 38, 640, 592); Shot($"71-{n}-{name[n]}-side", 2.2f, .8f, .3f, .8f, 38, 640, 592); }
+                if (!shot && him.moves.PunchStage == 3)
+                {
+                    shot = true;
+                    int s = him.moves.PunchSide;
+                    bent = Mathf.Max(bent, him.arms.Hands.Bend(s)); open = Mathf.Max(open, him.arms.Hands.Open(s));
+                    if (n < 2) straight = Mathf.Min(straight, him.arms.Hands.Stretch(s));
+                    Close($"76-{n}-{name[n]}-fist", him.arms.Hands.Palm(s), 1.1f, .25f, .7f, 26);
+                    sides += him.moves.PunchSide == 0 ? "L" : "R"; Shot($"71-{n}-{name[n]}", 1.5f, .9f, 1.5f, .8f, 38, 640, 592); Shot($"71-{n}-{name[n]}-side", 2.2f, .8f, .3f, .8f, 38, 640, 592);
+                }
                 if (shot && him.moves.PunchStage == 0) break;
             }
             if (him.moves.Punches != count) names += name[n][0];
@@ -78,9 +86,12 @@ public static partial class Build
         }
         for (int i = 0; i < 12; i++) Box(false);
         Shot("72-guard", .9f, 1, 1.9f, .85f, 34, 640, 592);
+        Close("76-guard-fist", him.arms.Hands.Palm(0), .9f, .2f, 1.1f, 26);
         Shot("72-guard-side", 2.1f, .8f, .1f, .8f, 34, 640, 592);
         int thrown = him.moves.Punches - first;
-        Debug.Log($"AXE punches {thrown} ({names}), hands {sides}, furthest {reach:0.00} m, a hand {inHead * 1000:0.0} mm in his head, guard {him.moves.Guard:0.0}");
+        Debug.Log($"AXE punches {thrown} ({names}), hands {sides}, furthest {reach:0.00} m, a hand {inHead * 1000:0.0} mm in his head, guard {him.moves.Guard:0.0}, wrist bent {bent:0} degrees, fingers {open * 1000:0} mm out, straight punches {straight * 100:0}% stretched");
+        Need(bent < 12 && open < .012f, "his hand is no fist");
+        Need(straight > .85f, "his jab and cross are not straight");
         Need(thrown == 5 && sides == "LRLRR", "five taps are not 00's five punches");
         Need(inHead < .012f, "his fists go into his face");
         Need(him.moves.Guard > .9f, "his guard is not up after a punch");

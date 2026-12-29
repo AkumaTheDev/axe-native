@@ -78,7 +78,7 @@ public class Arms
         onFore = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.021f * S), Y, X, .021f * S, .021f * S, .021f * S, .055f * S, .055f * S) });
         onPod = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.074f * S), Y, X, .074f * S, .074f * S, .074f * S, .15f * S, .13f * S) });
         onBall = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(Bombs.Size), Y, X, Bombs.Size, Bombs.Size, Bombs.Size, Bombs.Size * .6f, Bombs.Size * .6f) });
-        for (int i = 0; i < 2; i++) fist[i] = hands.Take(i, new[] { HandMap.Bar.Of(hands.Map(i).Seat(.009f), Y, X, .009f, .009f, .009f, .2f, .2f) });
+        for (int i = 0; i < 2; i++) fist[i] = hands.Fist(i);
         Debug.Log($"AXE marker finger gaps: grip {Gaps(onGrip)}, front {Gaps(onFore)}, pod {Gaps(onPod)} mm");
     }
     public static string Gaps(Hands.Hold h) => string.Join(" ", System.Array.ConvertAll(h.gaps, g => (g * 1000).ToString("0.0")));
@@ -131,15 +131,34 @@ public class Arms
     }
     Transform root => axe.root;
     const float Knuckles = .045f;
-    // 00 holds its fists by its chin: his go round his face instead of into it
-    public void Clear()
+    // 00 punches at the height of its chin, which is inside his head: a stretched arm comes down from the shoulder as a whole until
+    // its fist passes under his face, a bent one goes round it; the wrists stay in line with the arms, as a punch lands
+    public void Clear(float guard)
     {
         for (int i = 0; i < 2; i++)
-            for (int k = 0; k < 2; k++)
+        {
+            Transform up = hands.Shoulder(i);
+            Vector3 way = Vector3.ProjectOnPlane(hands.Palm(i) - up.position, Vector3.up);
+            float k = Ik.Smooth(Mathf.InverseLerp(.62f, .92f, hands.Stretch(i))) * guard;
+            if (k > 0 && way.sqrMagnitude > 1e-4f)
             {
-                float deep = InHead(hands.Palm(i), Knuckles, out var way);
-                if (deep > 0) hands.Nudge(i, way * deep);
+                Vector3 across = Vector3.Cross(Vector3.up, way.normalized);
+                float need = 0;
+                for (float a = 0; a <= 50; a += 2)
+                {
+                    need = a;
+                    Vector3 p = up.position + Quaternion.AngleAxis(a, across) * (hands.Palm(i) - up.position);
+                    if (InHead(p, Knuckles, out _) <= 0) break;
+                }
+                Ik.Turn(up, across, need * k);
             }
+            for (int n = 0; n < 2; n++)
+            {
+                float deep = InHead(hands.Palm(i), Knuckles, out var out_);
+                if (deep > 0) hands.Nudge(i, out_ * deep);
+            }
+            if (guard > 0) hands.Lock(i, Ik.Smooth(guard));
+        }
     }
     public Vector3 Elbow(int side) => hands.Elbow(side);
 

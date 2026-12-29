@@ -139,6 +139,35 @@ public class Hands
     // how far the wrist is bent off the forearm's line, for checks
     public float Bend(int side) { var d = sides[side]; return Vector3.Angle(d.hand.position - d.low.position, d.hand.rotation * d.f); }
     public float ArmLength(int side) { var d = sides[side]; return Vector3.Distance(d.up.position, d.low.position) + Vector3.Distance(d.low.position, d.hand.position); }
+    // the four fingers rolled right in and the thumb laid over them (00's look/hand.rs "fist")
+    public Hold Fist(int side)
+    {
+        var d = sides[side];
+        var o = Take(side, new[] { HandMap.Bar.Of(d.map.Seat(.017f), Vector3.up, Vector3.right, .017f, .017f, .017f, .2f, .2f) });
+        float[] curl = { 84, 96, 62 };
+        var keep = new Quaternion[12];
+        for (int k = 0; k < 12; k++) { keep[k] = d.fingers[k].localRotation; d.fingers[k].localRotation = d.straight[k]; }
+        for (int k = 0; k < 12; k++) Ik.Turn(d.fingers[k], d.hand.rotation * d.t, -curl[k % 3] * d.turn);
+        for (int k = 0; k < 12; k++) { o.fingers[k] = d.fingers[k].localRotation; d.fingers[k].localRotation = keep[k]; }
+        return o;
+    }
+    // how far the arm is stretched, 1: straight
+    public float Stretch(int side) => Vector3.Distance(sides[side].up.position, sides[side].hand.position) / ArmLength(side);
+    // the wrist locked in line with the forearm
+    public void Lock(int side, float w)
+    {
+        var d = sides[side];
+        Quaternion by = Quaternion.FromToRotation(d.hand.rotation * d.f, d.hand.position - d.low.position);
+        d.hand.rotation = Quaternion.Slerp(Quaternion.identity, by, w) * d.hand.rotation;
+    }
+    // for checks: how far the finger tips are from the palm's own plane, along the fingers' way (a fist: none stands out)
+    public float Open(int side)
+    {
+        var d = sides[side];
+        float worst = 0;
+        for (int k = 2; k < 12; k += 3) worst = Mathf.Max(worst, In(side, d.fingers[k].position).x - In(side, d.fingers[k - 2].position).x);
+        return worst;
+    }
     public Vector3 Elbow(int side) => sides[side].low.position;
     public Transform Shoulder(int side) => sides[side].up;
 }

@@ -13,8 +13,8 @@ public class Player : MonoBehaviour
     public Bombs bombs;
     public Delivery boxes;
     public World world;
-    // the speed of a fall from ten metres: any less he lands on his feet, as 00 does
-    public const float HardLanding = 14;
+    // a fall from this high (m) takes him off his feet; any less he lands on them, as 00 does
+    public const float HighFall = 12;
     const float Rim = .9f;
     CapsuleCollider mover;
     SphereCollider shoe;
@@ -143,7 +143,7 @@ public class Player : MonoBehaviour
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));
         if (wasUp && !f.Airborne)
         {
-            if (falling < -HardLanding) { Knock(f.across * .3f + Vector3.down); return; }
+            if (f.fell > HighFall) { Knock(f.across * .3f + Vector3.down); return; }
             if (falling < -2) { Sfx.Thud(Mathf.Min(.5f, -falling * .08f)); cam.Shake(-falling * .003f); }
         }
     }

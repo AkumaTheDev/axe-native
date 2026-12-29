@@ -129,8 +129,15 @@ public static partial class Build
         });
         Debug.Log($"AXE walked with the box: {him.moves.Carrying}, palms off by {palms:0.0} mm, into him {into:0.0} mm ({where}), into walls {walls:0.0} mm");
         Need(him.moves.Carrying == Moves.Carry.Hold, "he loses the box when he turns round");
+        // more turns, each way, walking and standing: he keeps hold of it
+        foreach (var (by, stick) in new[] { (-180f, .8f), (120f, 1f), (-90f, 0f), (175f, 0f), (-120f, .6f) })
+        {
+            face += by;
+            Turn(60, stick);
+            Need(him.moves.Carrying == Moves.Carry.Hold, $"he loses the box turning {by:0} degrees at {stick:0.0}");
+        }
         Need(palms < 8, "his palms are not on the box");
-        Need(into < 32, "the box is in his body");
+        Need(into < 38, "the box is in his body");
         Need(walls < 25, "the box goes into walls");
         if (d.Held == null) { Need(Before(top, .5f) && d.Use(), "he cannot take the box from the floor"); Turn(80); }
         Need(d.Use(), "he does not put the box down");

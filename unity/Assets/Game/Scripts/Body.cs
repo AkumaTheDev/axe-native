@@ -135,7 +135,7 @@ public class Body : MonoBehaviour
             arms.Stow(holds, dt);
             if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             arms.Lob(moves.ThrowStage, dt);
-            if (bare && load == null) arms.Clear();
+            if (bare && load == null) arms.Clear(moves.Guard);
             if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
