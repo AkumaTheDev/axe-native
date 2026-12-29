@@ -6,7 +6,7 @@ from mathutils import Vector,Quaternion,Matrix
 R='/root/projects/axe-native/';S=R+'source/shop/';G=R+'unity/Assets/Game/';d=json.load(open(S+'shop.json'));SIZE,SPP=int(sys.argv[-2]),int(sys.argv[-1]);FLOOR=-8.709;DOOR=Vector((-31.8,-14.5,FLOOR));K=.8
 # the building stands 5 degrees off its own axes; straightened, its door at the middle, shrunk to suit him
 FIT=Matrix.Scale(K,4)@Matrix.Rotation(math.radians(-5.06),4,'Z')@Matrix.Translation(-DOOR)
-bpy.ops.wm.read_factory_settings(use_empty=True);sys.path.insert(0,R+'blender');import shop_out;shop_out.textures(S);SOLID=[];sc=bpy.context.scene;M={};v=[];f=[];uv=[];nor=[];mi=[];ms=[]
+bpy.ops.wm.read_factory_settings(use_empty=True);sys.path.insert(0,R+'blender');import shop_out,loose;shop_out.textures(S);SOLID=[];sc=bpy.context.scene;M={};v=[];f=[];uv=[];nor=[];mi=[];ms=[]
 GLASS=lambda t:'glass' in t or t=='shell_win';GLOW={'shell_neon':3.2,'shell_led':2,'shell_cookies2':1.2,'fridge_cj_sprunk_front2':1.2,'out_neon':4}
 import hashlib
 SAME={}
@@ -83,8 +83,19 @@ for g in json.load(open(S+'sign.json')):
     put([g],shop_out.fit(-10.12))
 # the doors hang on posts of their own: as they came, they stood free of the pillars and swung through them
 for at,second,long in(((-.35,.72),False,1.048),((.70,-.38),True,1.032)): put(shop_out.leaf(d['door'],at,second,long),shop_out.fit(-10.12))
+# what lies on the tables is told apart: own says for each triangle which thing it belongs to (0: the building)
+own=[0]*len(f);THINGS=[None];KIND={k:loose.things(d[k],S+'tex/') for k in('plate','plate2','plate3')};tray=0
 for k,p,q in d['place']:
-    if k!='door': put(k,FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4())
+    if k not in KIND: continue
+    X=FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4()
+    # the counter's trays stood sunk in its top
+    if X.translation.z<.78: X=Matrix.Translation((0,0,.7515-X.translation.z))@X
+    for kind,parts in KIND[k]: put(parts,X);own+=[len(THINGS)]*(len(f)-len(own));THINGS.append((tray,kind))
+    tray+=1
+print('P things',len(THINGS)-1,'on',tray,'trays')
+for k,p,q in d['place']:
+    if k!='door' and k not in KIND: put(k,FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4())
+own+=[0]*(len(f)-len(own))
 me=bpy.data.meshes.new('shop');me.from_pydata(v,[],f);a=me.uv_layers.new(name='UVMap');a.data.foreach_set('uv',[c for p in uv for c in p])
 for m in ms: me.materials.append(m)
 me.polygons.foreach_set('material_index',mi);me.normals_split_custom_set(nor);o=bpy.data.objects.new('shop',me);sc.collection.objects.link(o);bpy.context.view_layer.objects.active=o;o.select_set(True)
@@ -113,9 +124,21 @@ for m in ms:
         if q.type=='TEX_IMAGE' and q!=i: z=n.nodes.new('ShaderNodeUVMap');z.uv_map='UVMap';n.links.new(z.outputs[0],q.inputs[0])
     if GLASS(m.name): b=n.nodes['Principled BSDF'];[n.links.remove(x) for x in list(b.inputs['Alpha'].links)];b.inputs['Alpha'].default_value=.12
 sc.render.engine='CYCLES';sc.cycles.samples=SPP;sc.cycles.use_denoising=False;sc.cycles.max_bounces=5;sc.cycles.diffuse_bounces=4;sc.cycles.sample_clamp_indirect=6;sc.cycles.transparent_max_bounces=6
-import time;t=time.time();me.uv_layers.active=L;bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=True,uv_layer='Light')
-for i in SPOT: i.image=ims
-me.uv_layers.active=K;bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=True,uv_layer='Small');print('P baked in',round(time.time()-t),'s',flush=True)
+# three times: the building with its tables cleared, or a thing knocked off would leave its shadow lying there; the trays, held up
+# free of table and things; the things, held up free of their trays
+import time,bmesh;t=time.time();o.hide_render=True;PASS=[]
+for n,takes in enumerate((lambda k:k is None,lambda k:k and k[1]=='tray',lambda k:k and k[1]!='tray')):
+    bm=bmesh.new();bm.from_mesh(me);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[q for q in bm.faces if not takes(THINGS[own[q.index]])],context='FACES')
+    if n: bmesh.ops.translate(bm,verts=bm.verts,vec=(0,0,.3))
+    q=me.copy();bm.to_mesh(q);bm.free();x=bpy.data.objects.new(f'pass{n}',q);sc.collection.objects.link(x);PASS.append(x)
+for i,uvs in((im,'Light'),(ims,'Small')):
+    for q in SPOT: q.image=i
+    for n,x in enumerate(PASS):
+        for y in PASS: y.hide_render=y is not x and y is not PASS[0]
+        bpy.ops.object.select_all(action='DESELECT');x.select_set(True);bpy.context.view_layer.objects.active=x;x.data.uv_layers.active=x.data.uv_layers[uvs]
+        bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=n==0,uv_layer=uvs)
+for x in PASS: bpy.data.objects.remove(x)
+bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;print('P baked in',round(time.time()-t),'s',flush=True)
 import numpy as np
 P=np.empty(SIZE*SIZE*4,np.float32);im.pixels.foreach_get(P);P=P.reshape(SIZE,SIZE,4)[:,:,:3].copy();W='/tmp/claude-0/s/088478064063/scratchpad/zab/bake';os.makedirs(W,exist_ok=True)
 # where one thing stands inside another no light comes: such spots take the light beside them, or it would smear out dark
@@ -146,17 +169,33 @@ for j,i in enumerate(small):
     p=me.polygons[i]
     for l,vi in zip(p.loop_indices,p.vertices): a=sums[(*[round(c*400) for c in me.vertices[vi].co],*[round(c*3) for c in p.normal])];Z[l,:3]=np.sqrt(np.clip(a[0]/a[1]/4,.0006,1));Z[l,3]=1
 lit.data.foreach_set('color',Z.ravel());print('P corners mean',Z[Z[:,3]>0,:3].mean(0).round(2),flush=True);me.uv_layers.remove(me.uv_layers['Small'])
-# one mesh a material
-me.uv_layers.active=me.uv_layers['UVMap'];bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.separate(type='MATERIAL');bpy.ops.object.mode_set(mode='OBJECT');obs=[x for x in bpy.data.objects if x.type=='MESH'];import shutil
-for x in obs:
-    t=x.data.materials[x.data.polygons[0].material_index].name.replace('-','_');x.name='shop__shop_'+t.lower();x.data.name=x.name
+# each thing by itself, one mesh a material
+import shutil
+N=np.array([c.vector[:] for c in me.corner_normals]);UA,UB,CO=me.uv_layers['UVMap'].data,me.uv_layers['Light'].data,lit.data;by={}
+for p in me.polygons:
+    if own[p.index]: by.setdefault((own[p.index],p.material_index),[]).append(p)
+LOOSE=[]
+for (n,j),ps in by.items():
+    at={};V=[];F=[];lo=[]
+    for p in ps:
+        F.append([at.setdefault(i,len(at)) for i in p.vertices]);lo+=p.loop_indices
+    V=[me.vertices[i].co[:] for i in at];q=bpy.data.meshes.new('t');q.from_pydata(V,[],F);q.materials.append(ms[j])
+    for name,src in(('UVMap',UA),('Light',UB)): q.uv_layers.new(name=name).data.foreach_set('uv',[c for l in lo for c in src[l].uv])
+    q.color_attributes.new(name='Lit',type='FLOAT_COLOR',domain='CORNER').data.foreach_set('color',[c for l in lo for c in CO[l].color]);q.normals_split_custom_set([tuple(N[l]) for l in lo])
+    q.uv_layers.active=q.uv_layers['UVMap'];x=bpy.data.objects.new(f"i{n:03}_{THINGS[n][0]:02}_{THINGS[n][1]}__shop_{ms[j].name.replace('-','_').lower()}",q);q.name=x.name;sc.collection.objects.link(x);LOOSE.append(x)
+me.polygons.foreach_set('select',[o_>0 for o_ in own]);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.delete(type='FACE');bpy.ops.object.mode_set(mode='OBJECT')
+# the building: one mesh a material
+me.uv_layers.active=me.uv_layers['UVMap'];bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.separate(type='MATERIAL');bpy.ops.object.mode_set(mode='OBJECT');obs=[x for x in bpy.data.objects if x.type=='MESH' and x not in LOOSE]
+for x in obs: t=x.data.materials[x.data.polygons[0].material_index].name.replace('-','_');x.name='shop__shop_'+t.lower();x.data.name=x.name
+for m in ms:
+    t=m.name.replace('-','_')
     s=t if os.path.exists(S+'tex/'+t+'.png') else t.replace('_Bite_','-Bite-').replace('Logo_Blue','Logo-Blue');shutil.copy(S+'tex/'+s+'.png',G+'Textures/shop_'+t.lower()+'.png')
 for t in('shell_floor_n','shell_floor_s','out_blue_n'): shutil.copy(S+'tex/'+t+'.png',G+'Textures/shop_'+t+'.png')
 def fbx(n,L):
     bpy.ops.object.select_all(action='DESELECT')
     for x in L: x.select_set(True)
     bpy.ops.export_scene.fbx(filepath=G+'Models/'+n+'.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',bake_space_transform=True,object_types={'MESH'},bake_anim=False,mesh_smooth_type='OFF',colors_type='LINEAR',path_mode='STRIP')
-fbx('shop',obs);V=[];F=[]
+fbx('shop',obs);fbx('shop_loose',LOOSE);print('P loose meshes',len(LOOSE));V=[];F=[]
 
 # the outside is solid as it looks, and so are the coolers, which came without
 for g in outside+firm: o0=len(V);V+=[shop_out.fit(-10.12)@Vector(p) for p in g['v']];F+=[[o0+x for x in g['idx'][a:a+3]] for a in range(0,len(g['idx']),3)]
@@ -168,7 +207,7 @@ for k,p,q in d['place']:
 post=lambda p:.5<p.x<.73 and .47<p.y<.72
 # (nor the side door as it came: it could not open)
 old=lambda t:all(5.70<p.x<6.97 and -5.30<p.y<-4.9 and -.05<p.z<2.42 for p in t) and max(p.z for p in t)>.06
-for b in d['solid'][1:]: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t) and not old([Y[x] for x in t])]
+for b in d['solid'][1:]: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p)+Vector((0,0,.005 if abs(y.z-.745)<.004 and y.y>11.9 else 0)) for p,y in zip(b['V'],Y)];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t) and not old([Y[x] for x in t])]
 q=bpy.data.meshes.new('shop_solid');q.from_pydata(V,[],F);q.validate();x=bpy.data.objects.new('shop_solid',q);sc.collection.objects.link(x);wins=[]
 # the glass is a thick block in the whole opening: he can neither pass it nor hang on to a sill in front of it
 for i,(a,b) in enumerate(panes):

@@ -9,7 +9,7 @@ public class Delivery : MonoBehaviour
     // weed weighs little: well under what he can lift (13 kg), so it keeps up with him when he turns
     public const float Edge = .34f, Half = Edge / 2, Mass = 5;
     // no nearer to the middle of him than this: swung round fast it goes round him, not through
-    const float Clear = .275f;
+    const float Clear = .105f;
     const float Near = 1.5f, Fresh = 12, Frozen = 26, Lost = 70;
     public Player player;
     public GameObject carton;
@@ -101,10 +101,12 @@ public class Delivery : MonoBehaviour
             var b = M.Held;
             bool hit = false;
             Vector3 me = M.At, off = new Vector3(b.at.x - me.x, 0, b.at.z - me.z);
-            if (off.magnitude < Clear)
+            Vector3 way = off.sqrMagnitude > 1e-6f ? off.normalized : Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward, across = Quaternion.Inverse(b.turn) * way;
+            // a corner reaches further than a side
+            float clear = Clear + Half * (Mathf.Abs(across.x) + Mathf.Abs(across.y) + Mathf.Abs(across.z));
+            if (off.magnitude < clear)
             {
-                Vector3 way = off.sqrMagnitude > 1e-6f ? off.normalized : Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward;
-                b.at += way * (Clear - off.magnitude);
+                b.at += way * (clear - off.magnitude);
                 b.speed -= way * Mathf.Min(0, Vector3.Dot(b.speed - M.Across, way));
                 hit = true;
             }

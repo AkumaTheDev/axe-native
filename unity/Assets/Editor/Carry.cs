@@ -17,6 +17,7 @@ public static partial class Build
     }
 
     // his skin that is inside the box he carries, but for his hands: the deepest (mm)
+    static string deepest;
     static float Into(Delivery.Crate c)
     {
         var m = new Mesh();
@@ -30,7 +31,8 @@ public static partial class Build
             var b = bones[w[i].boneIndex0];
             if (b == him.arms.Hands.Hand(0) || b == him.arms.Hands.Hand(1) || b.IsChildOf(him.arms.Hands.Hand(0)) || b.IsChildOf(him.arms.Hands.Hand(1))) continue;
             Vector3 p = c.t.InverseTransformPoint(him.skin.transform.TransformPoint(v[i]));
-            worst = Mathf.Max(worst, Delivery.Half - Mathf.Max(Mathf.Abs(p.x), Mathf.Max(Mathf.Abs(p.y), Mathf.Abs(p.z))));
+            float deep = Delivery.Half - Mathf.Max(Mathf.Abs(p.x), Mathf.Max(Mathf.Abs(p.y), Mathf.Abs(p.z)));
+            if (deep > worst) { worst = deep; deepest = b.name; }
         }
         Object.DestroyImmediate(m);
         return worst * 1000;
@@ -112,15 +114,18 @@ public static partial class Build
         // away with it, then turned about and into whatever is there
         face += 180;
         float walls = 0;
+        string where = "";
         Turn(150, .8f, i =>
         {
             if (him.moves.Carrying != Moves.Carry.Hold) return;
             // while it is still coming round after him his hands follow it as far as they reach
             if (i > 45) palms = Mathf.Max(palms, Palms(top));
-            into = Mathf.Max(into, Into(top)); walls = Mathf.Max(walls, Sunk(top));
+            float now = Into(top);
+            if (now > into + 4) { into = now; where = $"{deepest} at step {i}"; if (now > 32) Around("54-into", top); }
+            walls = Mathf.Max(walls, Sunk(top));
             if (i == 60) Around("54-walk", top);
         });
-        Debug.Log($"AXE walked with the box: {him.moves.Carrying}, palms off by {palms:0.0} mm, into him {into:0.0} mm, into walls {walls:0.0} mm");
+        Debug.Log($"AXE walked with the box: {him.moves.Carrying}, palms off by {palms:0.0} mm, into him {into:0.0} mm ({where}), into walls {walls:0.0} mm");
         Need(him.moves.Carrying == Moves.Carry.Hold, "he loses the box when he turns round");
         Need(palms < 8, "his palms are not on the box");
         Need(into < 32, "the box is in his body");

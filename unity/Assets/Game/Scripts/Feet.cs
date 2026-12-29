@@ -16,7 +16,8 @@ public class Feet
     readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
     float drop;
     const float Back = .05f, Length = .13f, Wide = .03f, Most = .035f, Steepest = 25;
-    public const int World = ~(1 << 2);
+    // what he stands on and runs into; the things on the shop's tables give way instead (Loose.cs)
+    public const int World = ~(1 << 2 | Loose.Mask);
 
     public Feet(Transform model, Transform[] blobs, System.Func<Transform, Matrix4x4> rest)
     {

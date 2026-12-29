@@ -244,6 +244,7 @@ public static partial class Build
         Vector3 room = new Vector3(door.x - 4, pack.center.y, door.z + 7), shelf = pack.ClosestPoint(room);
         Shot("44-packs", shelf + (room - shelf).normalized * 1.8f + Vector3.up * .3f, shelf, 55, 1280, 592);
         Boxes(door);
+        Knocks(door);
         Shut(door);
 
         // the fort: along its wall, up its ladder, hanging from its walk

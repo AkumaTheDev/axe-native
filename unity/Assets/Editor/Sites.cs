@@ -366,6 +366,146 @@ public static partial class Build
         }
     }
 
+    // What stands on the tables (blender/loose.py): each thing gets a body and a shape of its own, asleep and unseen, and all of them
+    // together are drawn as one mesh a material until something is hit (Loose.cs).
+    static void Things(Transform root, Vector3 middle, float square)
+    {
+        var o = Make("shop_loose", root, Vector3.zero, square);
+        o.transform.position -= middle;
+        var on = new GameObject("Loose").transform;
+        on.SetParent(root, false);
+        var loose = on.gameObject.AddComponent<global::Loose>();
+        var all = new List<global::Loose.Piece>();
+        var kinds = new List<Material>();
+        var big = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> lit, List<Color> own, List<int> t)>();
+        var feet = (v: new List<Vector3>(), uv: new List<Vector2>(), t: new List<int>());
+        var floor = new Dictionary<int, float>();
+        foreach (var g in o.GetComponentsInChildren<MeshFilter>().GroupBy(f => f.name.Substring(0, f.name.IndexOf("__"))).OrderBy(g => g.Key).ToArray())
+        {
+            // i012_03_jar: which one, on which tray, what it is
+            string[] name = g.Key.Split('_');
+            int tray = int.Parse(name[1]);
+            string kind = name[2];
+            var parts = g.Select(f => (f, to: root.worldToLocalMatrix * f.transform.localToWorldMatrix)).ToArray();
+            var pts = parts.SelectMany(p => p.f.sharedMesh.vertices.Select(q => p.to.MultiplyPoint3x4(q))).ToArray();
+            // turned the way it lies squarest
+            float yaw = 0, least = float.MaxValue;
+            Bounds In(float a)
+            {
+                var q = Quaternion.Euler(0, -a, 0);
+                var r = new Bounds(q * pts[0], Vector3.zero);
+                foreach (var p in pts) r.Encapsulate(q * p);
+                return r;
+            }
+            for (float a = 0; a < 90; a += .5f) { var r = In(a); if (r.size.x * r.size.z < least) { least = r.size.x * r.size.z; yaw = a; } }
+            var size = In(yaw);
+            Vector3 at = Quaternion.Euler(0, yaw, 0) * size.center;
+            var t = new GameObject(g.Key, typeof(MeshFilter), typeof(MeshRenderer), typeof(Rigidbody), typeof(Thing)) { layer = global::Loose.Layer };
+            t.transform.SetParent(on, false);
+            t.transform.localPosition = at;
+            t.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            var back = Matrix4x4.TRS(at, t.transform.localRotation, Vector3.one).inverse;
+            var piece = new global::Loose.Piece { tray = tray, foot = new Vector2(size.size.x, size.size.z), under = kind == "tray" ? 0 : 1 };
+            List<int> sheet = new List<int>(), start = new List<int>(), count = new List<int>();
+            var mine = new Mesh { name = g.Key };
+            List<Vector3> mv = new List<Vector3>(), mn = new List<Vector3>();
+            List<Vector2> mu = new List<Vector2>(), ml = new List<Vector2>();
+            var mc = new List<Color>();
+            var sub = new List<int[]>();
+            foreach (var (f, to) in parts)
+            {
+                var m = f.sharedMesh;
+                var mat = f.GetComponent<Renderer>().sharedMaterial;
+                int k = kinds.IndexOf(mat);
+                if (k < 0) { k = kinds.Count; kinds.Add(mat); big.Add((new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Vector2>(), new List<Color>(), new List<int>())); }
+                Vector3[] v = m.vertices.Select(p => to.MultiplyPoint3x4(p)).ToArray(), n = m.normals.Select(p => to.MultiplyVector(p).normalized).ToArray();
+                if (m.colors.Length != v.Length || m.uv2.Length != v.Length) throw new Exception(g.Key + " has no light");
+                var b = big[k];
+                sheet.Add(k); start.Add(b.t.Count); count.Add(m.triangles.Length);
+                b.t.AddRange(m.triangles.Select(i => i + b.v.Count));
+                b.v.AddRange(v); b.n.AddRange(n); b.uv.AddRange(m.uv); b.lit.AddRange(m.uv2); b.own.AddRange(m.colors);
+                sub.Add(m.triangles.Select(i => i + mv.Count).ToArray());
+                mv.AddRange(v.Select(p => back.MultiplyPoint3x4(p))); mn.AddRange(n.Select(p => back.MultiplyVector(p))); mu.AddRange(m.uv); ml.AddRange(m.uv2); mc.AddRange(m.colors);
+            }
+            mine.SetVertices(mv); mine.SetNormals(mn); mine.SetUVs(0, mu); mine.SetUVs(1, ml); mine.SetColors(mc);
+            mine.subMeshCount = sub.Count;
+            for (int i = 0; i < sub.Count; i++) mine.SetTriangles(sub[i], i);
+            mine.RecalculateTangents();
+            mine.RecalculateBounds();
+            AssetDatabase.CreateAsset(mine, $"{Out}thing_{g.Key}.asset");
+            t.GetComponent<MeshFilter>().sharedMesh = mine;
+            var r_ = t.GetComponent<MeshRenderer>();
+            r_.sharedMaterials = parts.Select(p => p.f.GetComponent<Renderer>().sharedMaterial).ToArray();
+            r_.shadowCastingMode = ShadowCastingMode.Off;
+            r_.enabled = false;
+
+            // its shape
+            Vector3 s = mine.bounds.size, c = mine.bounds.center;
+            void Box(Vector3 mid, Vector3 wide) { var x = t.AddComponent<BoxCollider>(); x.center = mid; x.size = wide; }
+            if (kind == "tray")
+            {
+                // a floor and four rims, so that things lie in it
+                const float Rim = .017f, Floor = .003f;
+                Box(c + Vector3.down * (s.y / 2 - Floor / 2), new Vector3(s.x - Rim, Floor, s.z - Rim));
+                for (int e = -1; e < 2; e += 2) { Box(c + Vector3.right * (e * (s.x - Rim) / 2), new Vector3(Rim, s.y, s.z)); Box(c + Vector3.forward * (e * (s.z - Rim) / 2), new Vector3(s.x - Rim * 2, s.y, Rim)); }
+                floor[tray] = at.y - s.y / 2;
+            }
+            else if (kind == "box") Box(c, s);
+            else { var x = t.AddComponent<MeshCollider>(); x.convex = true; x.sharedMesh = mine; }
+            var body = t.GetComponent<Rigidbody>();
+            body.mass = kind == "tray" ? .4f : kind == "jar" ? .16f : kind == "tub" ? .09f : kind == "box" ? .10f : .05f;
+            body.linearDamping = .05f; body.angularDamping = kind == "weed" ? 3 : 1.2f;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.isKinematic = true;
+            var thing = t.GetComponent<Thing>();
+            thing.of = loose; thing.tray = tray; thing.body = body;
+            piece.thing = thing;
+            // its shadow under it, on the table or in the tray
+            float low = at.y - s.y / 2;
+            int q0 = feet.v.Count, big0 = feet.t.Count;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 corner = new Vector3((i % 2 - .5f) * s.x * 1.35f, 0, (i / 2 - .5f) * s.z * 1.35f);
+                feet.v.Add(new Vector3(at.x, low + .0015f, at.z) + t.transform.localRotation * corner);
+                feet.uv.Add(new Vector2(i % 2, i / 2));
+            }
+            feet.t.AddRange(new[] { q0, q0 + 2, q0 + 1, q0 + 1, q0 + 2, q0 + 3 });
+            sheet.Add(-1); start.Add(big0); count.Add(6);
+            piece.sheet = sheet.ToArray(); piece.start = start.ToArray(); piece.count = count.ToArray();
+            all.Add(piece);
+        }
+        Object.DestroyImmediate(o);
+        MeshFilter Sheet(string name, Mesh m, Material mat)
+        {
+            AssetDatabase.CreateAsset(m, $"{Out}{name}.asset");
+            var x = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 };
+            x.transform.SetParent(on, false);
+            x.GetComponent<MeshFilter>().sharedMesh = m;
+            var r = x.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return x.GetComponent<MeshFilter>();
+        }
+        var sheets = new List<MeshFilter>();
+        for (int k = 0; k < kinds.Count; k++)
+        {
+            var b = big[k];
+            var m = new Mesh { name = "things_" + k, indexFormat = b.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            m.SetVertices(b.v); m.SetNormals(b.n); m.SetUVs(0, b.uv); m.SetUVs(1, b.lit); m.SetColors(b.own); m.SetTriangles(b.t, 0);
+            m.RecalculateTangents(); m.RecalculateBounds();
+            sheets.Add(Sheet("things_" + k, m, kinds[k]));
+        }
+        var soft = new Mesh { name = "things_shade" };
+        soft.SetVertices(feet.v); soft.SetUVs(0, feet.uv); soft.SetTriangles(feet.t, 0); soft.RecalculateNormals(); soft.RecalculateBounds();
+        loose.shade = Mat("blob");
+        sheets.Add(Sheet("things_shade", soft, loose.shade));
+        sheets.Last().GetComponent<Renderer>().receiveShadows = false;
+        foreach (var p in all) p.sheet = p.sheet.Select(k => k < 0 ? sheets.Count - 1 : k).ToArray();
+        loose.all = all.ToArray(); loose.sheets = sheets.ToArray();
+        Debug.Log($"AXE things on the tables: {all.Count} on {floor.Count} trays, {kinds.Count} materials, {big.Sum(b => b.t.Count) / 3} triangles");
+        if (all.Count < 150 || floor.Count != 25) throw new Exception("the things on the shop's tables were not found");
+    }
+
     static GameObject Shop()
     {
         room = new Cubemap(256, TextureFormat.RGBA32, true) { name = "room", filterMode = FilterMode.Trilinear };
@@ -405,6 +545,7 @@ public static partial class Build
         Shadows(o, ShadowCastingMode.TwoSided);
         foreach (var r in o.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.shader.name == "Axe/Glass") r.shadowCastingMode = ShadowCastingMode.Off;
         Leaves(root, o, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
+        Things(root, middle, square);
         var s = root.gameObject.AddComponent<Site>();
         s.layers = Layers("shop_layers", fronts, -.45f);
         s.shop = true;

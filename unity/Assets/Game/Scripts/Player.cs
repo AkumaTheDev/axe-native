@@ -226,9 +226,12 @@ public class Player : MonoBehaviour
             target = body.flight.Airborne ? null : ChopTree.Nearest(transform.position, transform.forward, 1.9f);
             // a level blade lands at .72 above his feet: the cut is tipped down to the notch
             down = target ? Mathf.Clamp(Mathf.Atan2(transform.position.y + (s.chop ? .80f : .72f) - target.transform.position.y - target.cut, .85f) * Mathf.Rad2Deg, -8, 26) : 0;
+            // no tree: the cut goes for what stands on a table before him
+            if (!target && !body.flight.Airborne && Loose.Aim(transform.position, transform.forward, s.chop ? .80f : .72f, out float tip)) down = tip;
             Sfx.Whoosh();
         }
         body.down = down;
+        Loose.Cut(s, body.arms.AxeHead, transform.forward, Time.deltaTime);
         if (!hit || !target) return;
         s.bit = true;
         body.moves.Bite();

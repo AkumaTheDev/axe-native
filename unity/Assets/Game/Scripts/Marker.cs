@@ -58,6 +58,7 @@ public class Marker : MonoBehaviour
             if (Time.time < f.due) continue;
             flights.RemoveAt(i);
             if (!f.lands || !f.hit.collider || !f.hit.collider.enabled) continue;
+            Loose.Shot(f.hit.collider, f.hit.point, f.dir);
             paint.Hit(f.hit, f.dir);
             Sfx.Splat(f.hit.point);
             Landed = true;

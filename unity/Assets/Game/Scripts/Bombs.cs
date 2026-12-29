@@ -97,7 +97,7 @@ public class Bombs : MonoBehaviour
             {
                 Vector3 step = b.vel * dt - Vector3.up * (.5f * Gravity * dt * dt);
                 float len = step.magnitude;
-                if (len > 1e-6f && Physics.Raycast(b.t.position, step / len, out var h, len + Size, Feet.World, QueryTriggerInteraction.Ignore))
+                if (len > 1e-6f && Physics.Raycast(b.t.position, step / len, out var h, len + Size, Feet.World | Loose.Mask, QueryTriggerInteraction.Ignore))
                 {
                     b.t.position += step / len * Mathf.Max(0, h.distance - Size);
                     b.stuck = true;
@@ -148,6 +148,7 @@ public class Bombs : MonoBehaviour
         }
         if (!Application.isPlaying) return;
         player.hud.wood += ChopTree.Blast(at, 1.5f);
+        Loose.Blast(at, Reach);
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float d = to.magnitude, near = 1 - d / Reach;
         player.cam.Shake(.12f * Mathf.Clamp01(1.4f - d / 12));

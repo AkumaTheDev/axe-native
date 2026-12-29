@@ -11,7 +11,7 @@ public class Arms
     readonly Transform neck, head, axe, offArm;
     readonly Hands.Hold onAxe, onGrip, onFore, onPod, onBall;
     float lob;
-    readonly Vector3 axeAt, axeHandle, axeEdge;
+    readonly Vector3 axeAt, axeHandle, axeEdge, axeHead;
     readonly Quaternion axeTurn;
     float hold, free;
     // 1 when both hands are for climbing
@@ -60,6 +60,10 @@ public class Arms
             Vector3 off = p - mid - way * Vector3.Dot(p - mid, way);
             if (Vector3.Dot(p, way) > top - .16f && off.sqrMagnitude > edge.sqrMagnitude) edge = off;
         }
+        int heads = 0;
+        var own = mesh.vertices;
+        for (int i = 0; i < at.Count; i++) if (Vector3.Dot(at[i], way) > top - .16f) { axeHead += own[i]; heads++; }
+        axeHead /= heads;
         Quaternion inv = Quaternion.Inverse(hands.Hand(1).rotation);
         axeHandle = inv * World(way).normalized;
         axeEdge = inv * World(edge).normalized;
@@ -107,6 +111,9 @@ public class Arms
         hands.Close(1, onAxe, (1 - hold) * (1 - Ik.Smooth(free)));
         if (armed && hold > 0) hands.Close(1, onGrip, hold);
     }
+
+    // the middle of its head
+    public Vector3 AxeHead => axe.TransformPoint(axeHead);
 
     // how far the axe has slipped from where his fist holds it
     public float Slip => Vector3.Distance(axe.localPosition, axeAt) * RightHand.lossyScale.x + Quaternion.Angle(axe.localRotation, axeTurn);
