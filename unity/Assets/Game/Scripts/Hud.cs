@@ -19,7 +19,8 @@ public class Hud : MonoBehaviour
     // how far the look moved, in screen points
     public Vector2 Look { get; private set; }
     public bool Aim => player.GunOut && (aimLatched || Held("aim"));
-    public bool Any => down.Count > (down.Contains("update") ? 1 : 0) + (down.Contains("account") ? 1 : 0);
+    // any button of the game; those of the menus do not count
+    public bool Any { get { foreach (string v in down) if (v != "update" && v != "account" && v != "wallets" && v != "leave") return true; return false; } }
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
@@ -78,6 +79,11 @@ public class Hud : MonoBehaviour
     const float DoorW = 210;
     static Rect Door(Frame f) => new Rect(f.left + 24, f.top + 14, DoorW, OfferH);
 
+    // his wallets, under it
+    const float PurseH = 172, LeaveH = 34;
+    static Rect Purses(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, OfferW, PurseH); }
+    static Rect Leave(Frame f) { var p = Purses(f); return new Rect(p.x, p.yMax - LeaveH, p.width, LeaveH); }
+
     // the nearest mark whose reach covers the finger
     string Under(Vector2 p)
     {
@@ -85,6 +91,7 @@ public class Hud : MonoBehaviour
         p = new Vector2(p.x, Screen.height - p.y) / f.css;
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
         if (account.Label != "" && Door(f).Contains(p)) return "account";
+        if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : "wallets";
         if (new Rect(f.fire, Vector2.one * (Fire * f.k)).Contains(p)) return "fire";
         Vector2 q = (p - f.cluster) / f.k;
         string best = null;
@@ -122,6 +129,7 @@ public class Hud : MonoBehaviour
         }
         if (Pressed("update")) updater.Tap();
         if (Pressed("account")) account.Tap();
+        if (Pressed("leave")) account.Leave();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
         hitShown = player.marker.Landed ? .28f : Mathf.Max(0, hitShown - Time.unscaledDeltaTime);
@@ -169,6 +177,7 @@ public class Hud : MonoBehaviour
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
         if (updater.Label != "") Row(f, Offer(f), updater.Label, updater.Share, Held("update"));
         if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
+        if (account.Open) Wallets(f);
         m.End();
         GL.sRGBWrite = srgb;
     }
@@ -300,6 +309,34 @@ public class Hud : MonoBehaviour
         // long messages are set smaller
         float size = Mathf.Min(11, 11 * 23f / says.Length * w / OfferW);
         m.Text(says, w / 2, OfferH / 2, size, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+    }
+
+    // what he has on the two chains, and the way out
+    void Wallets(Frame f)
+    {
+        Rect o = Purses(f);
+        float w = o.width, h = o.height, end = h - LeaveH;
+        m.Pane(o.x * f.css, o.y * f.css, w, h, f.css);
+        m.Bar(0, 0, w, h, Marks.Fade(Marks.Rail, .9f));
+        m.Bar(0, 0, w, 1, Marks.Ink); m.Bar(0, h - 1, w, 1, Marks.Ink); m.Bar(0, 1, 1, h - 2, Marks.Ink); m.Bar(w - 1, 1, 1, h - 2, Marks.Ink);
+        void Coin(string name, string much, float y)
+        {
+            m.Label(name, 14, y, Marks.Soft);
+            m.Text(much, w - 14, y + 1, Mathf.Min(18, 18 * 11f / much.Length), Marks.Ink, Marks.Face.MonoStrong, 0, 1);
+        }
+        void Where(string chain, string address, float y)
+        {
+            m.Text(chain, 14, y, 10, Marks.Dim);
+            m.Text(Purse.Short(address), w - 14, y, 10, Marks.Dim, Marks.Face.Mono, 0, 1);
+        }
+        Coin("Axe", account.Axe, 28);
+        Coin("Schizodio", account.Schizodio, 58);
+        m.Bar(14, 75, w - 28, 1, Marks.Fade(Marks.Dim, .4f));
+        Where("Solana wallet", account.Me.solana, 98);
+        Where("Starknet wallet", account.Me.starknet, 119);
+        m.Bar(0, end, w, 1, Marks.Fade(Marks.Dim, .6f));
+        if (Held("leave")) m.Bar(1, end, w - 2, LeaveH - 1, Marks.Fade(Marks.Ink, .15f));
+        m.Text(account.Leaving, w / 2, end + LeaveH / 2, 10, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
     }
 
     // crosshair.view.ts: the brackets stand exactly as wide as the next ball may stray, with a mark when one lands

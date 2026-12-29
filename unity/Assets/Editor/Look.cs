@@ -209,7 +209,7 @@ public static partial class Build
     {
         int tries;
         public System.Threading.Tasks.Task<Account.Who> Back() => System.Threading.Tasks.Task.FromResult<Account.Who>(null);
-        public System.Threading.Tasks.Task<Account.Who> In() => System.Threading.Tasks.Task.FromResult(++tries == 1 ? throw new System.Exception("POST wallets: 400 HTTP/1.1 400 Bad Request") : new Account.Who());
+        public System.Threading.Tasks.Task<Account.Who> In() => System.Threading.Tasks.Task.FromResult(++tries == 1 ? throw new System.Exception("POST wallets: 400 HTTP/1.1 400 Bad Request") : new Account.Who { solana = "So1anaSo1anaSo1anaSo1anaSo1anaSo1anaSo1ana1", starknet = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde" });
         public void Out() { }
     }
 
@@ -227,10 +227,28 @@ public static partial class Build
         a.Tap();
         Need(a.At == Account.Step.In && a.Me != null, "signing in says " + a.At);
         Screen("31-account-in", new string[0], null, Vector2.zero);
+        // the coins: numbers as the two chains write them, and one that does not answer
+        Need(Purse.ReadAxe("{\"result\":{\"value\":[{\"tokenAmount\":{\"amount\":\"1234567890000\",\"uiAmount\":1234567.89}},{\"tokenAmount\":{\"amount\":\"1000000\"}}]}}") == 1234568.89, "AXE is counted wrong");
+        Need(Purse.ReadAxe("{\"result\":{\"value\":[]}}") == 0, "no AXE is not nothing");
+        Need(Purse.Say(Purse.ReadSchizodio("{\"result\":[\"0x1bc16d674ec80000\",\"0x0\"]}")) == "2", "SCHIZODIO is counted wrong");
+        Need(Purse.Say(1234568.89) == "1,234,568" && Purse.Say(12.349) == "12.34" && Purse.Say(0) == "0", "the numbers are written wrong");
+        bool told = false;
+        try { Purse.ReadSchizodio("{\"error\":1}"); } catch (Exception) { told = true; }
+        Need(told, "no answer looks like an empty wallet");
+        var (axe, schizodio) = (Account.AxeOf, Account.SchizodioOf);
+        Account.AxeOf = _ => System.Threading.Tasks.Task.FromResult(1234568.89);
+        Account.SchizodioOf = _ => System.Threading.Tasks.Task.FromException<double>(new Exception("nobody answers"));
         a.Tap();
+        Need(a.Open && a.Axe == "1,234,568" && a.Schizodio == "?", $"the wallets say {a.Axe} and {a.Schizodio}");
+        Screen("31-account-wallets", new string[0], null, Vector2.zero);
+        a.Tap();
+        Need(!a.Open && a.At == Account.Step.In, "the wallets do not close");
+        a.Tap();
+        a.Leave();
         Need(a.At == Account.Step.In, "one tap signs him out");
-        a.Tap();
-        Need(a.At == Account.Step.Out && a.Me == null, "two taps do not sign him out: " + a.At);
+        a.Leave();
+        Need(a.At == Account.Step.Out && a.Me == null && !a.Open, "two taps do not sign him out: " + a.At);
+        (Account.AxeOf, Account.SchizodioOf) = (axe, schizodio);
         Account.Make = before;
     }
 

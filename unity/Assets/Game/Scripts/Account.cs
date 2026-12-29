@@ -35,9 +35,50 @@ public class Account : MonoBehaviour
         Step.Out => "SIGN IN WITH GOOGLE",
         Step.Busy => "SIGNING IN",
         Step.Failed => why == "" ? "NOT SIGNED IN, TAP TO TRY AGAIN" : "TRY AGAIN: " + why,
-        Step.In => Time.unscaledTime - asked < 4 ? "TAP AGAIN TO SIGN OUT" : "SIGNED IN",
+        Step.In => "MY WALLETS",
         _ => "",
     };
+
+    // ---- his wallets, shown under the button: what each coin's says, "..." while it is asked, "?" when nobody answers
+    public bool Open { get; private set; }
+    public string Axe { get; private set; } = "...";
+    public string Schizodio { get; private set; } = "...";
+    public string Leaving => Time.unscaledTime - asked < 4 ? "TAP AGAIN TO SIGN OUT" : "SIGN OUT";
+    public static Func<string, Task<double>> AxeOf = Purse.AxeOf, SchizodioOf = Purse.SchizodioOf;
+    const float Every = 20;
+    float counted;
+
+    void Update() { if (Open && Time.unscaledTime - counted > Every) Count(); }
+
+    void Count()
+    {
+        counted = Time.unscaledTime;
+        Look(AxeOf, Me.solana, s => Axe = s, Axe);
+        Look(SchizodioOf, Me.starknet, s => Schizodio = s, Schizodio);
+    }
+    async void Look(Func<string, Task<double>> ask, string address, Action<string> tell, string was)
+    {
+        int mine = turn;
+        string says;
+        try { says = Purse.Say(await ask(address)); }
+        // an old number is better than none
+        catch (Exception e) { Debug.LogWarning("AXE wallet: " + e.Message); says = was == "..." ? "?" : was; }
+        if (mine == turn) tell(says);
+    }
+
+    // signing out asks twice
+    public void Leave()
+    {
+        if (At != Step.In) return;
+        if (Time.unscaledTime - asked >= 4) { asked = Time.unscaledTime; return; }
+        turn++;
+        login.Out();
+        Me = null;
+        Open = false;
+        Axe = Schizodio = "...";
+        asked = -99;
+        At = Step.Out;
+    }
 
     void Start() => Begin();
 
@@ -54,12 +95,9 @@ public class Account : MonoBehaviour
         if (At == Step.Busy && (left <= 0 || Time.unscaledTime - left < 6)) return;
         if (At == Step.In)
         {
-            if (Time.unscaledTime - asked >= 4) { asked = Time.unscaledTime; return; }
-            turn++;
-            login.Out();
-            Me = null;
+            Open = !Open;
             asked = -99;
-            At = Step.Out;
+            if (Open) Count();
             return;
         }
         if (At != Step.Off) Run(login.In, Step.Failed);

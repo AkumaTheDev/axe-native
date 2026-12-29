@@ -71,7 +71,19 @@ public class PrivyLogin : Account.ILogin
         return (string)(await Ask("POST", path, body, user, ("privy-authorization-signature", by)))["data"]?["signature"] ?? throw new Exception("no signature");
     }
 
+    // right after a login Privy is asked several things at once and may say "too many" (429): then it is asked again a little later
     static async Task<JObject> Ask(string how, string path, JObject body, IPrivyUser user, params (string name, string value)[] more)
+    {
+        for (int wait = 1500; ; wait *= 2)
+        {
+            var (answer, code, error) = await Once(how, path, body, user, more);
+            if (answer != null) return JObject.Parse(answer);
+            if (code != 429 || wait > 12000) throw new Exception($"{how} {path.Split('/')[0]}: {code} {error}");
+            await Task.Delay(wait);
+        }
+    }
+
+    static async Task<(string answer, long code, string error)> Once(string how, string path, JObject body, IPrivyUser user, (string name, string value)[] more)
     {
         using var r = new UnityWebRequest(Api + path, how) { downloadHandler = new DownloadHandlerBuffer(), timeout = 30 };
         if (body != null) r.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body.ToString(Newtonsoft.Json.Formatting.None)));
@@ -83,7 +95,6 @@ public class PrivyLogin : Account.ILogin
         foreach (var (name, value) in more) r.SetRequestHeader(name, value);
         var go = r.SendWebRequest();
         while (!go.isDone) await Task.Yield();
-        if (r.result != UnityWebRequest.Result.Success) throw new Exception($"{how} {path.Split('/')[0]}: {r.responseCode} {r.error}");
-        return JObject.Parse(r.downloadHandler.text);
+        return (r.result == UnityWebRequest.Result.Success ? r.downloadHandler.text : null, r.responseCode, r.error);
     }
 }
