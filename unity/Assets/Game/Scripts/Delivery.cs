@@ -1,0 +1,299 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The boxes in the shop and the places in the forest they go to. Picking up, carrying and putting down is 00's own (Moves.Carry,
+// games/sandbox/carry.rs): the same button takes the nearest box before him and lets it go. Here is what 00 leaves to its world:
+// a held box is stopped by walls, a loose one falls and lies; and the job: put one down in the light and it is paid.
+public class Delivery : MonoBehaviour
+{
+    // as heavy as 00's light cubes are for their size
+    public const float Edge = .34f, Half = Edge / 2, Mass = 200 * Edge * Edge * Edge;
+    const float Near = 1.5f, Fresh = 12, Frozen = 26, Lost = 70;
+    public Player player;
+    public GameObject carton;
+    public Material glow;
+
+    // lie: which way up it lies, as a turn from standing on its bottom
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true; }
+    public readonly List<Crate> all = new List<Crate>();
+    public Crate Held { get; private set; }
+    // the box his button would take now
+    public Crate Offer { get; private set; }
+    public bool On { get; private set; }
+    public Vector3 Spot { get; private set; }
+    public int Pay { get; private set; }
+    public int Cash { get; private set; }
+    // seconds since the last one was paid
+    public float Since { get; private set; } = 99;
+    public int Paid { get; private set; }
+    int order;
+    CapsuleCollider mover;
+    Transform light_;
+    Mesh shape;
+    readonly Collider[] touch = new Collider[24];
+    readonly RaycastHit[] met = new RaycastHit[24];
+    static readonly List<float> none = new List<float>();
+    Moves M => player.body.moves;
+
+    void Start() { order = PlayerPrefs.GetInt("orders", 0); Cash = PlayerPrefs.GetInt("cash", 0); }
+
+    // ---- his button: true when it was for a box
+    public bool Use()
+    {
+        if (Held != null) { if (M.Laden) M.Release(); return true; }
+        var c = Find();
+        if (c == null || M.Holds) return false;
+        c.lie = Lying(c.t.rotation);
+        if (M.Grab(new Moves.Load { at = c.t.position, turn = c.t.rotation * c.lie }, Half, Mass) != 0) return false;
+        Held = c;
+        Offer = null;
+        c.slot = -1;
+        c.moved = true;
+        c.clear = false;
+        c.t.gameObject.layer = 2;
+        if (!c.body.isKinematic) { c.body.linearVelocity = c.body.angularVelocity = Vector3.zero; c.body.isKinematic = true; }
+        c.body.interpolation = RigidbodyInterpolation.None;
+        c.body.detectCollisions = false;
+        if (!On) Order();
+        return true;
+    }
+
+    // the nearest before him that nothing stands on and nothing hides
+    Crate Find()
+    {
+        Crate best = null;
+        float least = float.MaxValue;
+        Vector3 eye = player.transform.position + Vector3.up * .8f;
+        foreach (var c in all)
+        {
+            Vector3 p = c.t.position;
+            if (c.done || !c.clear || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
+            bool under = false;
+            foreach (var o in all) { Vector3 d = o.t.position - p; under |= o != c && d.y > Half && d.y < Edge * 1.4f && new Vector2(d.x, d.z).magnitude < Edge * .9f; }
+            if (under || Physics.Linecast(eye, p, out var h, Feet.World, QueryTriggerInteraction.Ignore) && h.collider != c.box && !Loose(h.collider)) continue;
+            best = c;
+            least = gap;
+        }
+        return best;
+    }
+    bool Loose(Collider k) { foreach (var c in all) if (c.box == k) return true; return false; }
+
+    static readonly Vector3[] ways = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+    static Quaternion Lying(Quaternion q)
+    {
+        Vector3 best = Vector3.up;
+        foreach (var w in ways) if ((q * w).y > (q * best).y + .01f) best = w;
+        return best == Vector3.down ? Quaternion.AngleAxis(180, Vector3.right) : Quaternion.FromToRotation(Vector3.up, best);
+    }
+
+    // ---- each time he has moved: the box in his hands
+    public void Follow()
+    {
+        var c = Held;
+        if (c == null) return;
+        // hands on a ledge, a wall or a rung have let go of it
+        if (M.Holds && M.Laden) M.Release();
+        var stage = M.Carrying;
+        if (stage is Moves.Carry.Lift or Moves.Carry.Hold)
+        {
+            var b = M.Held;
+            if (Stopped(c, ref b)) M.Box(b);
+            c.t.SetPositionAndRotation(b.at, b.turn * Quaternion.Inverse(c.lie));
+        }
+        else if (stage != Moves.Carry.Reach)
+        {
+            if (c.body.isKinematic) Free(c, M.Held.speed, M.Held.spin);
+            if (stage == Moves.Carry.None) Held = null;
+            else M.Box(new Moves.Load { at = c.t.position, turn = c.t.rotation * c.lie, speed = c.body.linearVelocity, spin = c.body.angularVelocity });
+        }
+        player.body.load = M.Laden || stage == Moves.Carry.Release ? c : null;
+    }
+
+    void Free(Crate c, Vector3 speed, Vector3 spin)
+    {
+        c.body.detectCollisions = true;
+        c.body.isKinematic = false;
+        c.body.linearVelocity = speed;
+        c.body.angularVelocity = spin;
+        c.body.interpolation = RigidbodyInterpolation.Interpolate;
+        Physics.IgnoreCollision(c.box, Mover, true);
+    }
+    CapsuleCollider Mover => mover ? mover : mover = player.GetComponent<CapsuleCollider>();
+
+    // he fell: it falls too
+    public void Drop()
+    {
+        if (Held == null) return;
+        var b = M.Held;
+        M.Release();
+        if (Held.body.isKinematic) Free(Held, b.speed, b.spin);
+        Held = null;
+        player.body.load = null;
+    }
+
+    // walls, floors and other boxes stop it; it slides along them
+    bool Stopped(Crate c, ref Moves.Load b)
+    {
+        bool hit = false;
+        Vector3 from = c.t.position, by = b.at - from;
+        float far = by.magnitude;
+        if (far > 1e-4f)
+        {
+            int n = Physics.BoxCastNonAlloc(from, Vector3.one * (Half * .7f), by / far, met, b.turn, far, Feet.World, QueryTriggerInteraction.Ignore);
+            float least = far;
+            for (int i = 0; i < n; i++) if (met[i].distance > 0) least = Mathf.Min(least, met[i].distance);
+            if (least < far) { b.at = from + by / far * least; hit = true; }
+        }
+        for (int turn = 0; turn < 3; turn++)
+        {
+            int n = Physics.OverlapBoxNonAlloc(b.at, Vector3.one * (Half - .002f), touch, b.turn, Feet.World, QueryTriggerInteraction.Ignore);
+            bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                var o = touch[i];
+                if (!Physics.ComputePenetration(c.box, b.at, b.turn, o, o.transform.position, o.transform.rotation, out var way, out float deep) || deep < 1e-4f) continue;
+                b.at += way * deep;
+                float into = Vector3.Dot(b.speed, way);
+                if (into < 0) b.speed -= way * into;
+                any = hit = true;
+            }
+            if (!any) break;
+        }
+        return hit;
+    }
+
+    // ---- the shop's stock, the lying boxes and the pay
+    readonly Transform[] slots = new Transform[3];
+    public void Tick(float dt)
+    {
+        Since += dt;
+        Vector3 me = player.transform.position;
+        Site shop = player.world.Shop;
+        if (shop && !slots[0]) for (int k = 0; k < slots.Length; k++) slots[k] = shop.transform.Find("Stock" + k);
+        for (int k = 0; k < slots.Length; k++)
+        {
+            if (!slots[k] || all.Exists(c => c.slot == k)) continue;
+            // a new one is only put there while he is not looking on
+            if (stocked && (slots[k].position - me).magnitude < Fresh) continue;
+            var o = Instantiate(carton, slots[k].position, slots[k].rotation, player.world.transform);
+            o.name = "Box";
+            o.SetActive(true);
+            all.Add(new Crate { t = o.transform, body = o.GetComponent<Rigidbody>(), box = o.GetComponent<BoxCollider>(), slot = k });
+        }
+        if (slots[0]) stocked = true;
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            var c = all[i];
+            if (c == Held) continue;
+            float far = (c.t.position - me).magnitude;
+            if (c.slot >= 0 ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
+            if (c.slot >= 0) continue;
+            // the ground far from him is not solid
+            if (c.body.isKinematic != far > Frozen) c.body.isKinematic = far > Frozen;
+            Vector3 off = c.t.position - me;
+            if (!c.clear && (new Vector2(off.x, off.z).magnitude > Half * 1.42f + Mover.radius + .03f || Mathf.Abs(off.y - .6f) > 1.1f))
+            {
+                c.clear = true;
+                c.t.gameObject.layer = 0;
+                Physics.IgnoreCollision(c.box, Mover, false);
+            }
+            if (On && !c.done && !c.body.isKinematic && c.body.linearVelocity.magnitude < .2f && new Vector2(c.t.position.x - Spot.x, c.t.position.z - Spot.z).magnitude < Near && Mathf.Abs(c.t.position.y - Spot.y) < 1.2f) Pays(c);
+        }
+        if (!shop) { stocked = false; for (int k = 0; k < slots.Length; k++) slots[k] = null; }
+        // all that was taken is gone again: nothing to bring
+        if (On && !all.Exists(c => c.moved && !c.done)) On = false;
+        Offer = Held == null && !player.Down && !M.Holds ? Find() : null;
+        Shine();
+    }
+    bool stocked;
+
+    void Pays(Crate c)
+    {
+        c.done = true;
+        Cash += Paid = Pay;
+        Since = 0;
+        order++;
+        if (Application.isPlaying) { PlayerPrefs.SetInt("orders", order); PlayerPrefs.SetInt("cash", Cash); PlayerPrefs.Save(); }
+        On = false;
+        if (all.Exists(o => o.moved && !o.done)) Order();
+    }
+
+    // where the next one goes: level open ground among the trees, a walk from the shop, never the same place twice running
+    void Order()
+    {
+        On = true;
+        for (int k = 0; ; k++)
+        {
+            var d = new Land.Dice(order, k, 31);
+            float a = d.One * 6.2831853f, far = d.In(45, 95);
+            Vector2 p = Land.Door + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * far;
+            if (k < 200 && !Open(p)) continue;
+            Spot = new Vector3(p.x, Land.H(p.x, p.y), p.y);
+            // a dollar for each metre
+            Pay = Mathf.RoundToInt(far / 5) * 5;
+            break;
+        }
+        if (light_) { if (Application.isPlaying) Destroy(light_.gameObject); else DestroyImmediate(light_.gameObject); light_ = null; }
+    }
+    static readonly List<Land.Spot> plots = new List<Land.Spot>();
+    static bool Open(Vector2 p)
+    {
+        Land.Near(p.x, p.y, 7, plots);
+        if (plots.Count > 0) return false;
+        float h = Land.H(p.x, p.y);
+        for (int i = 0; i < 8; i++) if (Mathf.Abs(Land.H(p.x + Mathf.Cos(i * .785f) * 1.4f, p.y + Mathf.Sin(i * .785f) * 1.4f) - h) > .32f) return false;
+        int x = Mathf.FloorToInt(p.x / Land.TreeCell), z = Mathf.FloorToInt(p.y / Land.TreeCell);
+        for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++) { var t = Land.TreeAt(x + i, z + j); if (t.here && (t.at - p).magnitude < 2.4f) return false; }
+        return true;
+    }
+
+    // ---- the light over the place: a ring lying on the ground and a tall soft column
+    void Shine()
+    {
+        if (On && !light_)
+        {
+            light_ = new GameObject("Drop", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 }.transform;
+            light_.position = Spot;
+            var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+            const int N = 64;
+            void Band(float r0, float y0, float a0, float r1, float y1, float a1, bool lies, float dims)
+            {
+                int s = v.Count;
+                for (int i = 0; i <= N; i++)
+                {
+                    float a = i * 6.2831853f / N, x = Mathf.Cos(a), z = Mathf.Sin(a);
+                    float G(float r) => lies ? Land.H(Spot.x + x * r, Spot.z + z * r) - Spot.y : 0;
+                    v.Add(new Vector3(x * r0, y0 + G(r0), z * r0)); v.Add(new Vector3(x * r1, y1 + G(r1), z * r1));
+                    c.Add(new Color(dims, 1, 1, a0)); c.Add(new Color(dims, 1, 1, a1));
+                    if (i < N) { int q = s + i * 2; t.AddRange(new[] { q, q + 1, q + 2, q + 1, q + 3, q + 2 }); }
+                }
+            }
+            Band(Near - .16f, .05f, 0, Near - .05f, .05f, 1, true, 0);
+            Band(Near - .05f, .05f, 1, Near + .02f, .05f, 0, true, 0);
+            Band(Near - .05f, 0, .34f, Near - .05f, 1.6f, .10f, true, 1);
+            Band(Near - .05f, 1.6f, .10f, Near - .05f, 22, 0, false, 1);
+            shape = new Mesh { name = "Drop" };
+            shape.SetVertices(v); shape.SetColors(c); shape.SetTriangles(t, 0);
+            shape.RecalculateBounds();
+            light_.GetComponent<MeshFilter>().sharedMesh = shape;
+            var r = light_.GetComponent<MeshRenderer>();
+            r.sharedMaterial = glow;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+        if (light_ && light_.gameObject.activeSelf != On) light_.gameObject.SetActive(On);
+    }
+
+    public float Away => new Vector2(Spot.x - player.transform.position.x, Spot.z - player.transform.position.z).magnitude;
+    // what his button does now, and over what
+    public string Hint(out Vector3 at)
+    {
+        at = Vector3.zero;
+        if (Offer != null) { at = Offer.t.position + Vector3.up * (Half + .16f); return "Pick up"; }
+        if (Held == null || M.Carrying != Moves.Carry.Hold || Cash > 0 && Away > Near) return null;
+        at = Held.t.position + Vector3.up * (Half + .16f);
+        return "Put down";
+    }
+    public void NoLadders() => M.Ladders(none);
+}

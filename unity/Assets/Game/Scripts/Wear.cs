@@ -50,8 +50,9 @@ public class Wear
     // through his face and body. That arm keeps 00's swing forward and back but not the turn inwards, and the elbow opens only
     // a little past here, so the axe stays low, beside him and pointing ahead.
     const float Bend = 30, Give = .12f, BackMost = -25, Out = 7;
-    public void Carry(Moves m)
+    public void Carry(Moves m, float w = 1)
     {
+        Quaternion a = arm[1].rotation, b = fore[1].rotation, c = hand[1].rotation;
         Quaternion torso = m.Turn(Moves.Torso), un = Quaternion.Inverse(torso);
         Vector3 u = un * m.Turn(Moves.UpperArm[1]) * Vector3.down, f = un * m.Turn(Moves.Forearm[1]) * Vector3.down;
         Quaternion Swung(float pitch, float side) => torso * Quaternion.AngleAxis(side, Vector3.forward) * Quaternion.AngleAxis(-pitch, Vector3.right);
@@ -61,6 +62,9 @@ public class Wear
         arm[1].rotation = Swung(up, Mathf.Max(Out, Mathf.Asin(Mathf.Clamp(u.x, -1, 1)) * Mathf.Rad2Deg)) * straight[arm[1]];
         fore[1].rotation = Swung(low, Out) * straight[fore[1]];
         hand[1].rotation = Swung(low, Out) * straight[hand[1]];
+        if (w >= 1) return;
+        Quaternion x = arm[1].rotation, y = fore[1].rotation, z = hand[1].rotation;
+        arm[1].rotation = Quaternion.Slerp(a, x, w); fore[1].rotation = Quaternion.Slerp(b, y, w); hand[1].rotation = Quaternion.Slerp(c, z, w);
     }
 
     public void Put(Moves m)

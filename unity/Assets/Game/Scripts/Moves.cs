@@ -17,6 +17,12 @@ public class Moves
     [DllImport(Lib)] static extern int axe_bite(IntPtr m);
     [DllImport(Lib)] static extern int axe_step(IntPtr m, float dt, float[] i, float[] o);
 
+    [DllImport(Lib)] static extern float axe_near(IntPtr m, float[] b, float half);
+    [DllImport(Lib)] static extern int axe_grab(IntPtr m, float[] b, float half, float mass);
+    [DllImport(Lib)] static extern int axe_let_go(IntPtr m);
+    [DllImport(Lib)] static extern int axe_box(IntPtr m, float[] b);
+    [DllImport(Lib)] static extern int axe_held(IntPtr m, float[] o);
+
     public const int Pelvis = 0, Torso = 1, Head = 2, Parts = 17;
     public static readonly int[] UpperArm = { 3, 6 }, Forearm = { 4, 7 }, Hand = { 5, 8 }, Thigh = { 9, 13 }, Shin = { 10, 14 }, Foot = { 11, 15 }, Toe = { 12, 16 };
     const int More = Parts * 7;
@@ -75,6 +81,35 @@ public class Moves
         i[(int)In.Told] = 1; i[(int)In.Right] = speed.z; i[(int)In.Ahead] = -speed.x; i[(int)In.Face] = Heading(yaw);
     }
 
+    // 00's carrying (things/biped/carry.rs): he stoops to a box, lifts it before him, holds it, and lets it go. The box is told and
+    // read as where it is, how it is turned, its speed and its turning speed (radians)
+    public enum Carry { None, Reach, Lift, Hold, Release }
+    public struct Load { public Vector3 at, speed, spin; public Quaternion turn; }
+    readonly float[] box = new float[13], held = new float[15];
+    void Tell(Load b)
+    {
+        box[0] = b.at.z; box[1] = -b.at.x; box[2] = b.at.y;
+        box[3] = b.turn.w; box[4] = -b.turn.z; box[5] = b.turn.x; box[6] = -b.turn.y;
+        box[7] = b.speed.z; box[8] = -b.speed.x; box[9] = b.speed.y;
+        box[10] = -b.spin.z; box[11] = b.spin.x; box[12] = -b.spin.y;
+    }
+    // how far past his front its near side is; false when it is out of his reach
+    public bool Near(Vector3 at, float half, out float gap)
+    {
+        box[0] = at.z; box[1] = -at.x; box[2] = at.y;
+        gap = axe_near(me, box, half);
+        return gap < 1e8f;
+    }
+    // 0 taken, 1 too heavy, 2 too big
+    public int Grab(Load b, float half, float mass) { Tell(b); int why = axe_grab(me, box, half, mass); axe_held(me, held); return why; }
+    public void Release() { axe_let_go(me); axe_held(me, held); }
+    public void Box(Load b) { Tell(b); axe_box(me, box); }
+    public Carry Carrying => (Carry)(int)held[0];
+    // both hands are full
+    public bool Laden => Carrying is Carry.Reach or Carry.Lift or Carry.Hold;
+    public float OnBox => held[1];
+    public Load Held => new Load { at = V(held[2], held[3], held[4]), turn = new Quaternion(held[7], -held[8], -held[6], held[5]), speed = V(held[9], held[10], held[11]), spin = new Vector3(held[13], -held[14], -held[12]) };
+
     // 00's overhand throw (anim/lob.rs) with the left hand, the free one: held it stays wound back, let go it throws
     public void Throw() => i[(int)In.Throw] = 2;
     public int ThrowStage => (int)More_(22);
@@ -86,6 +121,7 @@ public class Moves
         int was = ThrowStage;
         bool well = axe_step(me, dt, i, o) == 1;
         LetGo = ThrowStage == 3 && (was == 1 || was == 2);
+        axe_held(me, held);
         if (well || warned) return;
         warned = true;
         Debug.LogError("AXE 00's movement stopped");

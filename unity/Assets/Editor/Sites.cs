@@ -320,6 +320,14 @@ public static partial class Build
             Object.DestroyImmediate(f.gameObject);
         }
         if (count < 60) throw new Exception("the shop's doors were not found");
+        // the boxes to be delivered: two on the floor at the end of the counter and one on top of them
+        for (int k = 0; k < 3; k++)
+        {
+            var b = new GameObject("Stock" + k).transform;
+            b.SetParent(root, false);
+            b.localPosition = Place(k == 0 ? 6.24f : k == 1 ? 6.64f : 6.42f, k == 1 ? 12.50f : 12.45f) + Vector3.up * (k == 2 ? Delivery.Edge * 1.5f + .001f : Delivery.Half);
+            b.localRotation = Quaternion.Euler(0, k == 0 ? 13 : k == 1 ? 5 : 21, 0);
+        }
 
         // the side door has pictures of its own; it hangs at its right edge, seen from outside, and swings in
         var mine = o.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains("shop_side_")).ToArray();
@@ -399,6 +407,7 @@ public static partial class Build
         Leaves(root, o, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
         var s = root.gameObject.AddComponent<Site>();
         s.layers = Layers("shop_layers", fronts, -.45f);
+        s.shop = true;
 
         // the room as it stands in the forest, photographed all round for what is polished
         var spot = new List<Land.Spot>();

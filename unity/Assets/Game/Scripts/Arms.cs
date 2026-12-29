@@ -85,6 +85,20 @@ public class Arms
     }
     public Vector3 Palm => hands.Point(0, onBall.seat);
 
+    // both palms flat on the sides of the box he carries, where 00 has them: its hands are blocks, his have their own thickness
+    public void Press(Delivery.Crate c, float yaw, float w)
+    {
+        if (w <= 0) return;
+        Quaternion q = c.t.rotation * c.lie;
+        q *= Quaternion.AngleAxis(Mathf.Round(Mathf.DeltaAngle(q.eulerAngles.y, yaw) / 90) * 90, Vector3.up);
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 way = q * (i == 0 ? Vector3.left : Vector3.right);
+            float off = Vector3.Dot(c.t.position + way * Delivery.Half - hands.Palm(i), way);
+            hands.Nudge(i, way * (Mathf.Clamp(off, -.12f, .12f) * w));
+        }
+    }
+
     // the axe rides in the fist; the animation knows nothing of the palm
     public void Fist(bool armed)
     {

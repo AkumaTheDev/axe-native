@@ -155,7 +155,8 @@ public class Hud : MonoBehaviour
         float c = f.css;
         Pad(f);
         if (thumb is Vector2 at) StickAt(at, f.ui * c);
-        if (player.GunOut) Ammo(f, player.body.sim); else Trees(f);
+        if (!Job(f)) { if (player.GunOut) Ammo(f, player.body.sim); else Trees(f); }
+        if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
         if (updater.Label != "") Update(f);
@@ -212,7 +213,50 @@ public class Hud : MonoBehaviour
         if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Soft, Marks.Face.Mono, 0, 1);
     }
     void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + GunSim.Mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
-    void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), null, Marks.Ink);
+    void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), player.boxes.Cash > 0 ? "$ " + player.boxes.Cash : null, Marks.Ink);
+    // a box in his hands: how far to go and what it pays; put down there: what he got
+    bool Job(Frame f)
+    {
+        var b = player.boxes;
+        if (b.Since < 4) Corner(f, "Delivered", "+$" + b.Paid, "$ " + b.Cash, Marks.Ink);
+        else if (player.Laden && b.On) Corner(f, "Delivery", Mathf.RoundToInt(b.Away) + " m", "$ " + b.Pay, Marks.Ink);
+        else return false;
+        return true;
+    }
+
+    // over the box his button is for, what it does; and the way to the place, kept inside the screen
+    void Places(Frame f)
+    {
+        var lens = player.cam.GetComponent<Camera>();
+        var b = player.boxes;
+        float k = f.ui * f.css;
+        bool On(Vector3 at, out float x, out float y)
+        {
+            Vector3 v = lens.WorldToViewportPoint(at);
+            x = v.x; y = 1 - v.y;
+            return v.z > 0;
+        }
+        string does = b.Hint(out var over);
+        if (does != null && On(over, out float bx, out float by))
+        {
+            m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);
+            m.Ring(0, -22, 9, Marks.Ink, 1.5f);
+            m.Text("Y", 0, -21.5f, 11, Marks.Ink, Marks.Face.Strong, 0, 0, true);
+            m.Label(does, 0, 2, Marks.Ink, 0);
+        }
+        if (b.On && b.Away > 4)
+        {
+            bool ahead = On(b.Spot + Vector3.up * 1.9f, out float x, out float y);
+            if (!ahead) { x = 1 - x; y = 1; }
+            float side = 46 * f.ui / f.w, high = 46 * f.ui / f.h;
+            if (!ahead && x > side && x < 1 - side) x = x < .5f ? side : 1 - side;
+            x = Mathf.Clamp(x, side, 1 - side); y = Mathf.Clamp(y, high, .5f);
+            m.Pane(x * f.w * f.css, y * f.h * f.css, 1, 1, k);
+            m.Line(0, -7, 7, 0, 1.8f, Marks.Ink); m.Line(7, 0, 0, 7, 1.8f, Marks.Ink); m.Line(0, 7, -7, 0, 1.8f, Marks.Ink); m.Line(-7, 0, 0, -7, 1.8f, Marks.Ink);
+            m.Text(Mathf.RoundToInt(b.Away) + " m", 0, 24, 11, Marks.Ink, Marks.Face.MonoStrong, 0, 0);
+        }
+        m.Flat();
+    }
 
     // flight.view.ts: the jetpack's tank, only while he flies or some of it is gone
     void Tank(Frame f)

@@ -57,6 +57,8 @@ public class World : MonoBehaviour
     float inside;
 
     void Awake() { Main = this; }
+    // the dispensary, while he is anywhere near it
+    public Site Shop { get { foreach (var s in sites.Values) if (s && s.shop) return s; return null; } }
 
     // the whole round of him at once: at the start, and for the check pictures
     public void Fill(Vector3 at, Moves m)

@@ -12,6 +12,9 @@ public class Body : MonoBehaviour
     [System.NonSerialized] public GunSim sim = new GunSim();
     [System.NonSerialized] public bool armed;
     public World world;
+    // the box in his hands
+    [System.NonSerialized] public Delivery.Crate load;
+    bool laden;
     public Moves moves;
     Wear wear;
     public readonly Flight flight = new Flight();
@@ -120,14 +123,16 @@ public class Body : MonoBehaviour
         {
             wear.Put(moves);
             // his hands are for the wall, the ledge and the rungs: what he held hangs at his belt meanwhile
-            bool holds = moves.Holds;
-            if (!armed && arms.Free < .5f) wear.Carry(moves);
+            bool holds = moves.Holds || moves.Laden;
+            if (moves.Laden) laden = true; else if (arms.Free <= 0) laden = false;
+            if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
             feet.Plant(moves, dt);
             feet.Shade();
             arms.Aim(dt, armed && !holds, transform, look, sim, gun);
             arms.Stow(holds, dt);
             if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             arms.Lob(moves.ThrowStage, dt);
+            if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();

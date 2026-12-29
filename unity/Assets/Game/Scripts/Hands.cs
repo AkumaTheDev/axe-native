@@ -127,6 +127,15 @@ public class Hands
         d.hand.rotation = rot;
     }
 
+    // the skin of his palm, just behind the knuckles
+    public Vector3 Palm(int side) => Point(side, sides[side].map.Seat(0));
+    // the hand moved straight on by this much, turned as it is, the elbow out where it was
+    public void Nudge(int side, Vector3 by)
+    {
+        var d = sides[side];
+        Reach(side, d.hand.position + by, d.hand.rotation, (d.low.position - (d.up.position + d.hand.position) / 2).normalized, 1);
+    }
+
     // how far the wrist is bent off the forearm's line, for checks
     public float Bend(int side) { var d = sides[side]; return Vector3.Angle(d.hand.position - d.low.position, d.hand.rotation * d.f); }
     public float ArmLength(int side) { var d = sides[side]; return Vector3.Distance(d.up.position, d.low.position) + Vector3.Distance(d.low.position, d.hand.position); }

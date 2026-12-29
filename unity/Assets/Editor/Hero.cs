@@ -31,7 +31,7 @@ public static partial class Build
 
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater), typeof(Bombs)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater), typeof(Bombs), typeof(Delivery)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         // what trunks and big rocks meet; anything lower than its bottom he steps onto
         var mover = p.GetComponent<CapsuleCollider>();
@@ -106,6 +106,21 @@ public static partial class Build
         pl.bombs.plasma = Mat("plasma");
         pl.bombs.ball = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
         pl.bombs.sparks = Bits("Embers", null, "ember", .5f);
+        // the box he delivers: solid, as heavy as 00's cubes, and kept aside to be copied
+        var box = new GameObject("Carton", typeof(BoxCollider), typeof(Rigidbody));
+        Make("carton_0", box.transform, Vector3.zero);
+        var body3 = box.GetComponent<Rigidbody>();
+        body3.mass = Delivery.Mass;
+        body3.isKinematic = true;
+        body3.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        box.GetComponent<BoxCollider>().size = Vector3.one * Delivery.Edge;
+        Vector3 big = Whole(box).size;
+        if ((big - Vector3.one * Delivery.Edge).magnitude > .01f) throw new Exception("the box is not as big as it should be: " + big);
+        box.SetActive(false);
+        pl.boxes = p.GetComponent<Delivery>();
+        pl.boxes.player = pl;
+        pl.boxes.carton = box;
+        pl.boxes.glow = Mat("beacon");
         pl.chips = Bits("Chips", "Cube.fbx", "wood", 1.2f);
         Layer(p, 2);
     }

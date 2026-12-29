@@ -11,6 +11,7 @@ public class Player : MonoBehaviour
     public Body body;
     public Marker marker;
     public Bombs bombs;
+    public Delivery boxes;
     public World world;
     const float HardLanding = 7.6f, Rim = .9f;
     CapsuleCollider mover;
@@ -19,7 +20,9 @@ public class Player : MonoBehaviour
     float cooldown, down, falling;
     bool stoodUp;
     ChopTree target;
-    public bool GunOut => body.armed;
+    // with a box in his hands what he held hangs at his belt
+    public bool Laden => body.moves != null && body.moves.Laden;
+    public bool GunOut => body.armed && !Laden;
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -46,6 +49,7 @@ public class Player : MonoBehaviour
     {
         if (body.Down || cooldown > 0) return;
         bombs.Drop();
+        boxes.Drop();
         body.Fall(body.flight.across + Vector3.up * body.flight.up, jolt);
         cooldown = 3;
         Sfx.Thud(.6f);
@@ -73,6 +77,7 @@ public class Player : MonoBehaviour
         if (stoodUp) Rise();
         cooldown -= Time.deltaTime;
         bool down = body.Down;
+        boxes.Tick(Time.deltaTime);
         cam.Turn(GunOut && !down, hud.Aim);
         body.look = cam.Look;
         if (down)
@@ -84,7 +89,8 @@ public class Player : MonoBehaviour
             return;
         }
         var s = body.swing;
-        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds) { Hold(!GunOut); Sfx.Click(); }
+        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds
+        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold(!GunOut); Sfx.Click(); }
         if (hud.Pressed("B")) { Knock(transform.forward * (1.6f + body.flight.across.magnitude * .5f)); if (body.Down) return; }
         Move();
         if (body.Down) return;
@@ -101,7 +107,7 @@ public class Player : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         Vector2 stick = hud.Stick;
         bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && !m.Holds && hud.Held("fire"), 0);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && !Laden && !m.Holds && hud.Held("fire"), 0);
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {
@@ -112,14 +118,15 @@ public class Player : MonoBehaviour
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
         // held, the arm stays cocked; let go, it throws
-        if (bombs.Ready && !m.Holds && hud.Held("bomb")) m.Throw();
+        if (bombs.Ready && !m.Holds && !Laden && hud.Held("bomb")) m.Throw();
         // the ladders in reach; a trunk is one when he jumps at it
-        world.Ladders(m.At, f.Airborne);
+        if (Laden) boxes.NoLadders(); else world.Ladders(m.At, f.Airborne);
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
         Vector3 was = m.At;
         m.Step(dt);
         Keep(m, was);
+        boxes.Follow();
         f.Read(m);
         if (m.LetGo) bombs.Throw(Aimed());
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));

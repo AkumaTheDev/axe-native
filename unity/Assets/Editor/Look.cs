@@ -35,6 +35,7 @@ public static partial class Build
                 Vector3 was = him.moves.At;
                 him.moves.Step(beat);
                 shoved = who.Keep(him.moves, was);
+                who.boxes.Follow();
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
                 him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));

@@ -7,6 +7,7 @@ public class Site : MonoBehaviour
     // made by the editor (Sites.cs): for each layer: ceiling or not, how many across x and z, the corner, the heights
     public TextAsset layers;
     public float step = .1f;
+    public bool shop;
     // the foot of each ladder, and (x, z) the way out of it, y how high its top rung is
     public Vector3[] ladderFoot = new Vector3[0], ladderOut = new Vector3[0];
     public float[] rung = new float[0], first = new float[0];

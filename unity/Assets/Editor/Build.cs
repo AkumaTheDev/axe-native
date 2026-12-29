@@ -123,6 +123,7 @@ public static partial class Build
         }
         switch (key)
         {
+            case "beacon": m = New("Beacon"); break;
             case "wood": m = new Material(Shader.Find("Standard")) { color = new Color(.62f, .43f, .25f) }; m.SetFloat("_Glossiness", .15f); break;
             case "hair": m = New("Hair"); m.mainTexture = Must("hair"); break;
             case "eyes": case "mouth": m = New("Face"); m.mainTexture = Must(key); break;
