@@ -18,7 +18,7 @@ public static partial class Build
 
     // his skin that is inside the box he carries, but for his hands: the deepest (mm)
     static string deepest;
-    static float Into(Delivery.Crate c)
+    static float Into(Delivery.Crate c, bool arms = true)
     {
         var m = new Mesh();
         him.skin.BakeMesh(m, true);
@@ -30,6 +30,7 @@ public static partial class Build
         {
             var b = bones[w[i].boneIndex0];
             if (b == him.arms.Hands.Hand(0) || b == him.arms.Hands.Hand(1) || b.IsChildOf(him.arms.Hands.Hand(0)) || b.IsChildOf(him.arms.Hands.Hand(1))) continue;
+            if (!arms && b.name.Contains("_arm")) continue;
             Vector3 p = c.t.InverseTransformPoint(him.skin.transform.TransformPoint(v[i]));
             float deep = Delivery.Half - Mathf.Max(Mathf.Abs(p.x), Mathf.Max(Mathf.Abs(p.y), Mathf.Abs(p.z)));
             if (deep > worst) { worst = deep; deepest = b.name; }
@@ -120,7 +121,8 @@ public static partial class Build
             if (him.moves.Carrying != Moves.Carry.Hold) return;
             // while it is still coming round after him his hands follow it as far as they reach
             if (i > 45) palms = Mathf.Max(palms, Palms(top));
-            float now = Into(top);
+            // swung round fast it lags, as 00's does, and for a moment his arm is behind it; his body never is
+            float now = Into(top, i > 45);
             if (now > into + 4) { into = now; where = $"{deepest} at step {i}"; if (now > 32) Around("54-into", top); }
             walls = Mathf.Max(walls, Sunk(top));
             if (i == 60) Around("54-walk", top);

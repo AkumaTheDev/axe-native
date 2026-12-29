@@ -39,7 +39,7 @@ public static partial class Build
             }
             return null;
         }
-        void Look_(string name, Vector3 at, float side = 1) => Shot(name, him.transform.position + him.transform.rotation * new Vector3(1.3f * side, 1.55f, -.75f), at, 46, 1280, 592);
+        void Look_(string name, Vector3 at, float side = 1) => Shot(name, him.transform.position + him.transform.rotation * new Vector3(1.0f * side, 1.62f, .1f), at, 50, 1280, 592);
 
         // only woken, nothing may jump, tip or sink
         var still = Pick(false, 0);
@@ -73,7 +73,7 @@ public static partial class Build
             Look_("62-shot-after", mid);
             int gone = a.Count(p => p.under > 0 && At(p).y < start[p].y - .3f), moved = a.Count(p => p.under > 0 && Vector3.Distance(At(p), start[p]) > .08f);
             Debug.Log($"AXE shot at a tray: {hits} of 14 balls hit things, {moved} of {a.Length - 1} moved, {gone} fell off the table, furthest {a.Max(p => Vector3.Distance(At(p), start[p])):0.00} m");
-            Need(hits > 10 && moved > 3, "things on a table cannot be shot off");
+            Need(hits > 10 && moved > 3 && gone > 1, "things on a table cannot be shot off");
         }
 
         // struck off: both cuts of the axe
@@ -85,13 +85,16 @@ public static partial class Build
             Vector3 mid = At(b[0]);
             var start = b.ToDictionary(p => p, At);
             Weapon(false);
-            bool began = false, chop = false;
+            // the second time the button is held until the cut from the side has come too
+            bool sweep = false;
             int shots = 0;
-            for (int i = 0; i < 150; i++)
+            var last = Swing.Stage.Rest;
+            for (int i = 0; i < 190; i++)
             {
-                Play(1, 0, false, false, i < 6);
+                Play(1, 0, false, false, i < (cut == 0 ? 6 : 70) && !sweep);
                 var s = him.swing;
-                if (s.On && !began) { began = true; chop = s.chop; him.down = global::Loose.Aim(him.transform.position, him.transform.forward, s.chop ? .80f : .72f, out float d) ? d : 0; Debug.Log($"AXE cut tipped {him.down:0.0}"); }
+                if (s.stage == Swing.Stage.Wind && last != Swing.Stage.Wind) { sweep |= !s.chop; shots = 0; him.down = global::Loose.Aim(him.transform.position, him.transform.forward, s.chop ? .80f : .72f, out float d) ? d : 0; Debug.Log($"AXE cut tipped {him.down:0.0}, chop {s.chop}"); }
+                last = s.stage;
                 global::Loose.Cut(s, him.arms.AxeHead, him.transform.forward, beat);
                 Physics.Simulate(beat);
                 loose.Show();
@@ -101,7 +104,8 @@ public static partial class Build
             Run(90);
             Look_($"64-axe-after-{cut}", mid);
             int moved = b.Count(p => Vector3.Distance(At(p), start[p]) > .08f), gone = b.Count(p => At(p).y < start[p].y - .3f);
-            Debug.Log($"AXE axe ({(chop ? "chop" : "sweep")}) at a tray: {moved} of {b.Length} moved, {gone} fell off the table, furthest {b.Max(p => Vector3.Distance(At(p), start[p])):0.00} m");
+            Debug.Log($"AXE axe ({(sweep ? "chop and sweep" : "chop")}) at a tray: {moved} of {b.Length} moved, {gone} fell off the table, furthest {b.Max(p => Vector3.Distance(At(p), start[p])):0.00} m");
+            Need(sweep == (cut == 1), "the axe does not cut both ways");
             Need(moved > 1, "the axe does not strike things off a table");
         }
 

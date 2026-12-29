@@ -121,7 +121,7 @@ public class Loose : MonoBehaviour
     {
         var t = Of(c);
         if (!t) return false;
-        Push(t, at, (way + Vector3.up * .22f) * Mathf.Min(.36f / t.body.mass, 4.2f));
+        Push(t, at, (way + Vector3.up * .3f) * Mathf.Min(.5f / t.body.mass, 5));
         return true;
     }
 
@@ -157,13 +157,13 @@ public class Loose : MonoBehaviour
             Vector3 v = Vector3.ClampMagnitude((head - was) / dt, 6);
             if (v.magnitude > .8f)
             {
-                int n = Physics.OverlapCapsuleNonAlloc(was, head, .12f, near, Mask);
+                int n = Physics.OverlapCapsuleNonAlloc(was, head, .18f, near, Mask);
                 for (int i = 0; i < n; i++)
                 {
                     var t = Of(near[i]);
                     if (!t || !cut.Add(t)) continue;
                     // a cut from above throws them forward; heavy ones go less far
-                    Vector3 go = new Vector3(v.x, 0, v.z) * .55f + ahead * 1.1f + Vector3.up * (1.1f + v.magnitude * .12f);
+                    Vector3 go = new Vector3(v.x, 0, v.z) * .6f + ahead * 1.5f + Vector3.up * (1.2f + v.magnitude * .12f);
                     Push(t, head, go * Mathf.Lerp(1, .6f, t.body.mass / .4f));
                 }
             }
