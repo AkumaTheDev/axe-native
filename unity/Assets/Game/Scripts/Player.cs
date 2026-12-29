@@ -134,7 +134,10 @@ public class Player : MonoBehaviour
         Vector3 was = m.At;
         m.Step(dt);
         Keep(m, was);
-        boxes.Follow();
+        // nothing here lies under the open ground: should he ever be in it, he is put back on top
+        float top = Land.H(m.At.x, m.At.z);
+        if (m.At.y < top - .45f && !m.Holds) { boxes.Drop(); m.Place(new Vector3(m.At.x, top, m.At.z), m.Yaw); }
+        boxes.Follow(dt);
         f.Read(m);
         if (m.LetGo) bombs.Throw(Aimed());
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));

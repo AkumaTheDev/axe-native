@@ -15,7 +15,7 @@ public class Feet
     readonly Renderer[] shade = new Renderer[2];
     readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
     float drop;
-    const float Back = .05f, Length = .13f, Wide = .03f, Most = .035f, Steepest = 25;
+    const float Back = .05f, Length = .13f, Wide = .03f, Most = .035f, Steepest = 25, Hill = 52;
     // what he stands on and runs into; the things on the shop's tables give way instead (Loose.cs)
     public const int World = ~(1 << 2 | Loose.Mask);
 
@@ -51,11 +51,14 @@ public class Feet
             float w = Ik.Smooth(stands[i]);
             // how the ground lies under the shoe; an edge of a rock is no slope
             Vector3 along = Vector3.ProjectOnPlane(b - h, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, along) * Wide, n = Vector3.up;
+            bool hill = false;
             if (Ground(h, out var gh) && Ground(b + side, out var gr) && Ground(b - side, out var gl))
             {
                 Vector3 c = Vector3.Cross((gr.point + gl.point) / 2 - gh.point, gr.point - gl.point);
                 if (c.y < 0) c = -c;
-                if (Vector3.Angle(c, Vector3.up) < Steepest) n = c.normalized;
+                // the open ground may be steep: the shoe lies on all of it
+                hill = gh.collider.name == "Ground" && gr.collider.name == "Ground" && gl.collider.name == "Ground";
+                if (Vector3.Angle(c, Vector3.up) < (hill ? Hill : Steepest)) n = c.normalized;
             }
             normal[i] = Vector3.Slerp(normal[i], n, Ik.Ease(.04f, dt)).normalized;
             if (!m.Airborne)
@@ -64,7 +67,7 @@ public class Feet
                 Vector3 P(Vector3 p) => b + tilt * (p - b);
                 float gap = Mathf.Min(Gap(P(h)), Mathf.Min(Gap(b), Gap(P(t))));
                 // down only as far as it stands; up always, no shoe goes into the ground
-                float shift = gap > 1 ? 0 : gap > 0 ? -Mathf.Min(gap, Most) * w : Mathf.Min(-gap, Most);
+                float most = hill ? Most * 3 : Most, shift = gap > 1 ? 0 : gap > 0 ? -Mathf.Min(gap, most) * w : Mathf.Min(-gap, most);
                 goal[i] = P(a) + Vector3.up * shift;
                 turned[i] = tilt * foot[i].rotation;
             }
@@ -72,7 +75,7 @@ public class Feet
             low = Mathf.Max(low, Vector3.Distance(thigh[i].position, goal[i]) - Mathf.Max(leg * .996f, Vector3.Distance(thigh[i].position, a)));
         }
         // a leg that is too short for its slope takes the hips down a little
-        drop += (Mathf.Clamp(low, 0, Most) - drop) * Ik.Ease(.05f, dt);
+        drop += (Mathf.Clamp(low, 0, Most * 2) - drop) * Ik.Ease(.05f, dt);
         hips.position -= Vector3.up * drop;
         for (int i = 0; i < 2; i++)
         {

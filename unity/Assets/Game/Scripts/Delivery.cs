@@ -16,7 +16,7 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands, desk; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -42,13 +42,15 @@ public class Delivery : MonoBehaviour
     // ---- his button: true when it was for a box
     public bool Use()
     {
-        if (Held != null) { if (M.Laden) M.Release(); return true; }
+        if (Held != null) { if (setting <= 0 && M.Laden && !Sets()) M.Release(); return true; }
         var c = Find();
         if (c == null || M.Holds) return false;
         c.lie = Lying(c.t.rotation);
         if (M.Grab(new Moves.Load { at = c.t.position, turn = c.t.rotation * c.lie }, Half, Mass) != 0) return false;
         Held = c;
         Offer = null;
+        lift = lifting = setting = 0;
+        aside = Vector3.zero;
         c.slot = -1;
         c.moved = true;
         c.clear = false;
@@ -72,8 +74,6 @@ public class Delivery : MonoBehaviour
     public void Give(Crate c)
     {
         c.hands = false;
-        // taken from there it catches on the edge
-        c.desk = true;
         c.body.detectCollisions = true;
         c.body.isKinematic = false;
         c.body.linearVelocity = c.body.angularVelocity = Vector3.zero;
@@ -109,7 +109,7 @@ public class Delivery : MonoBehaviour
     }
 
     // ---- each time he has moved: the box in his hands
-    public void Follow()
+    public void Follow(float dt)
     {
         var c = Held;
         if (c == null) return;
@@ -132,19 +132,41 @@ public class Delivery : MonoBehaviour
                 b.speed -= way * Mathf.Min(0, Vector3.Dot(b.speed - M.Across, way));
                 hit = true;
             }
-            hit |= Stopped(c, ref b);
-            if (c.desk)
+            // coming up to a desk, a table or another box he raises it over that, and lowers it again behind it. 00 is not told: for it the
+            // box is where its hands hold it
+            Vector3 fore = Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward;
+            lift = Mathf.SmoothDamp(lift, Rise(b, fore, c.t.position), ref lifting, .09f, 4, dt);
+            Vector3 bare = b.at;
+            if (setting > 0)
             {
-                // it lies on the desk and slides after him: 00 is told of no more than its hands would bear, or it lets go. Its hands hold a
-                // box .49 of a leg before the hips and .13 above them, and bear .16 of a leg and half the box (measured with 00's own code)
-                Vector3 spot = M.Place(Moves.Pelvis) + Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward * (.49f * Body.Leg) + Vector3.up * (.13f * Body.Leg), late = b.at - spot;
-                // free of the desk, or left behind for good
-                if (late.magnitude < .06f || late.magnitude > .8f) c.desk = false;
-                var told = b;
-                told.at = spot + Vector3.ClampMagnitude(late, .15f);
-                if (hit) M.Box(told);
+                // over its place, then down on it
+                setting = Mathf.Min(1, setting + dt / .55f);
+                float over = Ik.Smooth(Mathf.Min(1, setting / .65f)), down = Ik.Smooth(Mathf.Clamp01((setting - .65f) / .35f));
+                Vector3 high = put + Vector3.up * .04f;
+                b.at = Vector3.Lerp(Vector3.Lerp(bare + Vector3.up * lift + aside, high, over), put, down);
+                b.turn = Quaternion.Slerp(b.turn, putTurn, over);
+                Vector3 off2 = put - me;
+                off2.y = 0;
+                // he walked off with it after all
+                if (off2.magnitude > .8f) { aside = b.at - bare - Vector3.up * lift; setting = 0; }
+                else if (setting >= 1)
+                {
+                    c.t.SetPositionAndRotation(put, putTurn * Quaternion.Inverse(c.lie));
+                    setting = 0;
+                    Free(c, Vector3.zero, Vector3.zero);
+                    M.Box(new Moves.Load { at = put, turn = putTurn });
+                    M.Release();
+                    return;
+                }
             }
-            else if (hit) M.Box(b);
+            else
+            {
+                aside *= Mathf.Exp(-dt / .08f);
+                Vector3 more = Vector3.up * lift + aside;
+                b.at += more;
+                hit |= Stopped(c, ref b);
+                if (hit) { var told = b; told.at -= more; M.Box(told); }
+            }
             c.t.SetPositionAndRotation(b.at, b.turn * Quaternion.Inverse(c.lie));
         }
         else if (stage != Moves.Carry.Reach)
@@ -167,12 +189,70 @@ public class Delivery : MonoBehaviour
     }
     CapsuleCollider Mover => mover ? mover : mover = player.GetComponent<CapsuleCollider>();
 
+    // how far it is raised, and what is left of a way aside; how far he is with setting it down, and where
+    float lift, lifting, setting;
+    Vector3 aside, put;
+    Quaternion putTurn;
+    public float Lift => lift;
+    const float Highest = 1.02f;
+    // the top of what stands under a box here, no higher than he reaches over his feet; false for nothing, a slope or somebody
+    bool Top(Vector3 at, Quaternion turn, float size, float level, out float top)
+    {
+        top = 0;
+        float feet = M.At.y;
+        int n = Physics.BoxCastNonAlloc(new Vector3(at.x, feet + Highest + Half * 2, at.z), new Vector3(size, .01f, size), Vector3.down, met, turn, Highest + Half * 2 - .2f, Feet.World, QueryTriggerInteraction.Ignore);
+        bool any = false;
+        for (int i = 0; i < n; i++)
+        {
+            var h = met[i];
+            if (h.distance <= 0 || h.normal.y < level || h.point.y > feet + Highest || h.collider.name == "Ground" || Person.Of(h.collider) != null) continue;
+            if (!any || h.point.y > top) top = h.point.y;
+            any = true;
+        }
+        return any;
+    }
+    static Quaternion Flat(Quaternion q) { Vector3 f = q * Vector3.forward; f.y = 0; return f.sqrMagnitude < 1e-4f ? Quaternion.identity : Quaternion.LookRotation(f); }
+    float Rise(Moves.Load b, Vector3 fore, Vector3 now)
+    {
+        float most = 0, far = .16f + Mathf.Clamp(Vector3.Dot(M.Across, fore), 0, 3) * .2f;
+        var turn = Flat(b.turn);
+        for (int i = 0; i < 5; i++)
+        {
+            // where it is, where 00 holds it, and the way ahead
+            Vector3 at = i == 0 ? now : b.at + fore * (far * (i - 1) / 3);
+            if (Top(at, turn, Half * .97f, .8f, out float top)) most = Mathf.Max(most, top + Half + .035f - b.at.y);
+        }
+        return Mathf.Min(most, .6f);
+    }
+    // a level place for it before him, held up at all four corners, with room for it
+    bool Sets()
+    {
+        if (M.Carrying != Moves.Carry.Hold) return false;
+        Vector3 me = M.At, fore = Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward;
+        var turn = Flat(M.Held.turn);
+        for (float far = .30f; far < .56f; far += .02f)
+        {
+            Vector3 at = me + fore * far;
+            if (!Top(at, turn, Half * .9f, .97f, out float top) || top < me.y + .22f) continue;
+            bool firm = true;
+            for (int i = 0; i < 4 && firm; i++) firm = Top(at + turn * new Vector3(i < 2 ? -.12f : .12f, 0, i % 2 == 0 ? -.12f : .12f), turn, .01f, .97f, out float corner) && Mathf.Abs(corner - top) < .02f;
+            at.y = top + Half + .003f;
+            if (!firm || Physics.CheckBox(at + Vector3.up * .01f, Vector3.one * (Half - .005f), turn, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+            put = at;
+            putTurn = turn;
+            setting = 1e-4f;
+            return true;
+        }
+        return false;
+    }
+
     // he fell: it falls too
     public void Drop()
     {
         if (Held == null) return;
         var b = M.Held;
         M.Release();
+        setting = 0;
         if (Held.body.isKinematic) Free(Held, b.speed, b.spin);
         Held = null;
         player.body.load = null;

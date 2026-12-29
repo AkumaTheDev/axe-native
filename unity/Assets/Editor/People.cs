@@ -199,6 +199,35 @@ public static partial class Build
         for (int i = 0; i < 90; i++) { if (i == 15) Shot("95-turn", W(2.6f, 1.6f, 10.9f), W(4.1f, .8f, 12), 58, 1280, 592); Turn(1, .7f, _ => { }); staff.Tick(beat); staff.Show(beat); if (him.moves.Carrying == Moves.Carry.Hold) held++; }
         Look("95-away");
         Need(him.moves.Carrying == Moves.Carry.Hold && held > 80, $"he loses the box he was handed ({him.moves.Carrying}, held {held} steps)");
+        // back to the desk with it: he raises it over the top, and his button sets it down there
+        void Both(int steps, float stick, Action<int> each = null) { for (int i = 0; i < steps; i++) { Turn(1, stick, _ => { }); staff.Tick(beat); staff.Show(beat); each?.Invoke(i); } }
+        Stand(W(3.0f, 0, 10.4f), to);
+        got.t.position = him.moves.At + Quaternion.Euler(0, to, 0) * new Vector3(0, Delivery.Half + .01f, .42f);
+        Physics.SyncTransforms();
+        Both(10, 0);
+        Need(d.Use(), "he cannot take the box from the floor again");
+        Both(80, 0);
+        float sunk = 0;
+        Both(130, .56f, i => { sunk = Mathf.Max(sunk, Sunk(got)); if (i == 40) Beside2("95-back-near"); });
+        void Beside2(string name) => Shot(name, him.moves.At + Quaternion.Euler(0, to, 0) * new Vector3(-1.7f, 1.15f, .35f), him.moves.At + Quaternion.Euler(0, to, 0) * new Vector3(0, .75f, .25f), 50, 960, 592);
+        Beside2("95-back-raised");
+        Debug.Log($"AXE at the desk with a box: raised by {d.Lift:0.00} m, {sunk:0} mm into anything at most, he is {him.moves.Carrying}");
+        Need(him.moves.Carrying == Moves.Carry.Hold && d.Lift > .15f, "he does not raise the box over the desk");
+        Need(sunk < 25, "the box goes into the desk");
+        Need(d.Use(), "he does not set the box down");
+        float hands = 0;
+        Both(33, 0, i => { if (i == 14 || i == 26) Beside2("95-back-down-" + i); if (i < 28) hands = Mathf.Max(hands, Palms(got)); });
+        Both(70, 0);
+        Beside2("95-back-lies");
+        on = desk.InverseTransformPoint(got.t.position);
+        Debug.Log($"AXE set down on the desk at {on}, hands off it by {hands:0} mm on the way, turned {Vector3.Angle(got.t.up, Vector3.up):0}, still {got.body.linearVelocity.magnitude:0.00} m/s, he is {him.moves.Carrying}");
+        Need(d.Held == null && Mathf.Abs(on.y - Staff.Top - Delivery.Half) < .02f && on.z > 12.07f, "the box does not stand on the desk");
+        // and away with it once more
+        Need(d.Use() && d.Held == got, "he cannot take it from the desk again");
+        Both(70, 0);
+        face = to + 180;
+        Both(90, .7f);
+        Need(him.moves.Carrying == Moves.Carry.Hold, "he loses the box he set down and took again");
         d.Drop();
         Run(200);
         // knocked over they get up and go back to their places

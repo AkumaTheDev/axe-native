@@ -35,7 +35,7 @@ public static partial class Build
                 Vector3 was = him.moves.At;
                 him.moves.Step(beat);
                 shoved = who.Keep(him.moves, was);
-                who.boxes.Follow();
+                who.boxes.Follow(beat);
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
                 him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
@@ -213,6 +213,7 @@ public static partial class Build
         if (parts.Length > 0)
         {
             if (parts.Contains("guns")) Guns();
+            if (parts.Contains("hills")) Hills();
             if (parts.Contains("desk")) Desk();
             Debug.Log("AXE looked only at " + string.Join(" and ", parts));
             return;
@@ -231,6 +232,7 @@ public static partial class Build
         Shot("09-floor", t.position + new Vector3(0, .9f, -1), t.position + new Vector3(1.2f, 0, 2.2f), 52, 1280, 592);
 
         // feet: every sole's gap to the real ground, standing about on slopes and in all moves
+        Hills();
         foreach (string clip in new[] { "stand", "walk", "jog", "sprint" })
         {
             float worst = 0, sum = 0, deep = 0, slide = 0;
