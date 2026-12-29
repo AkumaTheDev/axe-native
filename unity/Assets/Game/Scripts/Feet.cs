@@ -67,7 +67,7 @@ public class Feet
                 Vector3 P(Vector3 p) => b + tilt * (p - b);
                 float gap = Mathf.Min(Gap(P(h)), Mathf.Min(Gap(b), Gap(P(t))));
                 // down only as far as it stands; up always, no shoe goes into the ground
-                float most = hill ? Most * 3 : Most, shift = gap > 1 ? 0 : gap > 0 ? -Mathf.Min(gap, most) * w : Mathf.Min(-gap, most);
+                float most = hill ? Most * 3 : Most, shift = gap > 1 ? 0 : gap > 0 ? -Mathf.Min(gap, most) * w : Mathf.Min(-gap, hill ? .35f : Most);
                 goal[i] = P(a) + Vector3.up * shift;
                 turned[i] = tilt * foot[i].rotation;
             }

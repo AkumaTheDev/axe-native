@@ -57,6 +57,7 @@ public static partial class Build
                         // rocks and trunks he runs against say nothing about the hill
                         Vector3 toe = Ik.Find(him.model, k == 0 ? "toes.L" : "toes.R").position;
                         if (g > .9f || shoved || him.moves.Holds || Physics.OverlapSphere(toe, .3f, Feet.World, QueryTriggerInteraction.Ignore).Any(c => c.name != "Ground")) continue;
+                        if (-g > .08f && -g > shoe) Debug.Log($"AXE shoe {-g * 1000:0} mm in, bank {shot}, {how}, step {i}: airborne {him.moves.Airborne}, stage {him.moves.Stage}, planted {him.moves.Planted(k)}, under it {(Physics.Raycast(toe + Vector3.up * .4f, Vector3.down, out var what, 1.2f, Feet.World, QueryTriggerInteraction.Ignore) ? what.collider.name : "nothing")}, he is {(H(p.x, p.z) - p.y) * 1000:0} mm under");
                         shoe = Mathf.Max(shoe, -g);
                         if (him.moves.Planted(k) && !shoved) { high = Mathf.Max(high, g); sum += Mathf.Abs(g); n++; }
                     }
