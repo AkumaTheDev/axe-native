@@ -16,7 +16,7 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; public Vector3 away; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -50,7 +50,7 @@ public class Delivery : MonoBehaviour
         Held = c;
         Offer = null;
         lift = lifting = setting = 0;
-        aside = Vector3.zero;
+        aside = c.away = Vector3.zero;
         c.slot = -1;
         c.moved = true;
         c.clear = false;
@@ -143,18 +143,20 @@ public class Delivery : MonoBehaviour
                 setting = Mathf.Min(1, setting + dt / .55f);
                 float over = Ik.Smooth(Mathf.Min(1, setting / .65f)), down = Ik.Smooth(Mathf.Clamp01((setting - .65f) / .35f));
                 Vector3 high = put + Vector3.up * .04f;
-                b.at = Vector3.Lerp(Vector3.Lerp(bare + Vector3.up * lift + aside, high, over), put, down);
+                b.at = Vector3.Lerp(Vector3.Lerp(bare + Vector3.up * lift + fore * (lift * .5f) + aside, high, over), put, down);
                 b.turn = Quaternion.Slerp(b.turn, putTurn, over);
                 Vector3 off2 = put - me;
                 off2.y = 0;
                 // he walked off with it after all
-                if (off2.magnitude > .8f) { aside = b.at - bare - Vector3.up * lift; setting = 0; }
+                if (off2.magnitude > .8f) { aside = b.at - bare - Vector3.up * lift - fore * (lift * .5f); setting = 0; }
                 else if (setting >= 1)
                 {
                     c.t.SetPositionAndRotation(put, putTurn * Quaternion.Inverse(c.lie));
                     setting = 0;
                     Free(c, Vector3.zero, Vector3.zero);
                     M.Box(new Moves.Load { at = put, turn = putTurn });
+                    // until 00 has it there too
+                    c.away = put - M.Held.at;
                     M.Release();
                     return;
                 }
@@ -162,16 +164,32 @@ public class Delivery : MonoBehaviour
             else
             {
                 aside *= Mathf.Exp(-dt / .08f);
-                Vector3 more = Vector3.up * lift + aside;
+                // raised it is before his face: a little further off
+                Vector3 more = Vector3.up * lift + fore * (lift * .5f) + aside;
                 b.at += more;
                 hit |= Stopped(c, ref b);
-                if (hit) { var told = b; told.at -= more; M.Box(told); }
+                var told = b;
+                told.at -= more;
+                // 00 lets go of what is further from its hands than .16 of a leg and half the box for a third of a second (they hold it .49 of
+                // a leg before the hips and .13 above them, measured): what a desk keeps back it is not told, he pulls it after him
+                Vector3 spot = M.Place(Moves.Pelvis) + fore * (.49f * Body.Leg) + Vector3.up * (.13f * Body.Leg), late = told.at - spot;
+                if (stage == Moves.Carry.Hold && late.magnitude > .2f)
+                {
+                    told.at = spot + late.normalized * .2f;
+                    aside += late - late.normalized * .2f;
+                    hit = true;
+                    // left behind for good
+                    if (aside.magnitude > .8f) { M.Release(); aside = Vector3.zero; return; }
+                }
+                if (hit) M.Box(told);
             }
             c.t.SetPositionAndRotation(b.at, b.turn * Quaternion.Inverse(c.lie));
+            c.away = b.at - M.Held.at;
         }
         else if (stage != Moves.Carry.Reach)
         {
             if (c.body.isKinematic) Free(c, M.Held.speed, M.Held.spin);
+            c.away = Vector3.zero;
             if (stage == Moves.Carry.None) Held = null;
             else M.Box(new Moves.Load { at = c.t.position, turn = c.t.rotation * c.lie, speed = c.body.linearVelocity, spin = c.body.angularVelocity });
         }

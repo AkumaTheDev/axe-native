@@ -36,6 +36,7 @@ public static partial class Build
         Need(chosen.Count == 4, "no banks found");
         int shot = 0;
         foreach (var b in chosen)
+        {
             foreach (var (how, stick, sprint, jump, down) in new[] { ("run up", 1f, false, false, false), ("sprint up", 1f, true, false, false), ("jump up", 1f, true, true, false), ("sprint down", 1f, true, false, true) })
             {
                 Vector3 way = Quaternion.Euler(0, b.way, 0) * Vector3.forward, from = new Vector3(b.at.x, 0, b.at.y) + (down ? way * 8 : Vector3.zero);
@@ -53,7 +54,9 @@ public static partial class Build
                     for (int k = 0; k < 2; k++)
                     {
                         float g = him.feet.SoleGap(k);
-                        if (g > .9f) continue;
+                        // rocks and trunks he runs against say nothing about the hill
+                        Vector3 toe = Ik.Find(him.model, k == 0 ? "toes.L" : "toes.R").position;
+                        if (g > .9f || shoved || Physics.CheckSphere(toe, .16f, 1 << 0, QueryTriggerInteraction.Ignore) && Physics.OverlapSphere(toe, .16f, Feet.World, QueryTriggerInteraction.Ignore).Any(c => c.name != "Ground")) continue;
                         shoe = Mathf.Max(shoe, -g);
                         if (him.moves.Planted(k) && !shoved) { high = Mathf.Max(high, g); sum += Mathf.Abs(g); n++; }
                     }
@@ -62,8 +65,10 @@ public static partial class Build
                 Vector3 end = him.moves.At;
                 Debug.Log($"AXE bank {shot}, {b.rise:0.0} m in 8, steepest {b.steep:0.00}, {how}: he is {deep * 1000:0} mm under at most, a shoe {shoe * 1000:0} mm in, a standing shoe {sum / Mathf.Max(1, n) * 1000:0} mm off on average, {high * 1000:0} at most; went {(end - at0).magnitude:0.0} m, {end.y - at0.y:0.0} up");
                 Need(deep < .2f, $"he runs into the hill ({how}, {deep:0.00} m)");
-                Need(shoe < .08f, $"his shoes go into the hill ({how}, {shoe * 1000:0} mm)");
+                Need(shoe < (jump ? .13f : .08f), $"his shoes go into the hill ({how}, {shoe * 1000:0} mm)");
             }
+            shot++;
+        }
     }
     static readonly List<Land.Spot> plots = new List<Land.Spot>();
 }

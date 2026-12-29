@@ -114,6 +114,8 @@ public class Arms
     public void Press(Delivery.Crate c, float yaw, float w)
     {
         if (w <= 0) return;
+        // raised over a desk his hands go with it
+        if (c.away.sqrMagnitude > 1e-6f) for (int i = 0; i < 2; i++) hands.Nudge(i, c.away * w);
         Quaternion q = c.t.rotation * c.lie;
         q *= Quaternion.AngleAxis(Mathf.Round(Mathf.DeltaAngle(q.eulerAngles.y, yaw) / 90) * 90, Vector3.up);
         for (int i = 0; i < 2; i++)
