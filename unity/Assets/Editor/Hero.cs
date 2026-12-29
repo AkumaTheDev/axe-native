@@ -98,6 +98,7 @@ public static partial class Build
         f.hud = hud;
         f.body = body;
         hud.marks = Load<Shader>("Shaders/Mark.shader");
+        hud.weapons = Tex("hud_weapons");
         hud.medium = Load<Font>("Fonts/Roboto-Medium.ttf");
         hud.strong = Load<Font>("Fonts/Roboto-Bold.ttf");
         hud.mono = Load<Font>("Fonts/DroidSansMono.ttf");

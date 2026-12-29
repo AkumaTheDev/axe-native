@@ -131,6 +131,19 @@ public class Marks
         }
         GL.End();
     }
+    // a drawing from a sheet (only its alpha counts), its middle at x, y, with the same soft dark edge as the letters
+    public void Icon(Texture tex, Rect cell, float x, float y, float size, Color c)
+    {
+        float e = size * .022f, h = size / 2;
+        void One(float ox, float oy, Color tone)
+        {
+            Start(tone, 3, 0, 0, tex);
+            Point(x + ox - h, y + oy - h, cell.xMin, cell.yMax); Point(x + ox + h, y + oy - h, cell.xMax, cell.yMax); Point(x + ox + h, y + oy + h, cell.xMax, cell.yMin); Point(x + ox - h, y + oy + h, cell.xMin, cell.yMin);
+            GL.End();
+        }
+        for (int a = 0; a < 4; a++) One(Mathf.Cos(a * 1.5708f + .785f) * e, Mathf.Sin(a * 1.5708f + .785f) * e, new Color(.02f, .03f, .03f, c.a * .30f));
+        One(0, 0, c);
+    }
     void Put(float x, float y, Vector2 uv) => Point(x, y, uv.x, uv.y);
 
     // 00's instrument label: small capitals, spaced

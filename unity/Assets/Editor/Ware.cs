@@ -193,11 +193,19 @@ public static partial class Build
         foreach (var (name, x, z, lid) in new[] { ("the roof", 4.6f, -3.2f, 5.7f), ("the office's ceiling", 3.6f, 7.8f, 2.5f) })
         {
             Stand(W(x, .02f, z), Yaw(0));
+            Play(40);
             float high = 0;
             Go(240, 0, false, i => i < 4 || i > 9, i => high = Mathf.Max(high, Mine().y));
-            Debug.Log($"AXE under {name} he flies {high:0.00} m up");
+            Debug.Log($"AXE under {name} he flies {high:0.00} m up:{road}");
             Need(high > .3f && high < lid - 1, "he flies through " + name);
         }
+
+        Stand(0, 0, 0);
+        Play(40);
+        float open = 0, floor = t.position.y;
+        Go(240, 0, false, i => i < 4 || i > 9, i => open = Mathf.Max(open, t.position.y - floor));
+        Debug.Log($"AXE the same outside takes him {open:0.0} m up:{road}");
+        Need(open > 6, "he does not fly outside");
 
         // what one sees
         Doors(1);

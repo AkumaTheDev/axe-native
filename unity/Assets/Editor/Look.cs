@@ -183,6 +183,26 @@ public static partial class Build
     }
     static void Close(string name, Vector3 at, float x, float y, float z, float fov = 24) => Shot(name, at + him.transform.rotation * new Vector3(x, y, z), at, fov, 480, 444);
 
+    // the attack button with each thing he can hold
+    static void Button()
+    {
+        Stand(0, 0, 0);
+        Play(20);
+        string[] what = { "axe", "marker", "rifle", "rocket", "fists" };
+        for (int k = 0; k < 5; k++)
+        {
+            him.bare = k == 4;
+            him.Take(k == 0 || k == 4 ? -1 : k - 1);
+            him.axe.GetComponent<Renderer>().enabled = k == 0;
+            Play(30);
+            Need(who.Weapon == k, "the attack button shows the wrong weapon for " + what[k]);
+            Screen("30-button-" + what[k], k == 2 ? new[] { "fire" } : new string[0], null, Vector2.zero);
+        }
+        him.bare = false;
+        Weapon(false);
+        Play(20);
+    }
+
     static void Weapon(bool gun)
     {
         him.Take(gun ? 0 : -1);
@@ -216,6 +236,7 @@ public static partial class Build
             if (parts.Contains("hills")) Hills();
             if (parts.Contains("desk")) Desk();
             if (parts.Contains("ware")) Stored();
+            if (parts.Contains("button")) Button();
             Debug.Log("AXE looked only at " + string.Join(" and ", parts));
             return;
         }
@@ -231,6 +252,8 @@ public static partial class Build
         Shot("07-tops-close", t.position + new Vector3(0, 9, -2), t.position + new Vector3(4, 10.5f, 14), 45, 1280, 592);
         Shot("08-above", t.position + new Vector3(0, 16.5f, -6), t.position + new Vector3(0, 12, 20), 52, 1280, 592);
         Shot("09-floor", t.position + new Vector3(0, .9f, -1), t.position + new Vector3(1.2f, 0, 2.2f), 52, 1280, 592);
+
+        Button();
 
         // feet: every sole's gap to the real ground, standing about on slopes and in all moves
         Hills();

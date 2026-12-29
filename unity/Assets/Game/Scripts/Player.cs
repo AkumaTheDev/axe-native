@@ -30,6 +30,8 @@ public class Player : MonoBehaviour
     public bool Bare => body.bare && !Laden;
     enum Holds { Axe, Marker, Rifle, Rocket, Fists }
     Holds holds;
+    // which of them he has in his hands, for the button that uses it
+    public int Weapon => (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
     public bool Down => body.Down;
 
     void Awake() { Main = this; }

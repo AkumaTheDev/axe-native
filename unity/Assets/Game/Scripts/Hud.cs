@@ -11,6 +11,8 @@ public class Hud : MonoBehaviour
     public Updater updater;
     public Shader marks;
     public Font medium, strong, mono;
+    // what he can hold, in Player's order, four to a row (blender/icons.py)
+    public Texture2D weapons;
     [System.NonSerialized] public int wood;
     public Vector2 Stick { get; private set; }
     // how far the look moved, in screen points
@@ -190,7 +192,13 @@ public class Hud : MonoBehaviour
             }
         }
         m.Pane(f.fire.x * f.css, f.fire.y * f.css, Fire, Fire, f.k * f.css);
-        m.Disc(Fire / 2, Fire / 2, Fire * .42f, Held("fire") ? Marks.Ink : Marks.Dim);
+        // FIRE is a glass circle with what he would strike or shoot with in it, as the owner's Axe shows it on its weapon button
+        bool fire = Held("fire");
+        float size = fire ? .95f : 1, mid = Fire / 2, round = Fire * .46f * size;
+        m.Disc(mid, mid, round, new Color(1, 1, 1, fire ? .24f : .10f));
+        m.Ring(mid, mid, round, fire ? Marks.Ink : Marks.Dim, fire ? 2.4f : 1.5f);
+        int w_ = player.Weapon;
+        m.Icon(weapons, new Rect(w_ % 4 / 4f, w_ < 4 ? .5f : 0, .25f, .5f), mid, mid, Fire * .60f * size, player.Laden ? Marks.Fade(Marks.Dim, .4f) : Marks.Ink);
     }
 
     // drawn where the thumb came down: a ring and a square nub
