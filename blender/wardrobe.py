@@ -198,6 +198,9 @@ def named(w):
 for P in got.values(): P.w=[named(w) for w in P.w]
 made=[]
 for k,P in got.items():
+    if P.part is not None:
+        # Unity numbers the parts in the order it meets them
+        q=np.argsort(P.part,kind='stable');P.f=P.f[q];P.uv=P.uv[q];P.n=P.n[q];P.part=[P.part[i] for i in q]
     used=np.unique(P.f);new=-np.ones(len(P.v),int);new[used]=np.arange(len(used));me=D.meshes.new('wear__'+k);me.from_pydata([tuple(v) for v in P.v[used]],[],[tuple(int(a) for a in t) for t in new[P.f]])
     if len(me.polygons)!=len(P.f): raise SystemExit('W lost triangles in '+k)
     if P.part is not None:

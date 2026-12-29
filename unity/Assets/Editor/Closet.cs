@@ -42,13 +42,15 @@ public static partial class Build
         w.own = hung["own"];
         w.own.sharedMaterials = new[] { Mat("body") };
         w.brows = hung["brows"];
-        if (w.own.sharedMesh.subMeshCount != Wardrobe.OwnZones.Length || w.own.sharedMesh.GetIndexCount(Array.IndexOf(Wardrobe.OwnZones, Wardrobe.Shirt)) != 666 * 3) throw new Exception("his own body has other parts than expected");
+        string Counts(SkinnedMeshRenderer r) => string.Join(" ", Enumerable.Range(0, r.sharedMesh.subMeshCount).Select(i => r.sharedMesh.GetIndexCount(i) / 3));
+        // as many triangles in each part as blender/wardrobe.py says
+        if (Counts(w.own) != "1106 17 72 644 8 74 48 64 666 484 328 580") throw new Exception("his own body has other parts than expected: " + Counts(w.own));
+        foreach (var h in hung.Where(h => h.Key.StartsWith("body"))) if (Counts(h.Value) != "1134 410 122 136 644 314 74 80 280") throw new Exception(h.Key + " has other zones than expected: " + Counts(h.Value));
 
         var all = new List<Wardrobe.Piece>();
         void Add(Wardrobe.Slot slot, string key, string says, string mesh = null, string look = "wear_sheet", params int[] covers)
         {
             var on = mesh == null ? null : hung[mesh];
-            if (slot == Wardrobe.Slot.Skin && on && on.sharedMesh.subMeshCount != Wardrobe.BodyZones.Length) throw new Exception(mesh + " has other zones than expected");
             all.Add(new Wardrobe.Piece { slot = slot, key = key, says = says, on = on, look = on ? Mat(look) : null, covers = covers });
         }
         const int T = Wardrobe.Trunk, U = Wardrobe.UpperSleeve, L = Wardrobe.LowerSleeve, H = Wardrobe.Thigh, K = Wardrobe.Knee, S = Wardrobe.Shin;
