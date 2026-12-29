@@ -7,6 +7,7 @@ Shader "Axe/Prop"
         [Normal] _BumpMap ("Normal", 2D) = "bump" {}
         _RoughTex ("Rough", 2D) = "white" {}
         _Bump ("Normal strength", Float) = 1
+        _Screen ("Screens give light (blue of Rough)", Float) = 0
     }
     SubShader
     {
@@ -17,13 +18,16 @@ Shader "Axe/Prop"
         #pragma target 3.0
         sampler2D _MainTex, _BumpMap, _RoughTex;
         fixed4 _Color;
-        half _Bump;
+        half _Bump, _Screen;
         struct Input { float2 uv_MainTex; };
         void surf (Input i, inout SurfaceOutputStandard o)
         {
-            o.Albedo = tex2D(_MainTex, i.uv_MainTex).rgb * _Color.rgb;
+            fixed3 c = tex2D(_MainTex, i.uv_MainTex).rgb, r = tex2D(_RoughTex, i.uv_MainTex).rgb;
+            half lit = saturate(_Screen) * r.b;
+            o.Albedo = c * _Color.rgb * (1 - lit * .9);
+            o.Emission = c * (r.b * _Screen);
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, i.uv_MainTex), _Bump);
-            o.Smoothness = (1 - tex2D(_RoughTex, i.uv_MainTex).g) * .8;
+            o.Smoothness = (1 - r.g) * .8;
         }
         ENDCG
     }

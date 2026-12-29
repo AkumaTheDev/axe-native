@@ -58,7 +58,7 @@ public class Import : AssetPostprocessor
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = !assetPath.EndsWith("/sky.png");
         t.anisoLevel = 4;
-        t.maxTextureSize = rough ? 512 : fir || splat || light || pic ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : fir || splat || light || pic || assetPath.EndsWith("/seats_diff.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light;
         t.mipMapsPreserveCoverage = cut;

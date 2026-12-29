@@ -38,17 +38,15 @@ for r in range(6):
     if r==5:
         for x0,x1 in((.08,.15),(.15,.22),(.22,.29),(.29,.65),(.65,.72),(.72,.79),(.79,.92)): rect(x0+.004,y+.006,x1-.004,y+.072,(.085,.087,.093),.55,1)
 rect(.33,.66,.67,.94,(.235,.245,.262),.30,-.4)
-# the screen: the till, only plain bars and panels, no words
-def bar(x0,y0,x1,y1,col): C[int(256+y0*256):int(256+y1*256),int(512+x0*512):int(512+x1*512)]=col
-bar(.03,.05,.97,.95,(.90,.95,.97));bar(.03,.05,.97,.17,(.03,.62,.72));bar(.05,.22,.30,.90,(.80,.88,.91))
-for k in range(5): bar(.07,.27+k*.12,.28,.33+k*.12,(.45,.62,.68) if k else (.03,.62,.72))
-for j in range(2):
-    for i in range(4): bar(.34+i*.155,.24+j*.34,.47+i*.155,.52+j*.34,(1,1,1));bar(.36+i*.155,.27+j*.34,.45+i*.155,.42+j*.34,[(.03,.62,.72),(.12,.30,.55),(.35,.72,.50),(.55,.80,.86)][(i+j)%4])
+# the screen: the owner's choice, https://flipgo.tv/discover/ as it looked on 2026-12-29 (source/flipgo.png, 963 x 461); the picture is twice as fine for it
+C=np.repeat(np.repeat(C,2,0),2,1);im=bpy.data.images.load(R+'source/flipgo.png');w,h=im.size;assert (w,h)==(963,461);p=np.array(im.pixels[:]).reshape(h,w,4)[::-1,:,:3];C[512:1024,1024:2048]=p[3,3];C[538:538+h,1055:1055+w]=p
+# what gives light itself is told in the blue of the roughness
+GL=np.zeros((S,S));GL[256:512,512:1024]=1
 def jpg(n,q):
-    im=bpy.data.images.new(n,S,S);im.colorspace_settings.name='Non-Color';p=np.ones((S,S,4),np.float32);p[...,:3]=np.clip(q,0,1);im.pixels.foreach_set(p[::-1].ravel());im.filepath_raw=G+'Textures/'+n+'.jpg';im.file_format='JPEG';bpy.context.scene.render.image_settings.quality=92;im.save();return im
+    im=bpy.data.images.new(n,q.shape[1],q.shape[0]);im.colorspace_settings.name='Non-Color';p=np.ones((*q.shape[:2],4),np.float32);p[...,:3]=np.clip(q,0,1);im.pixels.foreach_set(p[::-1].ravel());im.filepath_raw=G+'Textures/'+n+'.jpg';im.file_format='JPEG';bpy.context.scene.render.image_settings.quality=92;im.save();return im
 dx=(np.roll(H,-1,1)-np.roll(H,1,1))/2;dy=(np.roll(H,-1,0)-np.roll(H,1,0))/2;N=np.stack([-dx*.5,dy*.5,np.ones_like(H)],2);N/=np.linalg.norm(N,axis=2,keepdims=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-I=[jpg('seats_diff',C),jpg('seats_nor',N*.5+.5),jpg('seats_rough',np.repeat(RO[...,None],3,2))]
+I=[jpg('seats_diff',C),jpg('seats_nor',N*.5+.5),jpg('seats_rough',np.stack([RO,RO,GL],2))]
 # ---- the shapes
 class Shape:
     def __init__(s): s.b=bmesh.new();s.uv=s.b.loops.layers.uv.new('UVMap')
