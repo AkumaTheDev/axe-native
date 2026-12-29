@@ -17,7 +17,7 @@ def cell(i,j,w=1,h=1): return slice(j*256,(j+h)*256),slice(i*256,(i+w)*256)
 def fill(at,col,rough,grain=0,bump=0,s=1.2):
     a,b=at;h,w=a.stop-a.start,b.stop-b.start;n=noise(256,s);n=np.tile(n,(h//256,w//256));C[a,b]=np.array(col)*(1+grain*n[...,None]);H[a,b]=n*bump;RO[a,b]=rough+.03*n
 TURQ,CLOTH,LEATHER,METAL,PLASTIC,ALU,LID,KEYS,SCREEN=(0,0),(1,0),(2,0),(3,0),(0,1),(1,1),(0,2),(2,2),(2,1)
-fill(cell(*TURQ),(.03,.68,.74),.42,.012,.05,3);fill(cell(*CLOTH),(.045,.047,.052),.95,.22,.5,.9);fill(cell(*LEATHER),(.050,.050,.054),.52,.10,.55,2.2)
+fill(cell(*TURQ),(.02,.74,.90),.42,.012,.05,3);fill(cell(*CLOTH),(.045,.047,.052),.95,.22,.5,.9);fill(cell(*LEATHER),(.050,.050,.054),.52,.10,.55,2.2)
 fill(cell(*METAL),(.34,.35,.37),.30,.02,.02);fill(cell(*PLASTIC),(.055,.056,.060),.62,.06,.12);fill(cell(*ALU),(.27,.28,.30),.42,.025,.06,.8);fill(cell(0,2,2,2),(.27,.28,.30),.42,.025,.06,.8)
 fill(cell(2,2,2,2),(.27,.28,.30),.42,.025,.06,.8);fill(cell(2,1,2,1),(.012,.013,.016),.25)
 # the melting face on the lid (the owner's own logo), white, as large as the maker's mark would be
@@ -100,7 +100,7 @@ def tub():
     # the black bowl: a stuffed lip, the sides going down, the round cushion
     for r,dz in((.312,0),(.306,.012),(.290,.018),(.270,.010),(.252,-.02)): inner.append([P(t,r,rim(t)+dz) for t in T])
     for f in(.35,.7,1): inner.append([P(t,.252-.026*f,(rim(t)-.02)*(1-f)+.262*f) for t in T])
-    s.grid(inner,CLOTH,(8,3));cu=[[P(t,r,z) for t in T] for r,z in((.226,.262),(.228,.282),(.214,.303),(.16,.316),(.08,.320))];V=s.grid(cu,CLOTH,(8,2));s.cap(V[-1],CLOTH);return s.out('tub__seats')
+    s.grid(inner,CLOTH,(8,3));cu=[[P(t,r,z) for t in T] for r,z in((.226,.262),(.228,.282),(.214,.303),(.16,.316),(.08,.320))];V=s.grid(cu,CLOTH,(8,2));s.cap(V[-1],CLOTH);bmesh.ops.scale(s.b,vec=(1.14,1.14,1.10),verts=s.b.verts);return s.out('tub__seats')
 def chair():
     s=Shape()
     for k in range(5):

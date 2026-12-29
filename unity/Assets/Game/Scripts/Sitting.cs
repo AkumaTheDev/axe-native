@@ -71,7 +71,7 @@ public partial class Person
         hips.position += seat * s + from * (1 - s) + Vector3.up * (.09f * Mathf.Sin(s * Mathf.PI));
         for (int i = 0; i < 2; i++)
         {
-            Vector3 ankle = c + f * .205f + r * (i == 0 ? -.082f : .082f) + Vector3.up * (Ring + rest[foot[i]].GetColumn(3).y);
+            Vector3 ankle = c + f * .08f + r * (i == 0 ? -.082f : .082f) + Vector3.up * (Ring + rest[foot[i]].GetColumn(3).y);
             Ik.TwoBone(thigh[i], shin[i], foot[i], ankle, f + Vector3.up * .6f, s);
             foot[i].rotation = Quaternion.Slerp(foot[i].rotation, transform.rotation * rest[foot[i]].rotation, s);
             toe[i].rotation = Quaternion.Slerp(toe[i].rotation, transform.rotation * rest[toe[i]].rotation, s);

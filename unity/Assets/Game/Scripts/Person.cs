@@ -217,7 +217,7 @@ public partial class Person : MonoBehaviour
             y = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             // what is behind him he does not turn his head off for
             y = Mathf.Abs(y) > 120 ? 0 : Mathf.Clamp(y, -62, 62);
-            p = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -20, 26);
+            p = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -20, chair ? 4 : 26);
         }
         side = Mathf.Lerp(side, y, Ik.Ease(.16f, dt));
         up = Mathf.Lerp(up, p - lean * .7f, Ik.Ease(.16f, dt));

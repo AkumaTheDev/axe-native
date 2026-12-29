@@ -10,7 +10,7 @@ public class Staff : MonoBehaviour
     public float[] posts;
     // who has a chair sits in it at a laptop; the others stand, and serve
     public Transform[] chairs, laptops;
-    public const float Sit = 13.21f, Beside = .43f;
+    public const float Sit = 13.23f, Beside = .43f;
     public const float Top = .75f, Post = 13.15f, Lane = 13.8f, PileX = 5.35f, PileZ = 14.42f, Front = 12.07f;
     const float Pick = PileZ - .43f, Gap = 6.3f, Handed = 12.27f, First = 12.72f, Leave = 11.65f;
     const float Awake = 45;
@@ -51,7 +51,8 @@ public class Staff : MonoBehaviour
         {
             var p = people[i];
             if (p.Down) { lay[i] = true; continue; }
-            if (lay[i]) { lay[i] = false; Home(p, i); }
+            // (who comes back another day is in his chair already)
+            if (lay[i]) { lay[i] = false; if (!chairs[i] || new Vector2(p.At.x - chairs[i].position.x, p.At.z - chairs[i].position.z).magnitude > .02f) Home(p, i); }
             if (chairs[i] && !p.Sits && p.There)
             {
                 Vector3 to = L(p.At) - L(chairs[i].position);

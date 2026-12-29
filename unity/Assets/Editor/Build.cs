@@ -177,6 +177,7 @@ public static partial class Build
                 m.SetTexture("_BumpMap", Must(key + "_nor"));
                 if (!leaf) m.SetTexture("_RoughTex", Must(key + "_rough"));
                 if (key == "bark") m.color = new Color(.80f, .76f, .73f);
+                if (key == "seats") m.color = new Color(1.25f, 1.32f, 1.42f);
                 if (key == "carton") m.color = new Color(1.16f, 1.22f, 1.30f);
                 if (key == "grass_medium_01") m.color = new Color(1.25f, 1.3f, .95f);
                 break;
