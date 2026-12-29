@@ -9,6 +9,7 @@ public class Hud : MonoBehaviour
 {
     public Player player;
     public Updater updater;
+    public Account account;
     public Shader marks;
     public Font medium, strong, mono;
     // what he can hold, in Player's order, four to a row (blender/icons.py)
@@ -18,7 +19,7 @@ public class Hud : MonoBehaviour
     // how far the look moved, in screen points
     public Vector2 Look { get; private set; }
     public bool Aim => player.GunOut && (aimLatched || Held("aim"));
-    public bool Any => down.Count > (down.Contains("update") ? 1 : 0);
+    public bool Any => down.Count > (down.Contains("update") ? 1 : 0) + (down.Contains("account") ? 1 : 0);
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
@@ -73,12 +74,17 @@ public class Hud : MonoBehaviour
     const float OfferW = 250, OfferH = 36;
     static Rect Offer(Frame f) => new Rect(f.w / 2 - OfferW / 2, f.top + 14, OfferW, OfferH);
 
+    // the account's, top left, in the same row
+    const float DoorW = 210;
+    static Rect Door(Frame f) => new Rect(f.left + 24, f.top + 14, DoorW, OfferH);
+
     // the nearest mark whose reach covers the finger
     string Under(Vector2 p)
     {
         Frame f = Now;
         p = new Vector2(p.x, Screen.height - p.y) / f.css;
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
+        if (account.Label != "" && Door(f).Contains(p)) return "account";
         if (new Rect(f.fire, Vector2.one * (Fire * f.k)).Contains(p)) return "fire";
         Vector2 q = (p - f.cluster) / f.k;
         string best = null;
@@ -115,6 +121,7 @@ public class Hud : MonoBehaviour
             f.last = t.position;
         }
         if (Pressed("update")) updater.Tap();
+        if (Pressed("account")) account.Tap();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
         hitShown = player.marker.Landed ? .28f : Mathf.Max(0, hitShown - Time.unscaledDeltaTime);
@@ -160,7 +167,8 @@ public class Hud : MonoBehaviour
         if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
-        if (updater.Label != "") Update(f);
+        if (updater.Label != "") Row(f, Offer(f), updater.Label, updater.Share, Held("update"));
+        if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
         m.End();
         GL.sRGBWrite = srgb;
     }
@@ -281,18 +289,17 @@ public class Hud : MonoBehaviour
     }
 
     // in the way 00 draws a row that is waiting for you: a dark rail and a thin line round it
-    void Update(Frame f)
+    void Row(Frame f, Rect o, string says, float share, bool held)
     {
-        Rect o = Offer(f);
-        bool held = Held("update");
+        float w = o.width;
         m.Pane(o.x * f.css, o.y * f.css, o.width, o.height, f.css);
-        m.Bar(0, 0, OfferW, OfferH, Marks.Fade(Marks.Rail, held ? .95f : .82f));
-        m.Bar(0, OfferH - 3, OfferW * Mathf.Clamp01(updater.Share), 3, Marks.Ink);
+        m.Bar(0, 0, w, OfferH, Marks.Fade(Marks.Rail, held ? .95f : .82f));
+        m.Bar(0, OfferH - 3, w * Mathf.Clamp01(share), 3, Marks.Ink);
         float t = held ? 2 : 1;
-        m.Bar(0, 0, OfferW, t, Marks.Ink); m.Bar(0, OfferH - t, OfferW, t, Marks.Ink); m.Bar(0, t, t, OfferH - 2 * t, Marks.Ink); m.Bar(OfferW - t, t, t, OfferH - 2 * t, Marks.Ink);
+        m.Bar(0, 0, w, t, Marks.Ink); m.Bar(0, OfferH - t, w, t, Marks.Ink); m.Bar(0, t, t, OfferH - 2 * t, Marks.Ink); m.Bar(w - t, t, t, OfferH - 2 * t, Marks.Ink);
         // long messages are set smaller
-        float size = Mathf.Min(11, 11 * 23f / updater.Label.Length);
-        m.Text(updater.Label, OfferW / 2, OfferH / 2, size, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+        float size = Mathf.Min(11, 11 * 23f / says.Length * w / OfferW);
+        m.Text(says, w / 2, OfferH / 2, size, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
     }
 
     // crosshair.view.ts: the brackets stand exactly as wide as the next ball may stray, with a mark when one lands

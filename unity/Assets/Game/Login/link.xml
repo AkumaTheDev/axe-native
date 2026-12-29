@@ -1,0 +1,6 @@
+<linker>
+  <!-- the login reads and writes its messages by looking at these from the inside; nothing of them may be cut away -->
+  <assembly fullname="Privy.SDK.Runtime" preserve="all"/>
+  <assembly fullname="Org.Webpki.JsonCanonicalizer" preserve="all"/>
+  <assembly fullname="unity-webview" preserve="all"/>
+</linker>
