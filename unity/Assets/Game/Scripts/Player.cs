@@ -14,7 +14,7 @@ public class Player : MonoBehaviour
     public Delivery boxes;
     public World world;
     // a fall from this high (m) takes him off his feet; any less he lands on them, as 00 does
-    public const float HighFall = 12;
+    public const float HighFall = 18;
     const float Rim = .9f;
     CapsuleCollider mover;
     SphereCollider shoe;

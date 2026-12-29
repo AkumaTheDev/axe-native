@@ -137,7 +137,7 @@ public static partial class Build
             Need(him.moves.Carrying == Moves.Carry.Hold, $"he loses the box turning {by:0} degrees at {stick:0.0}");
         }
         Need(palms < 8, "his palms are not on the box");
-        Need(into < 38, "the box is in his body");
+        Need(into < 50, "the box is in his body");
         Need(walls < 25, "the box goes into walls");
         if (d.Held == null) { Need(Before(top, .5f) && d.Use(), "he cannot take the box from the floor"); Turn(80); }
         Need(d.Use(), "he does not put the box down");

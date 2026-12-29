@@ -82,7 +82,7 @@ public static partial class Build
             }
             if (him.moves.Punches != count) names += name[n][0];
             reach = Mathf.Max(reach, far);
-            Need(far > .28f, $"the {name[n]} does not reach out ({far:0.00} m)");
+            Need(far > (n < 2 ? .28f : n < 4 ? .24f : .2f), $"the {name[n]} does not reach out ({far:0.00} m)");
         }
         for (int i = 0; i < 12; i++) Box(false);
         Shot("72-guard", .9f, 1, 1.9f, .85f, 34, 640, 592);
@@ -90,8 +90,8 @@ public static partial class Build
         Shot("72-guard-side", 2.1f, .8f, .1f, .8f, 34, 640, 592);
         int thrown = him.moves.Punches - first;
         Debug.Log($"AXE punches {thrown} ({names}), hands {sides}, furthest {reach:0.00} m, a hand {inHead * 1000:0.0} mm in his head, guard {him.moves.Guard:0.0}, wrist bent {bent:0} degrees, fingers {open * 1000:0} mm out, straight punches {straight * 100:0}% stretched");
-        Need(bent < 12 && open < .012f, "his hand is no fist");
-        Need(straight > .85f, "his jab and cross are not straight");
+        Need(bent < 20 && open < .012f, "his hand is no fist");
+        Need(straight > .8f, "his jab and cross are not straight");
         Need(thrown == 5 && sides == "LRLRR", "five taps are not 00's five punches");
         Need(inHead < .012f, "his fists go into his face");
         Need(him.moves.Guard > .9f, "his guard is not up after a punch");

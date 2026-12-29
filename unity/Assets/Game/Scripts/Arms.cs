@@ -139,7 +139,7 @@ public class Arms
         {
             Transform up = hands.Shoulder(i);
             Vector3 way = Vector3.ProjectOnPlane(hands.Palm(i) - up.position, Vector3.up);
-            float k = Ik.Smooth(Mathf.InverseLerp(.62f, .92f, hands.Stretch(i))) * guard;
+            float k = Ik.Smooth(Mathf.InverseLerp(.55f, .8f, hands.Stretch(i))) * guard;
             if (k > 0 && way.sqrMagnitude > 1e-4f)
             {
                 Vector3 across = Vector3.Cross(Vector3.up, way.normalized);
@@ -152,12 +152,12 @@ public class Arms
                 }
                 Ik.Turn(up, across, need * k);
             }
-            for (int n = 0; n < 2; n++)
+            for (int n = 0; n < 4; n++)
             {
+                if (guard > 0) hands.Lock(i, Ik.Smooth(guard));
                 float deep = InHead(hands.Palm(i), Knuckles, out var out_);
                 if (deep > 0) hands.Nudge(i, out_ * deep);
             }
-            if (guard > 0) hands.Lock(i, Ik.Smooth(guard));
         }
     }
     public Vector3 Elbow(int side) => hands.Elbow(side);

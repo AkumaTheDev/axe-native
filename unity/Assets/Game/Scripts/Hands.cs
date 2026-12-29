@@ -145,10 +145,24 @@ public class Hands
         var d = sides[side];
         var o = Take(side, new[] { HandMap.Bar.Of(d.map.Seat(.017f), Vector3.up, Vector3.right, .017f, .017f, .017f, .2f, .2f) });
         float[] curl = { 84, 96, 62 };
-        var keep = new Quaternion[12];
+        var keep = new Quaternion[15];
+        for (int k = 12; k < 15; k++) { keep[k] = d.fingers[k].localRotation; d.fingers[k].localRotation = d.straight[k]; }
         for (int k = 0; k < 12; k++) { keep[k] = d.fingers[k].localRotation; d.fingers[k].localRotation = d.straight[k]; }
         for (int k = 0; k < 12; k++) Ik.Turn(d.fingers[k], d.hand.rotation * d.t, -curl[k % 3] * d.turn);
-        for (int k = 0; k < 12; k++) { o.fingers[k] = d.fingers[k].localRotation; d.fingers[k].localRotation = keep[k]; }
+        // the thumb's end comes to lie on the middle finger, outside the rolled fingers; each of its joints bends as far as one can
+        Transform[] b = d.fingers;
+        Vector3 off = (b[1].position - b[0].position).normalized, to = (b[4].position + b[5].position) / 2 + off * .022f;
+        float[] most = { 55, 60, 75 };
+        Vector3 tip = Quaternion.Inverse(b[14].rotation) * (b[14].position - b[13].position) * .8f;
+        for (int n = 0; n < 24; n++)
+            for (int k = 14; k > 11; k--)
+            {
+                Vector3 end = b[14].position + b[14].rotation * tip;
+                b[k].rotation = Quaternion.FromToRotation(end - b[k].position, to - b[k].position) * b[k].rotation;
+                b[k].localRotation = Quaternion.RotateTowards(d.straight[k], b[k].localRotation, most[k - 12]);
+            }
+        Debug.Log($"AXE fist {side}: the thumb's last joint is {Vector3.Distance(b[14].position, to) * 1000:0} mm from the finger it lies on");
+        for (int k = 0; k < 15; k++) { o.fingers[k] = b[k].localRotation; b[k].localRotation = keep[k]; }
         return o;
     }
     // how far the arm is stretched, 1: straight
