@@ -465,20 +465,31 @@ public class World : MonoBehaviour
         stir.Tick(who, Time.deltaTime);
         if (Camera.main) Draw(Camera.main);
     }
-    // where the nearest plant of these kinds stands
-    public bool Nearest(Vector3 at, int kind, int many, out Vector3 found)
+    // near here, the plant of these kinds with the most of them round it, and no trunk, rock or wall in the way
+    public bool Thick(Vector3 at, int kind, int many, out Vector3 found)
     {
-        float least = float.MaxValue;
+        int most = 0;
         found = at;
+        var all = new List<Vector3>();
+        var stop = new List<Vector2>();
         foreach (var s in squares.Values)
-            foreach (var it in s.items)
-            {
-                if (it.kind < kind || it.kind >= kind + many) continue;
-                Vector3 p = it.m.GetColumn(3);
-                float d = (p - at).sqrMagnitude;
-                if (d < least) { least = d; found = p; }
-            }
-        return least < float.MaxValue;
+        {
+            foreach (var it in s.items) if (it.kind >= kind && it.kind < kind + many) all.Add(it.m.GetColumn(3));
+            foreach (var t in s.trees) stop.Add(t.at);
+            foreach (var it in s.hard) stop.Add(new Vector2(it.m.m03, it.m.m23));
+        }
+        foreach (var p in all)
+        {
+            if ((p - at).sqrMagnitude > 400) continue;
+            var q = new Vector2(p.x, p.z);
+            plots.Clear();
+            Land.Near(p.x, p.z, 3.5f, plots);
+            if (plots.Count > 0 || stop.Exists(t => (t - q).sqrMagnitude < 9)) continue;
+            int n = 0;
+            foreach (var o in all) if ((o - p).sqrMagnitude < .8f) n++;
+            if (n > most) { most = n; found = p; }
+        }
+        return most > 0;
     }
 
     // how far the mist lets one see, and what is drawn: farther from high up, where the mist lies below

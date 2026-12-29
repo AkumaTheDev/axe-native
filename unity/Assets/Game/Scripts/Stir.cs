@@ -31,7 +31,15 @@ public class Stir
     public Vector2 Lean(Vector3 p) => lean[Of(Cells(p.x), Cells(p.z))];
     public Vector2 Pressed(Vector3 p) => rest[Of(Cells(p.x), Cells(p.z))];
     public Vector3 Off(Vector3 p) => off[Of(Cells(p.x), Cells(p.z))];
-    public float Restless { get { float m = 0; for (int i = 0; i < N * N; i++) m = Mathf.Max(m, lean[i].magnitude + off[i].magnitude); return m; } }
+    // how far anything is still bent that lies farther than this from there
+    public float Restless(Vector3 from, float past)
+    {
+        float m = 0;
+        for (int z = cz - N / 2; z < cz + N / 2; z++)
+            for (int x = cx - N / 2; x < cx + N / 2; x++)
+                if (new Vector2((x + .5f) * Cell - from.x, (z + .5f) * Cell - from.z).sqrMagnitude > past * past) { int i = Of(x, z); m = Mathf.Max(m, lean[i].magnitude + off[i].magnitude); }
+        return m;
+    }
 
     void Centre(Vector3 at)
     {
