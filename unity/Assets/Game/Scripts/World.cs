@@ -11,7 +11,7 @@ public class World : MonoBehaviour
     public static World Main;
     public Greens greens;
     public GameObject[] trees;
-    public GameObject shop, fort, lookout;
+    public GameObject shop, fort, lookout, ware;
     public Material ground;
     public ParticleSystem spores;
     public Transform who;
@@ -58,6 +58,7 @@ public class World : MonoBehaviour
 
     void Awake() { Main = this; }
     // the dispensary, while he is anywhere near it
+    public Site Ware { get { foreach (var s in sites.Values) if (s && s.ware) return s; return null; } }
     public Site Shop { get { foreach (var s in sites.Values) if (s && s.shop) return s; return null; } }
 
     // the whole round of him at once: at the start, and for the check pictures
@@ -120,7 +121,7 @@ public class World : MonoBehaviour
 
     void Build(Land.Spot s)
     {
-        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Shop ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
+        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Shop || s.place == Land.Place.Warehouse ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
     }
@@ -174,7 +175,7 @@ public class World : MonoBehaviour
         {
             foreach (var p in plots)
             {
-                float o = Land.Out(p, x, z); if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
+                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse) { if (o <= margin) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
             }
             return 0;
         }
@@ -464,7 +465,7 @@ public class World : MonoBehaviour
         Vector3 eye = cam.transform.position;
         float up = eye.y - Land.H(eye.x, eye.z), thin = Mathf.SmoothStep(0, 1, (up - 9) / 26);
         bool indoors = false;
-        foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5) indoors = true;
+        foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5 || s.place == Land.Place.Warehouse && Land.Out(s, eye.x, eye.z) <= 0 && eye.z < s.at.y + Land.Front && up < 5.7f) indoors = true;
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
         float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0056f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
         RenderSettings.fogDensity = fog;

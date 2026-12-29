@@ -143,7 +143,7 @@ public class Staff : MonoBehaviour
                 waiting = asks ? waiting + dt : 0;
                 if (waiting < .7f) return;
                 Delivery.Crate best = null;
-                foreach (var c in boxes.all) if (c.slot >= 3 && (best == null || c.t.position.y > best.t.position.y)) best = c;
+                foreach (var c in boxes.all) if (c.slot >= 3 && c.slot < Delivery.Six && (best == null || c.t.position.y > best.t.position.y)) best = c;
                 var who = Closest(at.x);
                 if (best == null || !who || !who.There) return;
                 crate = best;

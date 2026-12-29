@@ -250,6 +250,8 @@ public static partial class Build
         Served(World.Main.Shop.transform);
         Shut(door);
 
+        Stored();
+
         // the fort: along its wall, up its ladder, hanging from its walk
         var fort = Find(Land.Place.Fort, new Vector2(58, 6));
         Stand(In(fort, 1.44f, 0, 12.9f), fort.turn + 180);

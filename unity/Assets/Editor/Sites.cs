@@ -368,9 +368,11 @@ public static partial class Build
 
     // What stands on the tables (blender/loose.py): each thing gets a body and a shape of its own, asleep and unseen, and all of them
     // together are drawn as one mesh a material until something is hit (Loose.cs).
-    static void Things(Transform root, Vector3 middle, float square)
+    static void Things(Transform root, Vector3 middle, float square, string model = "shop_loose", int least_ = 150, int trays = 25, (Vector3 at, Quaternion turn)[] laptops = null)
     {
-        var o = Make("shop_loose", root, Vector3.zero, square);
+        bool shop = model == "shop_loose";
+        string own_ = shop ? "" : model + "_";
+        var o = Make(model, root, Vector3.zero, square);
         o.transform.position -= middle;
         var on = new GameObject("Loose").transform;
         on.SetParent(root, false);
@@ -432,7 +434,7 @@ public static partial class Build
             for (int i = 0; i < sub.Count; i++) mine.SetTriangles(sub[i], i);
             mine.RecalculateTangents();
             mine.RecalculateBounds();
-            AssetDatabase.CreateAsset(mine, $"{Out}thing_{g.Key}.asset");
+            AssetDatabase.CreateAsset(mine, $"{Out}{own_}thing_{g.Key}.asset");
             t.GetComponent<MeshFilter>().sharedMesh = mine;
             var r_ = t.GetComponent<MeshRenderer>();
             r_.sharedMaterials = parts.Select(p => p.f.GetComponent<Renderer>().sharedMaterial).ToArray();
@@ -450,10 +452,10 @@ public static partial class Build
                 for (int e = -1; e < 2; e += 2) { Box(c + Vector3.right * (e * (s.x - Rim) / 2), new Vector3(Rim, s.y, s.z)); Box(c + Vector3.forward * (e * (s.z - Rim) / 2), new Vector3(s.x - Rim * 2, s.y, Rim)); }
                 floor[tray] = at.y - s.y / 2;
             }
-            else if (kind == "box") Box(c, s);
+            else if (kind == "box" || kind == "parcel" || kind == "pack" || kind == "phone") Box(c, s);
             else { var x = t.AddComponent<MeshCollider>(); x.convex = true; x.sharedMesh = mine; }
             var body = t.GetComponent<Rigidbody>();
-            body.mass = kind == "tray" ? .4f : kind == "jar" ? .16f : kind == "tub" ? .09f : kind == "box" ? .10f : .05f;
+            body.mass = kind == "tray" ? .4f : kind == "jar" ? .16f : kind == "tub" ? .09f : kind == "box" ? .10f : kind == "parcel" ? 1.2f : kind == "open" ? .4f : kind == "tech" ? .7f : kind == "pack" ? .2f : kind == "phone" ? .12f : .05f;
             body.linearDamping = .05f; body.angularDamping = kind == "weed" ? 3 : 1.2f;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             body.isKinematic = true;
@@ -474,11 +476,12 @@ public static partial class Build
             piece.sheet = sheet.ToArray(); piece.start = start.ToArray(); piece.count = count.ToArray();
             all.Add(piece);
         }
-        Laptops(root, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle, on, loose, all, feet.v, feet.uv, feet.t);
+        Func<float, float, float, Vector3> place = (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle;
+        Laptops(root, laptops ?? desks.Select(d => (Straight(place, d.x, d.y, .7505f), Facing(place, d.turn))).ToArray(), on, loose, all, feet.v, feet.uv, feet.t);
         Object.DestroyImmediate(o);
         MeshFilter Sheet(string name, Mesh m, Material mat)
         {
-            AssetDatabase.CreateAsset(m, $"{Out}{name}.asset");
+            AssetDatabase.CreateAsset(m, $"{Out}{own_}{name}.asset");
             var x = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 };
             x.transform.SetParent(on, false);
             x.GetComponent<MeshFilter>().sharedMesh = m;
@@ -503,8 +506,8 @@ public static partial class Build
         sheets.Last().GetComponent<Renderer>().receiveShadows = false;
         foreach (var p in all) p.sheet = p.sheet.Select(k => k < 0 ? sheets.Count - 1 : k).ToArray();
         loose.all = all.ToArray(); loose.sheets = sheets.ToArray();
-        Debug.Log($"AXE things on the tables: {all.Count} on {floor.Count} trays, {kinds.Count} materials, {big.Sum(b => b.t.Count) / 3} triangles");
-        if (all.Count < 150 || floor.Count != 25) throw new Exception("the things on the shop's tables were not found");
+        Debug.Log($"AXE things on the tables: {all.Count} on {all.Select(p => p.tray).Distinct().Count()} trays, {kinds.Count} materials, {big.Sum(b => b.t.Count) / 3} triangles");
+        if (all.Count < least_ || (shop ? floor.Count : all.Select(p => p.tray).Distinct().Count()) != trays) throw new Exception("the things on the tables were not found: " + model);
     }
 
     static GameObject Shop()

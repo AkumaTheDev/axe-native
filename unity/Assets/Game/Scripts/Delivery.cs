@@ -308,30 +308,36 @@ public class Delivery : MonoBehaviour
     }
 
     // ---- the shop's stock, the lying boxes and the pay
-    readonly Transform[] slots = new Transform[6];
+    // the first six are the shop's, the others the warehouse's
+    public const int Six = 6;
+    readonly Transform[] slots = new Transform[Six + 4];
+    readonly bool[] stocked = new bool[2];
     public void Tick(float dt)
     {
         Since += dt;
         Vector3 me = player.transform.position;
         Site shop = player.world.Shop;
-        if (shop && !slots[0]) for (int k = 0; k < slots.Length; k++) slots[k] = shop.transform.Find("Stock" + k);
+        Site ware = player.world.Ware;
+        bool Here(int slot) => slot < Six ? shop : ware;
+        if (shop && !slots[0]) for (int k = 0; k < Six; k++) slots[k] = shop.transform.Find("Stock" + k);
+        if (ware && !slots[Six]) for (int k = Six; k < slots.Length; k++) slots[k] = ware.transform.Find("Stock" + (k - Six));
         for (int k = 0; k < slots.Length; k++)
         {
             if (!slots[k] || all.Exists(c => c.slot == k)) continue;
             // a new one is only put there while he is not looking on
-            if (stocked && (slots[k].position - me).magnitude < Fresh) continue;
+            if (stocked[k < Six ? 0 : 1] && (slots[k].position - me).magnitude < Fresh) continue;
             var o = Instantiate(carton, slots[k].position, slots[k].rotation, player.world.transform);
             o.name = "Box";
             o.SetActive(true);
             all.Add(new Crate { t = o.transform, body = o.GetComponent<Rigidbody>(), box = o.GetComponent<BoxCollider>(), slot = k });
         }
-        if (slots[0]) stocked = true;
+        for (int w = 0; w < 2; w++) if (slots[w * Six]) stocked[w] = true;
         for (int i = all.Count - 1; i >= 0; i--)
         {
             var c = all[i];
             if (c == Held || c.hands && shop) continue;
             float far = (c.t.position - me).magnitude;
-            if (c.slot >= 0 || c.hands ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
+            if (c.slot >= 0 ? !Here(c.slot) : c.hands ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
             if (c.slot >= 0) continue;
             // the ground far from him is not solid
             if (c.body.isKinematic != far > Frozen) c.body.isKinematic = far > Frozen;
@@ -349,13 +355,12 @@ public class Delivery : MonoBehaviour
             }
             if (On && !c.done && !c.body.isKinematic && c.body.linearVelocity.magnitude < .2f && new Vector2(c.t.position.x - Spot.x, c.t.position.z - Spot.z).magnitude < Near && Mathf.Abs(c.t.position.y - Spot.y) < 1.2f) Pays(c);
         }
-        if (!shop) { stocked = false; for (int k = 0; k < slots.Length; k++) slots[k] = null; }
+        for (int k = 0; k < slots.Length; k++) if (!Here(k)) { stocked[k < Six ? 0 : 1] = false; slots[k] = null; }
         // all that was taken is gone again: nothing to bring
         if (On && !all.Exists(c => c.moved && !c.done)) On = false;
         Offer = Held == null && !player.Down && !M.Holds ? Find() : null;
         Shine();
     }
-    bool stocked;
 
     void Pays(Crate c)
     {

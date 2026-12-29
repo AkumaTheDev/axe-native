@@ -215,6 +215,7 @@ public static partial class Build
             if (parts.Contains("guns")) Guns();
             if (parts.Contains("hills")) Hills();
             if (parts.Contains("desk")) Desk();
+            if (parts.Contains("ware")) Stored();
             Debug.Log("AXE looked only at " + string.Join(" and ", parts));
             return;
         }

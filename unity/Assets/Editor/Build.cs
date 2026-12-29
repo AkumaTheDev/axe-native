@@ -162,6 +162,7 @@ public static partial class Build
                 if (key.StartsWith("pier")) m.SetFloat("_Moss", .6f);
                 break;
             case string shop when shop.StartsWith("shop_"): m = ShopMat(key); break;
+            case string ware when ware.StartsWith("ware_"): m = WareMat(key); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.mainTexture = Must("sky"); m.SetColor("_Mist", Mist); break;
             case "ground":

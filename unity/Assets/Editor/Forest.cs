@@ -116,6 +116,7 @@ public static partial class Build
         w.lookout = Lookout();
         w.fort = Fort();
         w.shop = Shop();
+        w.ware = Warehouse();
         w.spores = Bits("Spores", null, "spore", -.004f);
         w.spores.transform.SetParent(world, false);
         var main = w.spores.main;

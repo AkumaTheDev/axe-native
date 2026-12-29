@@ -100,11 +100,13 @@ public static partial class Build
     }
 
     // the laptops lie on the desk as loosely as the trays (Loose.cs)
-    static void Laptops(Transform root, Func<float, float, float, Vector3> at, Transform on, global::Loose loose, List<global::Loose.Piece> all, List<Vector3> feet, List<Vector2> uv, List<int> tris)
+    static readonly (float x, float y, float turn)[] desks = { (2.86f, LaptopY, 0f), (4.56f, LaptopY, 0f), (1.66f, 13.41f, -90f) };
+    static Mesh lapMesh, lapLid;
+    static Material lapMat;
+    static void Laptops(Transform root, (Vector3 at, Quaternion turn)[] spots, Transform on, global::Loose loose, List<global::Loose.Piece> all, List<Vector3> feet, List<Vector2> uv, List<int> tris)
     {
-        var spots = new (float x, float y, float turn)[] { (2.86f, LaptopY, 0f), (4.56f, LaptopY, 0f), (1.66f, 13.41f, -90f) };
-        Mesh mesh = null, lid = null;
-        Material mat = null;
+        Mesh mesh = lapMesh, lid = lapLid;
+        Material mat = lapMat;
         for (int i = 0; i < spots.Length; i++)
         {
             if (!mesh)
@@ -129,11 +131,12 @@ public static partial class Build
                 lid.SetTriangles(new[] { 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5 }, 0);
                 AssetDatabase.CreateAsset(lid, Out + "laptop_lid.asset");
                 UnityEngine.Object.DestroyImmediate(o.gameObject);
+                (lapMesh, lapLid, lapMat) = (mesh, lid, mat);
             }
             var t = new GameObject("Laptop" + i, typeof(MeshFilter), typeof(MeshRenderer), typeof(Rigidbody), typeof(Thing)) { layer = global::Loose.Layer };
             t.transform.SetParent(on, false);
-            t.transform.localPosition = Straight(at, spots[i].x, spots[i].y, .7505f);
-            t.transform.localRotation = Facing(at, spots[i].turn);
+            t.transform.localPosition = spots[i].at;
+            t.transform.localRotation = spots[i].turn;
             t.GetComponent<MeshFilter>().sharedMesh = mesh;
             t.GetComponent<MeshRenderer>().sharedMaterial = mat;
             var b = t.AddComponent<BoxCollider>();

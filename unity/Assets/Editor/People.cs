@@ -168,7 +168,7 @@ public static partial class Build
         int n = 0;
         var seen = new System.Collections.Generic.HashSet<Staff.Job>();
         float miss = 0, lean = 0;
-        Need(d.all.Count(c => c.slot >= 3) == 3, "there is no pile behind the desk");
+        Need(d.all.Count(c => c.slot >= 3 && c.slot < Delivery.Six) == 3, "there is no pile behind the desk");
         void Look(string name) => Shot(name, W(2.9f, 1.75f, 10.6f), W(4.3f, .9f, 13.4f), 58, 1280, 592);
         void Beside(string name) { if (staff.job is Staff.Job.Set or Staff.Job.Slide) { Shot(name, W(2.9f, 1.35f, 12.0f), W(4.1f, .9f, 12.8f), 55, 960, 592); return; } Vector3 a = desk.InverseTransformPoint(staff.server.At); Shot(name, W(a.x - 1.9f, 1.2f, a.z + .2f), W(a.x, .8f, a.z), 48, 960, 592); }
         Delivery.Crate got = null;

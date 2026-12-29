@@ -6,7 +6,7 @@ using UnityEngine;
 public static class Land
 {
     public const float Chunk = 16, TreeCell = 16f / 3;
-    public enum Place { None, Shop, Fort, Lookout }
+    public enum Place { None, Shop, Fort, Lookout, Warehouse }
     public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height; public long id; }
 
     // numbers that look like chance but are always the same for the same seed
@@ -43,6 +43,10 @@ public static class Land
     // the open corner of its plot before the door
     public static bool Yard(Spot s, float x, float z) => x > s.at.x + 5.7f && z < s.at.y - 5f;
 
+    public static readonly Vector2 Yards = new Vector2(.4f, -30.5f);
+    // how far in front of its middle the warehouse's front wall stands
+    public const float Front = 7.5f;
+
     static Spot At(int a, int b)
     {
         long k = Key(a, b);
@@ -54,7 +58,9 @@ public static class Land
         if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Door + new Vector2(-6.62f, 4.39f); s.turn = 90; }
         if (a == 1 && b == 0) { s.place = Place.Fort; s.at = new Vector2(58, 6); s.turn = 270; }
         if (a == -1 && b == 0) { s.place = Place.Lookout; s.at = new Vector2(-34, 9); s.turn = 0; }
-        s.half = s.place == Place.Shop ? new Vector2(10.7f, 12.7f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
+        // the warehouse, straight behind where he starts, its doors towards him
+        if (a == 0 && b == -1) { s.place = Place.Warehouse; s.at = Yards; s.turn = 180; }
+        s.half = s.place == Place.Warehouse ? new Vector2(7.7f, 11.2f) : s.place == Place.Shop ? new Vector2(10.7f, 12.7f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
         if (s.turn % 180 != 0) s.half = new Vector2(s.half.y, s.half.x);
         s.height = Wild(s.at.x, s.at.y);
         return spots[k] = s;
@@ -87,7 +93,7 @@ public static class Land
             var s = near[i];
             float o = Out(s, x, z);
             if (o >= Edge) continue;
-            float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop ? 1 : .9f;
+            float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop || s.place == Place.Warehouse ? 1 : .9f;
             h = Mathf.Lerp(h, s.height, k * level);
         }
         return h;
@@ -113,8 +119,8 @@ public static class Land
         t.size = d.In(.88f, 1.22f); t.yaw = d.One * 360; t.kind = d.Of(4);
         float r = t.at.magnitude;
         t.here = d.One < .86f * Wood(t.at.x, t.at.y) + (r < 30 ? .25f : 0);
-        // the clear way from the start to the shop, and the plots of the places
-        if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > 0 && t.at.y < 24) { t.here = false; return t; }
+        // the clear ways from the start to the shop and to the warehouse, and the plots of the places
+        if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > -21 && t.at.y < 24) { t.here = false; return t; }
         Near(t.at.x, t.at.y, 2.6f, around);
         if (around.Count > 0) t.here = false;
         return t;
