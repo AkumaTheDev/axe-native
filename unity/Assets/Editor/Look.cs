@@ -80,7 +80,7 @@ public static partial class Build
         cam.tag = "Untagged";
         World.Main.Draw(cam);
         if (World.Main.greens.Tris > most) { most = World.Main.greens.Tris; heaviest = $"{most} triangles of {World.Main.greens.Drawn} plants at most in a picture"; }
-        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = smooth };
         cam.targetTexture = rt;
         cam.Render();
         RenderTexture.active = rt;
@@ -280,6 +280,7 @@ public static partial class Build
         // one can be looked at while it is being made ("look guns desk" in ci/stage). An app is only released after all of them.
         string asked = Environment.GetEnvironmentVariable("PARTS");
         var parts = (string.IsNullOrEmpty(asked) ? File.ReadAllText("../ci/stage") : "- " + asked).Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
+        if (parts.Contains("time")) { Slow(); return; }
         foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
         foreach (var part in Parts)
         {
