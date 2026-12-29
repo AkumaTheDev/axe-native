@@ -83,6 +83,18 @@ public static partial class Build
         }
     }
 
+    // the desk by itself
+    static void Desk()
+    {
+        var shop = Find(Land.Place.Shop, Vector2.zero);
+        Weapon(false);
+        Stand(new Vector3(Land.Door.x + .2f, shop.height + .1f, Land.Door.y - 4), 0);
+        Play(30);
+        who.boxes.Tick(beat);
+        Attend(40);
+        Served(World.Main.Shop.transform);
+    }
+
     // the staff as they stand when he is about
     static void Attend(int steps)
     {

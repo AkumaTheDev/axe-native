@@ -201,6 +201,15 @@ public static partial class Build
 
         Stand(0, 0, 0);
         Play(40);
+        // a quick look at one part while it is being made ("look guns desk" in ci/stage); the app is only built after all of it
+        var parts = File.ReadAllText("../ci/stage").Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
+        if (parts.Length > 0)
+        {
+            if (parts.Contains("guns")) Guns();
+            if (parts.Contains("desk")) Desk();
+            Debug.Log("AXE looked only at " + string.Join(" and ", parts));
+            return;
+        }
         Worn("standing");
         Debug.Log("AXE hand at first: " + him.arms.Where);
         Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
