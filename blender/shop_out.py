@@ -34,6 +34,13 @@ class Out:
             g['v'].append(tuple(a));g['n'].append(tuple(smooth[i] if smooth else n))
             u=(a.dot(along),a.z) if along else (a.x,a.y);g['uv'].append((u[0]/PANEL,1-u[1]/PANEL))
         for i in range(1,len(p)-1): g['idx']+=[o,o+i,o+i+1]
+    def level(s,tex,p,z,up):
+        # any flat outline, its corners shared by its triangles
+        from mathutils.geometry import tessellate_polygon
+        g=s.q.setdefault(tex,dict(tex=tex,v=[],n=[],uv=[],idx=[]));o=len(g['v'])
+        for a in p: g['v'].append((*a,z));g['n'].append((0,0,1 if up else -1));g['uv'].append((a[0]/PANEL,1-a[1]/PANEL))
+        for t in tessellate_polygon([[Vector((*a,0)) for a in p]]):
+            a,b,c=[p[i] for i in t];cross=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);g['idx']+=[o+i for i in (t if (cross>0)==up else t[::-1])]
     def box(s,tex,a,b):
         for i in range(3):
             j,k=(i+1)%3,(i+2)%3
@@ -64,12 +71,12 @@ def moved(line,by):
 def build():
     o=Out();hi=3.88;SILL=.40
     o.wall(SW,SE,[(.35,4.92,SILL,hi),(4.92,6.15,-.02,hi),(6.98,12.85,SILL,hi)],.38);o.wall(SE,JOG,[(.69,6.69,SILL,hi)],.40);o.wall(JOG,(14.85,1.35));o.wall((14.85,1.35),NE);o.wall(NE,NW);o.wall(NW,WS)
-    o.wall(WS,IN,[(.90,5.11,SILL,hi),(5.50,6.65,-.02,hi)],.38);o.wall(IN,SW,[(0,1.08,-.02,hi),(1.56,5.63,SILL,hi)],.32)
+    o.wall(WS,IN,[(.90,5.11,SILL,hi),(5.50,6.65,-.02,3.94)],.38);o.wall(IN,SW,[(0,1.08,-.02,3.94),(1.56,5.63,SILL,hi)],.32)
     # over the door
-    a,b=Vector((-.78,1.02,0)),Vector((1.06,-.82,0));k=Vector((.055,.055,0));l,h=Vector((0,0,2.44)),Vector((0,0,3.9))
+    a,b=Vector((-.71,.95,0)),Vector((1.06,-.82,0));k=Vector((.055,.055,0));l,h=Vector((0,0,2.44)),Vector((0,0,3.9))
     o.quad('out_blue',[a+l,b+l,b+h,a+h]);o.quad('out_white',[b+k+l,a+k+l,a+k+h,b+k+h]);o.quad('out_white',[a+k+l,b+k+l,b+l,a+l])
     # the posts the doors hang on, their backs, and a dark frame round the opening
-    o.quad('out_white',[(-.35,1.08,-.02),(-.74,1.08,-.02),(-.74,1.08,hi),(-.35,1.08,hi)]);o.quad('out_white',[(1.12,-.86,-.02),(1.12,-.38,-.02),(1.12,-.38,hi),(1.12,-.86,hi)])
+    o.quad('out_white',[(-.35,1.08,-.02),(-.37,1.08,-.02),(-.37,1.08,hi),(-.35,1.08,hi)]);o.quad('out_white',[(1.12,-.40,-.02),(1.12,-.38,-.02),(1.12,-.38,hi),(1.12,-.40,hi)])
     o.box('out_black',(-.47,.63,-.02),(-.35,.75,2.44));o.box('out_black',(.61,-.50,-.02),(.82,-.38,2.44))
     t=[(-.52,.73),(.71,.73),(.71,-.52)];o.quad('out_black',[(*p,2.386) for p in t]);o.quad('out_black',[(*p,2.44) for p in t],True)
     for p,q in zip(t,t[1:]+t[:1]): o.quad('out_black',[(*q,2.386),(*p,2.386),(*p,2.44),(*q,2.44)])
@@ -89,6 +96,59 @@ def build():
         o.quad('out_blue',[(*p,TOP),(*q,TOP),(*q,C),(*p,C)]);o.quad('out_blue',[(*p,C),(*q,C),(*r,C),(*t,C)]);o.quad('out_blue',[(*r,ROOF),(*t,ROOF),(*t,C),(*r,C)]);o.quad('out_blue',[(*u,TOP),(*w,TOP),(*q,TOP),(*p,TOP)])
     for x0,x1,y0,y1 in((-5.6,.9,.95,17.1),(.9,14.2,-5.3,17.1),(14.2,14.6,1.6,17.1)): o.quad('out_roof',[(x0,y0,ROOF),(x1,y0,ROOF),(x1,y1,ROOF),(x0,y1,ROOF)])
     return list(o.q.values())
+# every window: where its wall starts, the way along it, the way in, how deep the glass sits, the opening, and where its bars stand
+WINDOWS=[((-5.85,.70),(1,0),(0,1),.40,(.90,5.11),(1.98,3.04,4.09)),((.80,.70),(0,-1),(1,0),.34,(1.56,5.63),(2.60,3.625,4.64)),
+    ((.80,-5.55),(1,0),(0,1),.41,(.35,4.92),(1.44,2.625,3.81)),((.80,-5.55),(1,0),(0,1),.41,(6.98,12.85),(8.19,9.37,10.55,11.725)),
+    ((14.45,-5.55),(0,1),(-1,0),.43,(.69,6.69),(1.95,3.135,4.32,5.495))]
+CEIL,HI=3.932,3.88
+def inside():
+    # what came one-sided, twice over or in loose triangles, built new in its own place: frames, glass, pillars, the wall over the door,
+    # the ceiling and the counter. Gives what is seen, what of it is solid too, and a thick block for every pane.
+    o,s=Out(),Out();panes=[]
+    def block(w,u0,u1,d0,d1,z0,z1):
+        (x,y),t,n=w[:3];p=[(x+t[0]*u+n[0]*d,y+t[1]*u+n[1]*d) for u,d in((u0,d0),(u1,d1))]
+        return tuple(min(q[i] for q in p) for i in(0,1))+(z0,),tuple(max(q[i] for q in p) for i in(0,1))+(z1,)
+    def glass(w,u0,u1,z0,z1,d):
+        a,b=block(w,u0,u1,d,d,z0,z1);o.quad('shell_win',[(a[0],a[1],z0),(b[0],b[1],z0),(b[0],b[1],z1),(a[0],a[1],z1)])
+    for w in WINDOWS:
+        g,(u0,u1),bars=w[3:];f=lambda *a:o.box('shell_metal',*block(w,a[0],a[1],g-.07,g+.05,a[2],a[3]))
+        rows=((.40,.50),(2.15,2.21),(3.82,HI))
+        for z in rows: f(u0,u1,*z)
+        edge=[(u0,u0+.06)]+[(b-.03,b+.03) for b in bars]+[(u1-.06,u1)]
+        for z0,z1 in((.50,2.15),(2.21,3.82)):
+            for e in edge: f(*e,z0,z1)
+            for p,q in zip(edge,edge[1:]): glass(w,p[1],q[0],z0,z1,g)
+        panes.append(block(w,u0,u1,.01,g+.05,.46,3.80))
+    # over the side door
+    w=WINDOWS[2];f=lambda *a:o.box('shell_metal',*block(w,a[0],a[1],.34,.46,a[2],a[3]))
+    f(4.92,6.15,2.385,2.46);f(4.92,6.15,3.82,HI);f(4.92,4.98,2.46,3.82);f(6.09,6.15,2.46,3.82);glass(w,4.98,6.09,2.46,3.82,.41);glass(w,5.03,6.06,.29,2.27,.48)
+    panes.append(block(w,4.92,6.15,.01,.53,-.1,3.80))
+    # the side door itself, with a handle on either side
+    for a,b in(((5.718,-5.11,.012),(5.83,-5.03,2.385)),((6.86,-5.11,.012),(6.952,-5.03,2.385)),((5.83,-5.11,.012),(6.86,-5.03,.29)),((5.83,-5.11,2.27),(6.86,-5.03,2.385))): o.box('shell_metal',a,b)
+    for k in(-1,1):
+        near,mid,far=(-5.11,-5.145,-5.165) if k<0 else(-5.03,-4.995,-4.975)
+        for z0,z1,e in((.98,1.0,near),(1.20,1.22,near),(1.0,1.20,mid)): o.box('door_tl_v_office_aluminium',(5.765,min(e,far),z0),(5.785,max(e,far),z1))
+    for q in(o,s): q.box('shell_wall',(-.74,1.08,-.02),(-.37,1.37,CEIL));q.box('shell_wall',(1.12,-.86,-.02),(1.41,-.40,CEIL))
+    # the curved wall over the door, its lower edge flared, and what is seen of it from below
+    c=[(1.35,-.40),(1.37,-.30),(1.29,.27),(1.0,.77),(.53,1.11),(-.03,1.25),(-.37,1.20)];n=[]
+    for i in range(len(c)):
+        p,q=c[max(i-1,0)],c[min(i+1,len(c)-1)];v=Vector((q[1]-p[1],p[0]-q[0],0));n.append(v.normalized())
+    low=[(p[0]+m.x*.033,p[1]+m.y*.033) for p,m in zip(c,n)]
+    for i in range(len(c)-1):
+        N=[n[i],n[i+1],n[i+1],n[i]]
+        o.quad('shell_wall',[(*c[i],2.55),(*c[i+1],2.55),(*c[i+1],CEIL),(*c[i],CEIL)],smooth=N);o.quad('shell_wall',[(*low[i],2.41),(*low[i+1],2.41),(*c[i+1],2.55),(*c[i],2.55)],smooth=N)
+    o.quad('shell_wall',[(.70,.72,2.41),(-.37,.72,2.41)]+[(*p,2.41) for p in low[::-1]]+[(.70,-.40,2.41)])
+    # one ceiling, up to where the lower one begins
+    o.level('shell_wall',[(14.45,4.6),(-5.3,4.6),(-5.3,.80),(-.72,.80),(-.72,1.35),(-.385,1.35)]+[(-.385,1.17),(.50,1.05),(.95,.72),(1.27,-.415),(1.39,-.415),(1.39,-.84),(.84,-.84),(.84,-5.4),(14.45,-5.4)],CEIL,False)
+    # the lamp beside the side door
+    for a,b in(((7.31,-5.77,1.15),(7.49,-5.55,1.35)),((7.33,-5.75,1.35),(7.48,-5.55,2.21)),((7.31,-5.77,2.21),(7.49,-5.55,2.40))): o.box('shell_wall',a,b)
+    # the counter: one top, a lit edge all round, closed fronts with their posts
+    def way(p,z0,z1,tex):
+        for a,b in zip(p,p[1:]+p[:1]): o.quad(tex,[(*a,z0),(*b,z0),(*b,z1),(*a,z1)])
+    x,X,y,Y,ix,iy=1.04,5.73,12.05,14.07,1.93,12.94;ell=lambda e:[(ix-e,iy-e),(ix-e,Y-e),(x+e,Y-e),(x+e,y+e),(X-e,y+e),(X-e,iy-e)]
+    T=ell(0);o.level('shell_t3',T,.75,True);way(T,.70,.75,'shell_neon');o.level('shell_km_v_offtable',T,.70,False);way(ell(.04),.0,.70,'shell_t1')
+    for a,b in((1.05,1.14),(1.84,1.93),(3.68,3.84),(5.60,5.69)): o.box('shell_t2',(a,12.062,0),(b,12.10,.70))
+    return list(o.q.values()),list(s.q.values()),panes
 def leaf(G,at,second,long):
     # a door straightened, its hinge at the edge of its post, made as long as its opening; its pictures keep their shape
     L=1.312;e=.14;k=(long-2*e)/(L-2*e);out=[]

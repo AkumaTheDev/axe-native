@@ -22,18 +22,47 @@ def mat(t):
 def put(k,X):
     N=X.to_3x3().inverted().transposed()
     for g in d[k] if isinstance(k,str) else k:
-        o=len(v);m=mat(g['tex']);j=ms.index(m);v.extend(X@Vector(p) for p in g['v']);W=[(N@Vector(p)).normalized() for p in g['n']]
+        # triangles that share a corner and a face stay together, or each is lit for itself and its edges show
+        m=mat(g['tex']);j=ms.index(m);W=[(N@Vector(p)).normalized() for p in g['n']];same={};at=[]
+        for p,n in zip(g['v'],W):
+            q=X@Vector(p);key=(*[round(c*1000) for c in q],*[round(c*4) for c in n])
+            if key not in same: same[key]=len(v);v.append(q)
+            at.append(same[key])
         for a in range(0,len(g['idx']),3):
             t=g['idx'][a:a+3]
             if len({tuple(g['v'][x]) for x in t})<3: continue
-            f.append([o+x for x in t]);uv.extend((g['uv'][x][0],1-g['uv'][x][1]) for x in t);nor.extend(W[x] for x in t);mi.append(j)
+            if len({at[x] for x in t})<3: continue
+            f.append([at[x] for x in t]);uv.extend((g['uv'][x][0],1-g['uv'][x][1]) for x in t);nor.extend(W[x] for x in t);mi.append(j)
 # the ceiling came out beyond the back wall
 U=Matrix.Rotation(math.radians(10.12),4,'Z')@FIT;Ui=U.inverted()
 for g in d['shell']:
     for i,p in enumerate(g['v']):
         q=U@Vector(p)
         if q.y>17: q.y=17;g['v'][i]=tuple(Ui@q)
+# what shop_out.inside() builds new is left out here, and with it the stray triangles and sheets lying twice
+def pieces(g):
+    Y=[U@Vector(p) for p in g['v']];key=[tuple(round(c*250) for c in p) for p in Y];L={};P={}
+    def r(k):
+        while L.setdefault(k,k)!=k: k=L[k]
+        return k
+    T=[g['idx'][a:a+3] for a in range(0,len(g['idx']),3)]
+    for t in T: L[r(key[t[0]])]=r(key[t[1]]);L[r(key[t[1]])]=r(key[t[2]])
+    for t in T: P.setdefault(r(key[t[0]]),[]).append(t)
+    for q in P.values(): p=[Y[i] for t in q for i in t];yield q,[min(c[i] for c in p) for i in range(3)],[max(c[i] for c in p) for i in range(3)]
+gone=0
+for g in d['shell']:
+    t=g['tex'];keep=[]
+    for q,l,h in pieces(g):
+        n=len(q);out=t in('shell_win','shell_t1','shell_t2','shell_t3','shell_km_v_offtable') or t=='shell_metal' or t=='shell_neon' and l[2]>.69 and h[2]<.76 and h[1]<14.2
+        if t=='shell_wall': out=n==115 or n==12 and h[2]>5.9 or l[2]>3.92 and h[2]<3.94 or n<3 and h[2]-l[2]<3.5 and l[1]<1 or n==6 and h[2]<.41 and h[1]<2 or l[0]>7.3 and h[0]<7.5 and h[1]<-5.4
+        if t=='shell_cookies' and l[1]>12 and h[1]<12.2 and h[2]<.8:
+            for i in {i for a in q for i in a}: p=U@Vector(g['v'][i]);p.y+=.015;g['v'][i]=tuple(Ui@p)
+        if out: gone+=n
+        else: keep+=[i for a in q for i in a]
+    g['idx']=keep
+print('P left out',gone)
 put('shell',FIT)
+inner,firm,panes=shop_out.inside();put(inner,shop_out.fit(-10.12))
 outside=shop_out.build();put(outside,shop_out.fit(-10.12))
 # the sign is its neon alone (the thick black letters over it filled their own holes from below); the house numbers thinned out
 for g in json.load(open(S+'sign.json')):
@@ -89,19 +118,20 @@ for i in SPOT: i.image=ims
 me.uv_layers.active=K;bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=True,uv_layer='Small');print('P baked in',round(time.time()-t),'s',flush=True)
 import numpy as np
 P=np.empty(SIZE*SIZE*4,np.float32);im.pixels.foreach_get(P);P=P.reshape(SIZE,SIZE,4)[:,:,:3].copy();W='/tmp/claude-0/s/088478064063/scratchpad/zab/bake';os.makedirs(W,exist_ok=True)
-full=P.sum(2)>0
+# where one thing stands inside another no light comes: such spots take the light beside them, or it would smear out dark
+full=P.max(2)>.012;beside=sum(np.roll(full,(a,b),(0,1)).astype(int) for a in(-1,0,1) for b in(-1,0,1));full&=beside>2
 def grow(P,full,n):
     P=P.copy();full=full.copy()
     for _ in range(n):
         s=np.zeros_like(P);c=np.zeros(full.shape,np.float32)
         for dy,dx in((0,1),(0,-1),(1,0),(-1,0),(1,1),(-1,-1),(1,-1),(-1,1)): r=np.roll(full,(dy,dx),(0,1));s+=np.roll(P,(dy,dx),(0,1))*r[...,None];c+=r
         e=~full&(c>0);P[e]=s[e]/c[e][:,None];full|=e
-    return P
-Q=grow(P,full,4)
+    return P,full
+Q,full=grow(np.where(full[...,None],P,0),full,14)
 for n,A in(('hdr',Q),('alb',np.ones_like(Q)*.8),('nrm',np.ones_like(Q)*(0,0,1))): open(f'{W}/{n}.pfm','wb').write(b'PF\n%d %d\n-1.0\n'%(SIZE,SIZE)+A.astype('<f4').tobytes())
 e=subprocess.run(['python3',R+'blender/denoise.py',W],capture_output=True,text=True,env={k:q for k,q in os.environ.items() if not k.startswith(('PYTHON','LD_'))});print('P denoise',e.returncode,e.stderr[-300:],flush=True)
 if e.returncode==0: Q=np.frombuffer(open(W+'/out.pfm','rb').read().split(b'\n',3)[3],'<f4').reshape(SIZE,SIZE,3)
-Q=grow(np.where(full[...,None],Q,0),full,8);print('P light mean',Q[full].mean(0).round(2),'99%',np.percentile(Q[full],99).round(2))
+Q,_=grow(np.where(full[...,None],Q,0),full,8);print('P light mean',Q[full].mean(0).round(2),'99%',np.percentile(Q[full],99).round(2))
 # square root of the light over 4: fine steps in the dark, room for the bright
 E=np.ones((SIZE,SIZE,4),np.float32);E[:,:,:3]=np.sqrt(np.clip(Q/4,0,1));z=bpy.data.images.new('out',SIZE,SIZE);z.colorspace_settings.name='Non-Color';z.pixels.foreach_set(E.ravel());z.filepath_raw=G+'Textures/shop_light.png';z.file_format='PNG';z.save()
 # the small ones: a plane laid through each one's points gives its three corners, evened out where they meet
@@ -129,12 +159,16 @@ def fbx(n,L):
 fbx('shop',obs);V=[];F=[]
 
 # the outside is solid as it looks, and so are the coolers, which came without
-for g in outside: o0=len(V);V+=[shop_out.fit(-10.12)@Vector(p) for p in g['v']];F+=[[o0+x for x in g['idx'][a:a+3]] for a in range(0,len(g['idx']),3)]
+for g in outside+firm: o0=len(V);V+=[shop_out.fit(-10.12)@Vector(p) for p in g['v']];F+=[[o0+x for x in g['idx'][a:a+3]] for a in range(0,len(g['idx']),3)]
 A=[p for g in d['fridge'] for p in g['v']];lo,hi=[[f(p[i] for p in A) for i in range(3)] for f in(min,max)]
 for k,p,q in d['place']:
     if k!='fridge': continue
     X=FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4();o0=len(V);V+=[X@Vector([(lo,hi)[i>>a&1][a] for a in range(3)]) for i in range(8)];F+=[[o0+i for i in t] for t in((0,2,1),(1,2,3),(4,5,6),(5,7,6),(0,1,4),(1,5,4),(2,6,3),(3,6,7),(0,4,2),(2,4,6),(1,3,5),(3,7,5))]
 # (without the post that stood unseen in the middle of the doorway)
 post=lambda p:.5<p.x<.73 and .47<p.y<.72
-for b in d['solid']: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t)]
-q=bpy.data.meshes.new('shop_solid');q.from_pydata(V,[],F);q.validate();x=bpy.data.objects.new('shop_solid',q);sc.collection.objects.link(x);fbx('shop_solid',[x]);print('P solid',len(q.polygons),[round(i,2) for i in x.dimensions],'pieces',len(obs))
+for b in d['solid'][1:]: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t)]
+q=bpy.data.meshes.new('shop_solid');q.from_pydata(V,[],F);q.validate();x=bpy.data.objects.new('shop_solid',q);sc.collection.objects.link(x);wins=[]
+# the glass is a thick block in the whole opening: he can neither pass it nor hang on to a sill in front of it
+for i,(a,b) in enumerate(panes):
+    z=bpy.data.meshes.new(f'pane_{i}');z.from_pydata([shop_out.fit(-10.12)@Vector([(a,b)[k>>j&1][j] for j in range(3)]) for k in range(8)],[],[(0,2,1),(1,2,3),(4,5,6),(5,7,6),(0,1,4),(1,5,4),(2,6,3),(3,6,7),(0,4,2),(2,4,6),(1,3,5),(3,7,5)]);z=bpy.data.objects.new(f'pane_{i}',z);sc.collection.objects.link(z);wins.append(z)
+fbx('shop_solid',[x]+wins);print('P solid',len(q.polygons),[round(i,2) for i in x.dimensions],'pieces',len(obs))

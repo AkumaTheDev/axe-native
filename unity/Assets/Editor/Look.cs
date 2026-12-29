@@ -20,6 +20,7 @@ public static partial class Build
     static void Need(bool good, string what) { if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
 
     // some steps of the real movement with everything on top, as in the game: the stick ahead by this much, and the buttons
+    static float beat = Tick;
     static void Play(int steps, float stick = 0, bool sprint = false, bool jump = false, bool swing = false, Action<int> each = null, bool throws = false)
     {
         for (int i = 0; i < steps; i++)
@@ -31,15 +32,16 @@ public static partial class Build
                 if (throws) him.moves.Throw();
                 World.Main.Fill(him.moves.At, him.moves);
                 World.Main.Ladders(him.moves.At, him.flight.Airborne);
-                him.moves.Step(Tick);
-                shoved = !him.moves.Holds && who.Walls(him.moves);
+                Vector3 was = him.moves.At;
+                him.moves.Step(beat);
+                shoved = who.Keep(him.moves, was);
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
                 him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
             }
             Physics.SyncTransforms();
-            him.Pose(Tick);
-            alive.Swing(Tick);
+            him.Pose(beat);
+            alive.Swing(beat);
         }
     }
 

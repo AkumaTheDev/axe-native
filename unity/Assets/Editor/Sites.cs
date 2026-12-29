@@ -335,13 +335,17 @@ public static partial class Build
         solid.name = "Solid";
         foreach (var f in solid.GetComponentsInChildren<MeshFilter>())
         {
-            f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
+            var wall = f.gameObject.AddComponent<MeshCollider>();
+            wall.sharedMesh = f.sharedMesh;
+            if (f.name.Contains("pane")) wall.convex = true;
             Object.DestroyImmediate(f.GetComponent<Renderer>());
         }
         // a surface only stops what comes at its face, and many walls here are a single sheet: another stands back to back with it
         var fronts = solid.GetComponentsInChildren<Collider>();
+        if (fronts.Count(c => c.name.Contains("pane")) != 6) throw new Exception("the shop's glass is not solid");
         foreach (var f in solid.GetComponentsInChildren<MeshFilter>())
         {
+            if (f.name.Contains("pane")) continue;
             var back = new Mesh { name = f.name + "_back", indexFormat = f.sharedMesh.indexFormat, vertices = f.sharedMesh.vertices, triangles = f.sharedMesh.triangles.Reverse().ToArray() };
             AssetDatabase.CreateAsset(back, Out + back.name + ".asset");
             f.gameObject.AddComponent<MeshCollider>().sharedMesh = back;

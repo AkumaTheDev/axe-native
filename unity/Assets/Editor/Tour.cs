@@ -57,10 +57,14 @@ public static partial class Build
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .42f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
                 for (int k = 0; k < 8; k++)
                 {
+                    beat = Tick;
                     Stand(from, k * 45 + 11);
+                    // every other time as on a phone that can hardly keep up
+                    bool slow = k % 2 == 1;
+                    if (slow) beat = 1f / 20;
                     runs++;
                     Vector3 last = him.transform.position;
-                    for (int i = 0; i < 65; i++)
+                    for (int i = 0; i < (slow ? 24 : 65); i++)
                     {
                         Play(1, 1, true);
                         Vector3 now = him.transform.position, by = now - last;
@@ -81,7 +85,45 @@ public static partial class Build
                     }
                 }
             }
+        beat = Tick;
         foreach (var g in seen) UnityEngine.Object.DestroyImmediate(g);
+        // and he jumps at every window, from both sides, off and on the beat, on a quick phone and a slow one
+        int leaps = 0, broke = 0, high = 0;
+        var which = new List<string>();
+        foreach (var w in GameObject.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => c.name.StartsWith("pane") && (c.bounds.center - door).magnitude < 40))
+        {
+            Bounds b = w.bounds;
+            bool alongX = b.size.x > b.size.z;
+            Vector3 way = alongX ? Vector3.forward : Vector3.right, side = alongX ? Vector3.right : Vector3.forward;
+            float wide = alongX ? b.size.x : b.size.z;
+            foreach (int from in new[] { -1, 1 })
+                foreach (float at in new[] { -.33f, .02f, .35f })
+                    foreach (int when in new[] { 4, 13, 22 })
+                        foreach (bool slow in new[] { false, true })
+                        {
+                            Vector3 foot = b.center + side * (at * wide) + way * (from * 2.7f);
+                            foot.y = door.y + .05f;
+                            if (Physics.CheckCapsule(foot + Vector3.up * .5f, foot + Vector3.up * 1.2f, .3f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+                            beat = Tick;
+                            Stand(foot, Quaternion.LookRotation(way * -from).eulerAngles.y);
+                            if (slow) beat = 1f / 20;
+                            leaps++;
+                            float up = 0;
+                            for (int i = 0; i < (slow ? 26 : 70); i++)
+                            {
+                                float t = i * beat * 60;
+                                Play(1, 1, true, t >= when && t < when + 14);
+                                Vector3 now = him.transform.position - b.center;
+                                up = Mathf.Max(up, him.transform.position.y - foot.y);
+                                if (Mathf.Abs(Vector3.Dot(now, side)) < wide / 2 && Vector3.Dot(now, way) * from < 0) { broke++; which.Add($"{w.name} from {from} at {at:0.00} when {when} slow {slow} stage {him.moves.Stage}"); break; }
+                            }
+                            if (up > .5f) high++;
+                        }
+        }
+        beat = Tick;
+        Debug.Log($"AXE jumped at the shop's glass {leaps} times, {high} of them high, through it {broke}: {string.Join(" / ", which.Take(12))}");
+        Need(leaps > 100 && high > leaps / 3, "the shop's glass was not tried");
+        Need(broke == 0, "he jumps through the shop's glass");
         Debug.Log($"AXE ran at the shop's walls {runs} times in {clock.Elapsed.TotalSeconds:0} s, through them {through}: {string.Join(" ", where.Distinct().Take(14))}");
         Need(runs > 60, "the shop's walls were not tried");
         Need(through == 0, "he walks through the shop's walls");

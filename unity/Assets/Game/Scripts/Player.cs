@@ -117,8 +117,9 @@ public class Player : MonoBehaviour
         world.Ladders(m.At, f.Airborne);
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
+        Vector3 was = m.At;
         m.Step(dt);
-        if (!m.Holds) Walls(m);
+        Keep(m, was);
         f.Read(m);
         if (m.LetGo) bombs.Throw(Aimed());
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));
@@ -134,6 +135,41 @@ public class Player : MonoBehaviour
     {
         Vector3 from = cam.Pivot, way = cam.Look;
         return from + way * (Physics.Raycast(from, way, out var h, Bombs.Far, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.distance : Bombs.Far);
+    }
+
+    // What he may not pass: whatever he stands in puts him aside, and nothing upright may lie between where he was and where he is,
+    // however far one slow frame carries him. While he climbs only glass stops him.
+    readonly RaycastHit[] met = new RaycastHit[24];
+    public bool Keep(Moves m, Vector3 was)
+    {
+        bool hit = !m.Holds && Walls(m);
+        const float Thin = .1f;
+        for (int turn = 0; turn < 3; turn++)
+        {
+            Vector3 by = m.At - was;
+            float far = by.magnitude;
+            if (new Vector2(by.x, by.z).sqrMagnitude < 1e-6f) return hit;
+            by /= far;
+            Vector3 low = was + Vector3.up * (.45f + Thin), high = was + Vector3.up * (1.15f - Thin);
+            int n = Physics.CapsuleCastNonAlloc(low, high, Thin, by, met, far, Feet.World, QueryTriggerInteraction.Ignore);
+            int first = -1;
+            for (int i = 0; i < n; i++)
+            {
+                var h = met[i];
+                if (h.distance <= 0 || Mathf.Abs(h.normal.y) > .5f || h.collider.name == "Ground" || h.collider.transform.IsChildOf(transform)) continue;
+                if (m.Holds && !h.collider.name.Contains("pane")) continue;
+                if (first < 0 || h.distance < met[first].distance) first = i;
+            }
+            if (first < 0) return hit;
+            Vector3 side = met[first].normal;
+            side.y = 0;
+            side.Normalize();
+            float over = -Vector3.Dot(by * (far - met[first].distance), side);
+            m.Push(side * (Mathf.Max(over, 0) + .01f));
+            m.Step(0);
+            hit = true;
+        }
+        return hit;
     }
 
     // trunks, walls and big rocks put him aside; 00 slides him along them
