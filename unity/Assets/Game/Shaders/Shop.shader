@@ -16,6 +16,7 @@ Shader "Axe/Shop"
         _RoomAt ("Room middle", Vector) = (0,0,0,0)
         _RoomHalf ("Room size", Vector) = (0,0,0,0)
         _Lamp ("Lamps", Float) = 1
+        _Pull ("Stands off its wall", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -28,6 +29,7 @@ Shader "Axe/Shop"
         sampler2D _MainTex, _LightTex, _BumpMap, _GlossTex;
         samplerCUBE _Room;
         half _Gloss, _Mirror, _Shine, _Cut, _Lamp;
+        float _Pull;
         float4 _RoomAt, _RoomHalf;
         struct Input { float2 uv_MainTex; float2 baked; float4 color : COLOR; float3 worldPos; float3 worldNormal; INTERNAL_DATA };
         struct Out { fixed3 Albedo; fixed3 Normal; half3 Emission; half Specular; fixed Gloss; fixed Alpha; };
@@ -41,6 +43,13 @@ Shader "Axe/Shop"
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
             o.baked = v.texcoord1.xy;
+            // names laid on a wall come a little nearer, or a curved one cuts into them
+            if (_Pull > 0)
+            {
+                float3 w = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz;
+                w += normalize(_WorldSpaceCameraPos - w) * _Pull;
+                v.vertex.xyz = mul(unity_WorldToObject, float4(w, 1)).xyz;
+            }
         }
         void surf (Input i, inout Out o)
         {

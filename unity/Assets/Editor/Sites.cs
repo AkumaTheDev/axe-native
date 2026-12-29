@@ -241,6 +241,7 @@ public static partial class Build
         else if (Is("wall")) Polish(.12f, .02f);
         else if (Is("plate")) Polish(.55f, .04f);
         else Polish(.42f, .04f);
+        if (t == "shell_cookies") m.SetFloat("_Pull", .035f);
         if (shine.TryGetValue(t, out float s)) m.SetFloat("_Shine", s);
         if ((Is("shell_cookies", "logo", "door_bud") || t == "plate3_c16") && t != "shell_cookies2") { m.SetFloat("_Cut", .4f); m.SetOverrideTag("RenderType", "TransparentCutout"); }
         return m;

@@ -175,6 +175,11 @@ public static partial class Build
         }
         doors.Set(0);
         Shot("43-doors-shut", door + new Vector3(-1.9f, 2.0f, 4.2f), door + new Vector3(0, 1.1f, 0), 50, 1280, 592);
+        // the wall over the door, the ceiling and the counter from both sides
+        Shot("43-over-door", door + new Vector3(-2.0f, 1.8f, 5.2f), door + new Vector3(0, 2.9f, 1), 55, 1280, 592);
+        Shot("43-ceiling", door + new Vector3(-5.5f, 1.3f, 9), door + new Vector3(0, 3.7f, 3.5f), 70, 1280, 592);
+        Vector3 desk = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).First(r => r.name.Contains("shell_t3")).bounds.center;
+        foreach (int k in new[] { 0, 1, 2, 3 }) Shot($"43-counter-{k}", desk + Quaternion.Euler(0, 45 + 90 * k, 0) * Vector3.forward * 2.1f + Vector3.up * 1.4f, desk, 60, 960, 444);
         Shot("43-doors-front", door + new Vector3(1.6f, 1.7f, -2.6f), door + new Vector3(0, 1.2f, 0), 60, 1280, 592);
         doors.Set(1);
         Physics.SyncTransforms();
