@@ -16,7 +16,7 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; public float desk; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands, desk; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -72,8 +72,8 @@ public class Delivery : MonoBehaviour
     public void Give(Crate c)
     {
         c.hands = false;
-        // taken from there it may catch on the edge for a while
-        c.desk = 4;
+        // taken from there it catches on the edge
+        c.desk = true;
         c.body.detectCollisions = true;
         c.body.isKinematic = false;
         c.body.linearVelocity = c.body.angularVelocity = Vector3.zero;
@@ -133,14 +133,15 @@ public class Delivery : MonoBehaviour
                 hit = true;
             }
             hit |= Stopped(c, ref b);
-            if (c.desk > 0)
+            if (c.desk)
             {
-                c.desk -= Mathf.Min(Time.deltaTime > 0 ? Time.deltaTime : 1f / 60, .05f);
-                // it lies on the desk and slides after him: 00 is told of no more than its hands would bear, or it lets go
-                Vector3 spot = M.Place(Moves.Pelvis) + Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward * (.8f * Body.Leg) + Vector3.up * (.15f * Body.Leg), late = b.at - spot;
-                if (late.magnitude > .6f) c.desk = 0;
+                // it lies on the desk and slides after him: 00 is told of no more than its hands would bear, or it lets go. Its hands hold a
+                // box .49 of a leg before the hips and .13 above them, and bear .16 of a leg and half the box (measured with 00's own code)
+                Vector3 spot = M.Place(Moves.Pelvis) + Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward * (.49f * Body.Leg) + Vector3.up * (.13f * Body.Leg), late = b.at - spot;
+                // free of the desk, or left behind for good
+                if (late.magnitude < .06f || late.magnitude > .8f) c.desk = false;
                 var told = b;
-                told.at = spot + Vector3.ClampMagnitude(late, .2f);
+                told.at = spot + Vector3.ClampMagnitude(late, .15f);
                 if (hit) M.Box(told);
             }
             else if (hit) M.Box(b);

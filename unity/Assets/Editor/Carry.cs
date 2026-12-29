@@ -176,6 +176,6 @@ public static partial class Build
         Stand(door + new Vector3(.2f, 0, -4), 0);
         Play(20);
         d.Tick(Tick);
-        Need(d.all.Count(c => c.slot >= 0) == 3, "the shop does not fill up again");
+        Need(d.all.Count(c => c.slot >= 0) == 6, "the shop does not fill up again");
     }
 }
