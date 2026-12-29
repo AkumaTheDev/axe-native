@@ -10,6 +10,7 @@ public class Hud : MonoBehaviour
     public Player player;
     public Updater updater;
     public Account account;
+    public Wardrobe wardrobe;
     public Shader marks;
     public Font medium, strong, mono;
     // what he can hold, in Player's order, four to a row (blender/icons.py)
@@ -20,7 +21,7 @@ public class Hud : MonoBehaviour
     public Vector2 Look { get; private set; }
     public bool Aim => player.GunOut && (aimLatched || Held("aim"));
     // any button of the game; those of the menus do not count
-    public bool Any { get { foreach (string v in down) if (v != "update" && v != "account" && v != "wallets" && v != "leave") return true; return false; } }
+    public bool Any { get { foreach (string v in down) if (v != "update" && v != "account" && v != "wallets" && v != "leave" && !v.StartsWith("closet")) return true; return false; } }
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
@@ -84,6 +85,12 @@ public class Hud : MonoBehaviour
     static Rect Purses(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, OfferW, PurseH); }
     static Rect Leave(Frame f) { var p = Purses(f); return new Rect(p.x, p.yMax - LeaveH, p.width, LeaveH); }
 
+    // what he wears: a button under the account's, and under that a row for each kind of thing, with an arrow at both ends
+    const float RowH = 32;
+    static readonly string[] kinds = { "Skin", "Hair", "Hat", "Eyes", "Mouth", "Top", "Legs" };
+    static Rect Closet(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, DoorW, OfferH); }
+    static Rect Rail(Frame f) { var d = Closet(f); return new Rect(d.x, d.yMax + 6, OfferW, RowH * kinds.Length); }
+
     // the nearest mark whose reach covers the finger
     string Under(Vector2 p)
     {
@@ -92,6 +99,12 @@ public class Hud : MonoBehaviour
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
         if (account.Label != "" && Door(f).Contains(p)) return "account";
         if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : "wallets";
+        if (!account.Open && Closet(f).Contains(p)) return "closet";
+        if (wardrobe.Open && Rail(f).Contains(p))
+        {
+            var r = Rail(f);
+            return "closet" + (p.x < r.center.x ? "-" : "+") + Mathf.Clamp((int)((p.y - r.y) / RowH), 0, kinds.Length - 1);
+        }
         if (new Rect(f.fire, Vector2.one * (Fire * f.k)).Contains(p)) return "fire";
         Vector2 q = (p - f.cluster) / f.k;
         string best = null;
@@ -128,7 +141,9 @@ public class Hud : MonoBehaviour
             f.last = t.position;
         }
         if (Pressed("update")) updater.Tap();
-        if (Pressed("account")) account.Tap();
+        if (Pressed("account")) { wardrobe.Close(); account.Tap(); }
+        if (Pressed("closet")) wardrobe.Tap();
+        foreach (string v in pressed) if (v.Length == 8 && v.StartsWith("closet")) wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1);
         if (Pressed("leave")) account.Leave();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
@@ -178,6 +193,8 @@ public class Hud : MonoBehaviour
         if (updater.Label != "") Row(f, Offer(f), updater.Label, updater.Share, Held("update"));
         if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
         if (account.Open) Wallets(f);
+        else Row(f, Closet(f), "WARDROBE", 0, Held("closet"));
+        if (wardrobe.Open) Clothes(f);
         m.End();
         GL.sRGBWrite = srgb;
     }
@@ -337,6 +354,30 @@ public class Hud : MonoBehaviour
         m.Bar(0, end, w, 1, Marks.Fade(Marks.Dim, .6f));
         if (Held("leave")) m.Bar(1, end, w - 2, LeaveH - 1, Marks.Fade(Marks.Ink, .15f));
         m.Text(account.Leaving, w / 2, end + LeaveH / 2, 10, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+    }
+
+    void Clothes(Frame f)
+    {
+        Rect o = Rail(f);
+        float w = o.width, h = o.height;
+        m.Pane(o.x * f.css, o.y * f.css, w, h, f.css);
+        m.Bar(0, 0, w, h, Marks.Fade(Marks.Rail, .9f));
+        m.Bar(0, 0, w, 1, Marks.Ink); m.Bar(0, h - 1, w, 1, Marks.Ink); m.Bar(0, 1, 1, h - 2, Marks.Ink); m.Bar(w - 1, 1, 1, h - 2, Marks.Ink);
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            float y = RowH * i, mid = y + RowH / 2;
+            if (i > 0) m.Bar(1, y, w - 2, 1, Marks.Fade(Marks.Dim, .3f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                bool held = Held("closet" + (s < 0 ? "-" : "+") + i);
+                if (held) m.Bar(s < 0 ? 1 : w / 2, y + 1, w / 2 - 1, RowH - 1, Marks.Fade(Marks.Ink, .15f));
+                float x = s < 0 ? 16 : w - 16;
+                m.Line(x - 3 * s, mid - 6, x + 3 * s, mid, 2, Marks.Ink); m.Line(x + 3 * s, mid, x - 3 * s, mid + 6, 2, Marks.Ink);
+            }
+            m.Text(kinds[i], 32, mid, 10, Marks.Dim, Marks.Face.Medium, 0, -1, true);
+            string says = wardrobe.Worn((Wardrobe.Slot)i).says;
+            m.Text(says, w - 32, mid, Mathf.Min(11, 11 * 20f / says.Length), Marks.Ink, Marks.Face.Strong, 0, 1, true);
+        }
     }
 
     // crosshair.view.ts: the brackets stand exactly as wide as the next ball may stray, with a mark when one lands

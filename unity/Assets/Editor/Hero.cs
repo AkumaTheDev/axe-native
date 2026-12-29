@@ -45,7 +45,7 @@ public static partial class Build
 
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Shots), typeof(Blood), typeof(Paint), typeof(Updater), typeof(Account), typeof(Bombs), typeof(Delivery)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Shots), typeof(Blood), typeof(Paint), typeof(Updater), typeof(Account), typeof(Wardrobe), typeof(Bombs), typeof(Delivery)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         // what trunks and big rocks meet; anything lower than its bottom he steps onto
         var mover = p.GetComponent<CapsuleCollider>();
@@ -71,6 +71,7 @@ public static partial class Build
         var body = p.GetComponent<Body>();
         body.model = m.transform;
         body.skin = m.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMaterial == Mat("body"));
+        Closet(p, m.transform, body);
         var axe = rs.First(r => r.sharedMaterial == Mat("axe"));
         body.axe = axe.transform;
         // the model in the holder is made life size; the marker is held a little smaller to suit his arms

@@ -78,7 +78,7 @@ public static partial class Build
     static string heaviest;
     static int most;
     static bool few;
-    static readonly HashSet<string> Always = new HashSet<string> { "01-play", "31-account-out", "31-account-wallets", "44-inside", "62-hall", "91-person-1", "99-rocket" };
+    static readonly HashSet<string> Always = new HashSet<string> { "01-play", "31-account-out", "31-account-wallets", "34-panel", "44-inside", "62-hall", "91-person-1", "99-rocket" };
     static bool Wanted(string name) => !few || Always.Contains(name);
     static Texture2D Photo(int w, int h, Action after = null)
     {
@@ -162,7 +162,7 @@ public static partial class Build
         if (!Wanted(name)) return;
         // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
         var frozen = new List<GameObject>();
-        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).ToArray();
+        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s => s.enabled).Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).ToArray();
         foreach (var skin in skins)
         {
             var pose = new Mesh();
@@ -308,7 +308,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn,
     };
 
     static void First()
