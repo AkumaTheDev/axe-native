@@ -312,6 +312,7 @@ public class Arms
         Tail = G(new Vector3(0, 0, .4f));
         Ahead = dir; Side = x;
         hands.Grab(1, G(p.grip), dir - z * p.rake, z + dir * p.rake, onGrip[which], right - Vector3.up * .8f - dir * .3f, hold);
+        if (p.kind != GunSpec.Kind.Paint) hands.Nudge(1, Vector3.ClampMagnitude(G(p.grip) - hands.Point(1, onGrip[which].seat), .06f) * hold);
         Miss[1] = Vector3.Distance(hands.Point(1, onGrip[which].seat), G(p.grip));
 
         // the other hand: in front, or busy with the refill, the magazine or the next warhead
@@ -345,6 +346,8 @@ public class Arms
         Vector3 mid = Vector3.Lerp(G(fore), G(load), busy);
         hands.Grab(0, mid, Vector3.Slerp(foreWay.normalized, loadWay.normalized, busy), Vector3.Slerp(foreThumb.normalized, loadThumb.normalized, busy), left, -Vector3.up - right * .4f, held);
         hands.Close(0, left, held);
+        // a wrist at its limit leaves the palm beside its place: the whole hand goes the rest of the way, as far as the arm lets it
+        if (p.kind != GunSpec.Kind.Paint) hands.Nudge(0, Vector3.ClampMagnitude(mid - hands.Point(0, left.seat), .06f) * held);
         Vector3 palm = hands.Point(0, left.seat);
         Miss[0] = Vector3.Distance(palm, mid);
         // what it carries to his belt and back stays in it
