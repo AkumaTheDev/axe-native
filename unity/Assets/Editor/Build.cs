@@ -30,8 +30,8 @@ public static partial class Build
             MakeScene();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) throw new Exception("no graphics, no check pictures");
             Look();
-            // "look ..." in ci/stage: only the checks and their pictures; "app": the app follows if all is right
-            if (File.ReadAllText("../ci/stage").Trim() != "app") { Debug.Log("AXE looked, not building the app yet"); EditorApplication.Exit(3); return; }
+            // "look ..." in ci/stage: only the checks and their pictures; "app": the app follows if all is right; "app wear": the same, with every picture of that part
+            if (File.ReadAllText("../ci/stage").Trim().Split(' ')[0] != "app") { Debug.Log("AXE looked, not building the app yet"); EditorApplication.Exit(3); return; }
             if (wrong.Count > 0) throw new Exception("not released: " + string.Join("; ", wrong));
             App();
         }

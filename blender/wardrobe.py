@@ -160,15 +160,15 @@ hats={'cap':shell(H[ownhat]),'hodl':shell(got['hat_hodl'].v)}
 for h in('hair_short','hair_bob','hair_rainbow'):
     base=finer(finer(got[h])) if h=='hair_short' else got[h]
     for k,(tree,low) in hats.items():
-        Q=Piece();Q.__dict__.update(base.__dict__);Q.part=None;v=base.v.copy();n=0
+        Q=Piece();Q.__dict__.update(base.__dict__);Q.part=None;Q.uv=base.uv.copy();v=base.v.copy();n=0
         for i,p in enumerate(v):
-            if p[2]<low+.004: continue
+            if p[2]<low+.014: continue
             # from the middle of the head outwards, level with the point as long as that is below the crown
             c=Vector((0,-.05,min(max(p[2],low+.02),1.38)));d=Vector(p)-c;far=d.length
             if far<1e-4: continue
             hit=tree.ray_cast(c,d.normalized())
             if hit[0] is None: continue
-            most=max(.05,hit[3]-.016)
+            most=max(.05,hit[3]-.006)
             if far>most: v[i]=np.array(c+d.normalized()*most);n+=1
         Q.v=v;got[h+'_'+k]=Q;print('W UNDER',h,k,'edge',round(low,3),'pressed',n,'of',len(v))
 

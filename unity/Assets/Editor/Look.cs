@@ -289,13 +289,15 @@ public static partial class Build
         // released after the checks of all of them. A picture takes the cloud machine over a second and there are hundreds, so on the way to an app
         // only a few are taken; "look all" takes every one, and follows each release.
         string stage = File.ReadAllText("../ci/stage").Trim();
-        few = stage == "app";
+        bool app = stage.Split(' ')[0] == "app";
         var parts = stage == "look all" ? new string[0] : stage.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
         if (parts.Contains("time")) { Slow(); return; }
         foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
         foreach (var part in Parts)
         {
-            if (parts.Length > 0 && !parts.Contains(part.Key)) continue;
+            // an app always has all the checks; the parts named after it also get all their pictures
+            if (!app && parts.Length > 0 && !parts.Contains(part.Key)) continue;
+            few = app && !parts.Contains(part.Key);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             part.Value();
             Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
