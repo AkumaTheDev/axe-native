@@ -127,7 +127,7 @@ def inside():
     for a,b in(((5.718,-5.11,.012),(5.83,-5.03,2.385)),((6.86,-5.11,.012),(6.952,-5.03,2.385)),((5.83,-5.11,.012),(6.86,-5.03,.29)),((5.83,-5.11,2.27),(6.86,-5.03,2.385))): o.box('shell_metal',a,b)
     for k in(-1,1):
         near,mid,far=(-5.11,-5.145,-5.165) if k<0 else(-5.03,-4.995,-4.975)
-        for z0,z1,e in((.98,1.0,near),(1.20,1.22,near),(1.0,1.20,mid)): o.box('door_tl_v_office_aluminium',(5.765,min(e,far),z0),(5.785,max(e,far),z1))
+        for z0,z1,e in((.98,1.0,near),(1.20,1.22,near),(1.0,1.20,mid)): o.box('out_black',(5.765,min(e,far),z0),(5.785,max(e,far),z1))
     for q in(o,s): q.box('shell_wall',(-.74,1.08,-.02),(-.37,1.37,CEIL));q.box('shell_wall',(1.12,-.86,-.02),(1.41,-.40,CEIL))
     # the curved wall over the door, its lower edge flared, and what is seen of it from below
     c=[(1.35,-.40),(1.37,-.30),(1.29,.27),(1.0,.77),(.53,1.11),(-.03,1.25),(-.37,1.20)];n=[]
