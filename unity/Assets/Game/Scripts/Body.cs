@@ -11,7 +11,7 @@ public class Body : MonoBehaviour
     public Transform[] blobs;
     [System.NonSerialized] public GunSim sim = new GunSim();
     [System.NonSerialized] public bool armed;
-    public TextAsset heights;
+    public World world;
     public Moves moves;
     Wear wear;
     public readonly Flight flight = new Flight();
@@ -51,9 +51,8 @@ public class Body : MonoBehaviour
         binds = skin.sharedMesh.bindposes;
         feet = new Feet(model, blobs, Rest);
         wear = new Wear(model, Rest);
-        float[] z = null;
-        if (heights) { z = new float[heights.bytes.Length / 4]; System.Buffer.BlockCopy(heights.bytes, 0, z, 0, z.Length * 4); }
-        moves = new Moves(wear.lengths, z);
+        moves = new Moves(wear.lengths);
+        world.Fill(transform.position, moves);
         moves.Place(transform.position, transform.eulerAngles.y);
         // every skin point in the T shape, with the bone that moves it most
         var flesh = new List<KeyValuePair<Transform, Vector3>>();
@@ -120,16 +119,20 @@ public class Body : MonoBehaviour
         if (!Down)
         {
             wear.Put(moves);
-            if (!armed) wear.Carry(moves);
+            // his hands are for the wall, the ledge and the rungs: what he held hangs at his belt meanwhile
+            bool holds = moves.Holds;
+            if (!armed && arms.Free < .5f) wear.Carry(moves);
             feet.Plant(moves, dt);
             feet.Shade();
-            arms.Aim(dt, armed, transform, look, sim, gun);
+            arms.Aim(dt, armed && !holds, transform, look, sim, gun);
+            arms.Stow(holds, dt);
             if (!armed) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             arms.Lob(moves.ThrowStage, dt);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
         arms.Fist(armed);
+        if (!Down) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), gun, armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
         // last of all, when his back is where it will be drawn

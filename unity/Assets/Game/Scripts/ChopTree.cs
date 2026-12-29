@@ -8,7 +8,9 @@ public class ChopTree : MonoBehaviour
     public int hits = 4;
     // the height of the notch, and how thick the trunk is there
     public float cut = .52f, thick = .25f;
+    [System.NonSerialized] public long id;
     static readonly List<ChopTree> all = new List<ChopTree>();
+    public bool Stands => !falling;
     float wobble, angle, spin, gone;
     Vector3 axis, wobbleAxis = Vector3.right;
     bool falling;
@@ -31,6 +33,12 @@ public class ChopTree : MonoBehaviour
         }
         return best;
     }
+
+    // how thick the trunk is this far up
+    public float Round(float up) => thick * Mathf.Clamp(1.06f - up / (12.5f * transform.localScale.y), .2f, 1.06f);
+
+    // it was cut before: only the stump is left
+    public void Stump() { hits = 0; falling = true; top.gameObject.SetActive(false); enabled = false; }
 
     // a burst goes off here: every trunk this near takes a cut, and those with none left come down
     public static int Blast(Vector3 at, float reach)
@@ -57,6 +65,7 @@ public class ChopTree : MonoBehaviour
         if (--hits > 0) return false;
         axis = wobbleAxis;
         falling = true;
+        if (World.Main) World.Main.Fell(id);
         if (TryGetComponent(out LODGroup near)) near.ForceLOD(0);
         foreach (var c in top.GetComponentsInChildren<Collider>()) c.enabled = false;
         return true;

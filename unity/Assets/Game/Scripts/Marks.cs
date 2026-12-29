@@ -103,6 +103,18 @@ public class Marks
         x -= align < 0 ? 0 : align == 0 ? w / 2 : w;
         // canvas's "middle" is the middle of a letter's em box
         if (middle && f.GetCharacterInfo(s[0], out var one, px, style)) y += (one.maxY + one.minY) * u / 2;
+        // light letters get a soft dark edge, so they read over sunlit ground as well
+        if (Mathf.Max(c.r, Mathf.Max(c.g, c.b)) > .4f)
+        {
+            Color dark = new Color(.02f, .03f, .03f, c.a * .30f);
+            float e = Mathf.Clamp(size * .07f, .8f, 1.6f);
+            for (int a = 0; a < 8; a++) Letters(s, f, px, style, u, tracking * size, x + Mathf.Cos(a * .7854f) * e, y + Mathf.Sin(a * .7854f) * e, dark);
+        }
+        Letters(s, f, px, style, u, tracking * size, x, y, c);
+        return w;
+    }
+    void Letters(string s, Font f, int px, FontStyle style, float u, float gap, float x, float y, Color c)
+    {
         Start(c, 3, 0, 0, f.material.mainTexture);
         foreach (char ch in s)
         {
@@ -115,10 +127,9 @@ public class Marks
                 l += ox / k; r += ox / k; t += oy / k; b += oy / k;
             }
             Put(l, t, i.uvTopLeft); Put(r, t, i.uvTopRight); Put(r, b, i.uvBottomRight); Put(l, b, i.uvBottomLeft);
-            x += i.advance * u + tracking * size;
+            x += i.advance * u + gap;
         }
         GL.End();
-        return w;
     }
     void Put(float x, float y, Vector2 uv) => Point(x, y, uv.x, uv.y);
 

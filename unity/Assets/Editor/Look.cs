@@ -26,9 +26,12 @@ public static partial class Build
             each?.Invoke(i);
             if (!him.Down)
             {
-                him.moves.Ask(new Vector2(0, stick), face, 0, sprint, him.armed, jump, swing, 16.5f);
+                him.moves.Ask(new Vector2(0, stick), face, 0, sprint, him.armed, jump, swing, 0);
                 if (throws) him.moves.Throw();
+                World.Main.Fill(him.moves.At, him.moves);
+                World.Main.Ladders(him.moves.At, him.flight.Airborne);
                 him.moves.Step(Tick);
+                if (!him.moves.Holds) who.Walls(him.moves);
                 him.flight.Read(him.moves);
                 him.swing.Read(him.moves, out _);
                 him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
@@ -60,22 +63,35 @@ public static partial class Build
         Debug.Log($"AXE jetpack {when}: the shirt under it moved {d:0.0} mm, it leans {lean:0} degrees from his spine");
     }
 
+    // Everything that grows is handed to one camera for one picture; the editor would pile it up, so each picture has a camera of its own.
+    static string heaviest;
+    static int most;
+    static Texture2D Photo(int w, int h, Action after = null)
+    {
+        var cam = UnityEngine.Object.Instantiate(eye);
+        cam.tag = "Untagged";
+        World.Main.Draw(cam);
+        if (World.Main.greens.Tris > most) { most = World.Main.greens.Tris; heaviest = $"{most} triangles of {World.Main.greens.Drawn} plants at most in a picture"; }
+        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        after?.Invoke();
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        cam.targetTexture = null;
+        RenderTexture.active = null;
+        UnityEngine.Object.DestroyImmediate(cam.gameObject);
+        return tex;
+    }
+
     // the screen with its buttons, as large as a phone's
     static void Screen(string name, string[] held, Vector2? thumb, Vector2 stick, int w = 2400, int h = 1080, float dpi = 420)
     {
         eye.fieldOfView = 52;
         eye.transform.position = him.transform.position + him.transform.rotation * new Vector3(0, 1.6f, -3.4f);
         eye.transform.LookAt(him.transform.position + Vector3.up * 1.05f);
-        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-        eye.targetTexture = rt;
-        eye.Render();
-        RenderTexture.active = rt;
-        who.hud.Paint(w, h, dpi, held, thumb, stick);
-        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), tex.EncodeToJPG(92));
-        eye.targetTexture = null;
-        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Photo(w, h, () => who.hud.Paint(w, h, dpi, held, thumb, stick)).EncodeToJPG(92));
     }
 
     // how many points of the axe are inside his head (a ball as wide as his skull, from its back) or his body
@@ -115,10 +131,12 @@ public static partial class Build
         return n;
     }
 
-    static void Stand(float x, float z, float yaw)
+    static void Stand(float x, float z, float yaw) => Stand(new Vector3(x, H(x, z), z), yaw);
+    static void Stand(Vector3 at, float yaw)
     {
         face = yaw;
-        him.moves.Place(new Vector3(x, 0, z), yaw);
+        World.Main.Fill(at, him.moves);
+        him.moves.Place(at, yaw);
         him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, yaw, 0));
         Physics.SyncTransforms();
     }
@@ -142,15 +160,7 @@ public static partial class Build
         eye.fieldOfView = fov;
         eye.transform.position = from;
         eye.transform.LookAt(at);
-        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-        eye.targetTexture = rt;
-        eye.Render();
-        RenderTexture.active = rt;
-        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), tex.EncodeToJPG(90));
-        eye.targetTexture = null;
-        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Photo(w, h).EncodeToJPG(90));
         foreach (var copy in frozen) UnityEngine.Object.DestroyImmediate(copy);
         foreach (var skin in skins) skin.enabled = true;
     }
@@ -180,8 +190,8 @@ public static partial class Build
         eye = Camera.main;
         him = UnityEngine.Object.FindFirstObjectByType<Body>();
         alive = UnityEngine.Object.FindFirstObjectByType<Alive>();
-        him.Setup();
         who = him.GetComponent<Player>();
+        him.Setup();
         Debug.Log("AXE right hand: " + him.arms.Hands.Map(1));
         Transform t = him.transform;
         Weapon(false);
@@ -349,7 +359,7 @@ public static partial class Build
         {
             Play(1, throws: i < 24);
             who.bombs.Hold(him.moves.ThrowStage == 1 || him.moves.ThrowStage == 2);
-            if (i == 22) { Close("30-bomb-hand", him.arms.Palm, .5f, .15f, .5f, 34); Shot("30-bomb-wind", 1.7f, 1, 1.6f, .8f, 40, 480, 444); }
+            if (i == 22) { Close("30-bomb-hand", him.arms.Palm, .75f, .25f, -.1f, 34); Shot("30-bomb-wind", 1.7f, 1, 1.6f, .8f, 40, 480, 444); }
             if (him.moves.LetGo) { flew = true; who.bombs.Throw(t.position + new Vector3(.4f, .1f, 4)); Shot("30-bomb-go", 1.7f, 1, 1.6f, .8f, 40, 480, 444); }
         }
         Need(flew, "the bomb is not thrown");
@@ -395,6 +405,8 @@ public static partial class Build
             if (k == 0) Shot("27-stood", .9f, 1.1f, 2.4f, .8f, 40, 480, 444);
         }
         Physics.simulationMode = mode;
+        Around();
+        Debug.Log("AXE " + heaviest);
         Debug.Log("AXE pictures done");
     }
 }

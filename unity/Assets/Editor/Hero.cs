@@ -29,46 +29,6 @@ public static partial class Build
         return holder;
     }
 
-    // the real height of the ground, and of the rocks and wood lying on it, for 00's feet: two maps, the second empty where
-    // nothing lies (00's x is z here, its y is -x)
-    static TextAsset Heights()
-    {
-        const int n = global::Moves.GroundSide;
-        const float step = global::Moves.GroundStep, half = (n - 1) * step / 2;
-        var z = new float[2 * n * n];
-        Physics.SyncTransforms();
-        var all = UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None);
-        var ground = all.First(c => c.name == "Ground");
-        for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++)
-            {
-                z[j * n + i] = ground.Raycast(new Ray(new Vector3(half - j * step, 40, i * step - half), Vector3.down), out var h, 80) ? h.point.y : 0;
-                z[n * n + j * n + i] = float.NaN;
-            }
-        int found = 0;
-        foreach (var c in all)
-        {
-            if (c == ground || c.gameObject.layer == 2 || c.GetComponentInParent<ChopTree>()) continue;
-            var b = c.bounds;
-            int i0 = Mathf.Max(0, Mathf.CeilToInt((b.min.z + half) / step)), i1 = Mathf.Min(n - 1, Mathf.FloorToInt((b.max.z + half) / step));
-            int j0 = Mathf.Max(0, Mathf.CeilToInt((half - b.max.x) / step)), j1 = Mathf.Min(n - 1, Mathf.FloorToInt((half - b.min.x) / step));
-            for (int j = j0; j <= j1; j++)
-                for (int i = i0; i <= i1; i++)
-                    if (c.Raycast(new Ray(new Vector3(half - j * step, 40, i * step - half), Vector3.down), out var h, 80) && h.point.y > z[j * n + i])
-                    {
-                        int k = n * n + j * n + i;
-                        z[k] = float.IsNaN(z[k]) ? h.point.y : Mathf.Max(z[k], h.point.y);
-                        found++;
-                    }
-        }
-        var bytes = new byte[z.Length * 4];
-        Buffer.BlockCopy(z, 0, bytes, 0, bytes.Length);
-        System.IO.File.WriteAllBytes(Out + "heights.bytes", bytes);
-        AssetDatabase.ImportAsset(Out + "heights.bytes");
-        Debug.Log($"AXE heights: {n} x {n}, {found} on rocks and wood");
-        return AssetDatabase.LoadAssetAtPath<TextAsset>(Out + "heights.bytes");
-    }
-
     static void Hero(Camera cam)
     {
         var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater), typeof(Bombs)) { layer = 2 };
@@ -101,7 +61,8 @@ public static partial class Build
         body.axe = axe.transform;
         // the model in the holder is made life size; the marker is held a little smaller to suit his arms
         body.gun = Fitted("gun", p.transform, Arms.Size, "forward");
-        body.heights = Heights();
+        body.world = world.GetComponent<World>();
+        body.world.who = p.transform;
         body.blobs = new Transform[2];
         for (int i = 0; i < 2; i++)
         {
@@ -130,6 +91,7 @@ public static partial class Build
         hud.updater = p.GetComponent<Updater>();
         pl.axe = axe;
         pl.hud = hud;
+        pl.world = body.world;
         pl.cam = f;
         pl.body = body;
         pl.marker = p.GetComponent<Marker>();

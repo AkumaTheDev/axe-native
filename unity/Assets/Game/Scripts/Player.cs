@@ -11,8 +11,8 @@ public class Player : MonoBehaviour
     public Body body;
     public Marker marker;
     public Bombs bombs;
-    public float edge = 27;
-    const float HardLanding = 7.6f, Ceiling = 16.5f, Rim = .9f;
+    public World world;
+    const float HardLanding = 7.6f, Rim = .9f;
     CapsuleCollider mover;
     readonly Collider[] near = new Collider[16];
     float cooldown, down, falling;
@@ -83,12 +83,12 @@ public class Player : MonoBehaviour
             return;
         }
         var s = body.swing;
-        if (hud.Pressed("Y") && !s.Busy) { Hold(!GunOut); Sfx.Click(); }
+        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds) { Hold(!GunOut); Sfx.Click(); }
         if (hud.Pressed("B")) { Knock(transform.forward * (1.6f + body.flight.across.magnitude * .5f)); if (body.Down) return; }
         Move();
         if (body.Down) return;
         Swinging(s);
-        if (GunOut) marker.Run(hud.Held("fire"), hud.Aim, hud.Pressed("X"), body.flight.across.magnitude);
+        if (GunOut) marker.Run(hud.Held("fire") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("X"), body.flight.across.magnitude);
     }
 
     // 00's controls (engine/input, things/player): the stick asks for a way and a speed, its rim sprints, aiming faces the look
@@ -100,7 +100,7 @@ public class Player : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         Vector2 stick = hud.Stick;
         bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && hud.Held("fire"), Ceiling);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing, hud.Held("A"), !GunOut && !m.Holds && hud.Held("fire"), 0);
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {
@@ -111,11 +111,13 @@ public class Player : MonoBehaviour
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
         // held, the arm stays cocked; let go, it throws
-        if (bombs.Ready && hud.Held("bomb")) m.Throw();
+        if (bombs.Ready && !m.Holds && hud.Held("bomb")) m.Throw();
+        // the ladders in reach; a trunk is one when he jumps at it
+        world.Ladders(m.At, f.Airborne);
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
         m.Step(dt);
-        Walls(m);
+        if (!m.Holds) Walls(m);
         f.Read(m);
         if (m.LetGo) bombs.Throw(Aimed());
         transform.SetPositionAndRotation(m.At, Quaternion.Euler(0, m.Yaw, 0));
@@ -133,9 +135,10 @@ public class Player : MonoBehaviour
         return from + way * (Physics.Raycast(from, way, out var h, Bombs.Far, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.distance : Bombs.Far);
     }
 
-    // trunks, big rocks and the edge of the forest put him aside; 00 slides him along them
-    void Walls(Moves m)
+    // trunks, walls and big rocks put him aside; 00 slides him along them
+    public void Walls(Moves m)
     {
+        if (!mover) mover = GetComponent<CapsuleCollider>();
         for (int turn = 0; turn < 2; turn++)
         {
             Vector3 at = m.At, push = Vector3.zero;
@@ -147,8 +150,6 @@ public class Player : MonoBehaviour
                     way.y = 0;
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;
                 }
-            Vector3 flat = new Vector3(at.x + push.x, 0, at.z + push.z);
-            if (flat.magnitude > edge) push += flat.normalized * edge - flat;
             if (push.sqrMagnitude < 1e-8f) return;
             m.Push(Vector3.ClampMagnitude(push, .3f));
             m.Step(0);

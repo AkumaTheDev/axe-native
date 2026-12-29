@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The shape of the endless forest: how high the ground is anywhere, where every tree grows, and where the places are. All of it
+// comes from the coordinates alone, so the same spot is always the same.
+public static class Land
+{
+    public const float Chunk = 16, TreeCell = 16f / 3;
+    public enum Place { None, Shop, Fort, Lookout }
+    public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height; public long id; }
+
+    // numbers that look like chance but are always the same for the same seed
+    public struct Dice
+    {
+        uint s;
+        public Dice(int a, int b, int c) { s = (uint)(a * 73856093 ^ b * 19349663 ^ c * 83492791) ^ 0x9E3779B9; for (int i = 0; i < 4; i++) Next(); }
+        uint Next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; if (s == 0) s = 1; return s; }
+        public float One => (Next() & 0xFFFFFF) / 16777216f;
+        public float In(float a, float b) => a + (b - a) * One;
+        public int Of(int n) => (int)(Next() % (uint)n);
+        public Vector2 Round(float r) { float a = One * 6.2831853f, d = r * Mathf.Sqrt(One); return new Vector2(Mathf.Cos(a) * d, Mathf.Sin(a) * d); }
+    }
+
+    public static float Noise(float x, float z, float f, float ox, float oz) => Mathf.PerlinNoise(x * f + ox + 1000, z * f + oz + 1000);
+
+    static float Wild(float x, float z)
+    {
+        float r = Mathf.Sqrt(x * x + z * z);
+        float far = Mathf.SmoothStep(0, 1, (r - 18) / 60);
+        return (Noise(x, z, .0105f, 3.3f, 7.7f) - .5f) * 17 * far
+             + (Noise(x, z, .031f, 11.1f, 2.2f) - .5f) * 4.5f * far
+             + (Noise(x, z, .09f, 40, 70) - .5f) * 2.4f * Mathf.Clamp01((r - 2) / 8)
+             + (Noise(x, z, .6f, 9, 3) - .5f) * .14f * Mathf.Clamp01(r / 2);
+    }
+
+    // the places: one in most squares of the forest this wide, those round the start always the same
+    const float Square = 104, Edge = 13;
+    static readonly Dictionary<long, Spot> spots = new Dictionary<long, Spot>();
+    public static long Key(int a, int b) => (long)a << 32 | (uint)b;
+
+    // the dispensary's door, straight ahead of where he starts
+    public static readonly Vector2 Door = new Vector2(.4f, 21);
+    // the open corner of its plot before the door
+    public static bool Yard(Spot s, float x, float z) => x > s.at.x + 4.7f && z < s.at.y - 6.6f;
+
+    static Spot At(int a, int b)
+    {
+        long k = Key(a, b);
+        if (spots.TryGetValue(k, out var s)) return s;
+        var d = new Dice(a, b, 77);
+        s = new Spot { id = k, at = new Vector2(a * Square + d.In(-14, 14), b * Square + d.In(-14, 14)), turn = d.Of(4) * 90 };
+        float roll = d.One;
+        s.place = roll < .38f ? Place.Fort : roll < .72f ? Place.Lookout : Place.None;
+        if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Door + new Vector2(-5.2f, 5.9f); s.turn = 90; }
+        if (a == 1 && b == 0) { s.place = Place.Fort; s.at = new Vector2(58, 6); s.turn = 270; }
+        if (a == -1 && b == 0) { s.place = Place.Lookout; s.at = new Vector2(-34, 9); s.turn = 0; }
+        s.half = s.place == Place.Shop ? new Vector2(11.7f, 13.4f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
+        if (s.turn % 180 != 0) s.half = new Vector2(s.half.y, s.half.x);
+        s.height = Wild(s.at.x, s.at.y);
+        return spots[k] = s;
+    }
+
+    public static void Near(float x, float z, float reach, List<Spot> into)
+    {
+        into.Clear();
+        int a0 = Mathf.FloorToInt((x - reach) / Square + .5f - .3f), a1 = Mathf.FloorToInt((x + reach) / Square + .5f + .3f), b0 = Mathf.FloorToInt((z - reach) / Square + .5f - .3f), b1 = Mathf.FloorToInt((z + reach) / Square + .5f + .3f);
+        for (int b = b0 - 1; b <= b1 + 1; b++)
+            for (int a = a0 - 1; a <= a1 + 1; a++)
+            {
+                var s = At(a, b);
+                if (s.place != Place.None && Out(s, x, z) < reach) into.Add(s);
+            }
+    }
+    // how far outside a place's plot this is
+    public static float Out(Spot s, float x, float z)
+    {
+        float dx = Mathf.Max(0, Mathf.Abs(x - s.at.x) - s.half.x), dz = Mathf.Max(0, Mathf.Abs(z - s.at.y) - s.half.y);
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // the ground under a place is level, but a fort and a lookout keep a little of its roll
+    public static float H(float x, float z, List<Spot> near)
+    {
+        float h = Wild(x, z);
+        for (int i = 0; i < near.Count; i++)
+        {
+            var s = near[i];
+            float o = Out(s, x, z);
+            if (o >= Edge) continue;
+            float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop ? 1 : .9f;
+            h = Mathf.Lerp(h, s.height, k * level);
+        }
+        return h;
+    }
+    static readonly List<Spot> some = new List<Spot>();
+    public static float H(float x, float z) { Near(x, z, Edge, some); return H(x, z, some); }
+
+    // how thick the wood is: 0 a clearing, 1 forest
+    public static float Wood(float x, float z)
+    {
+        float n = Noise(x, z, .021f, 55, 13);
+        return Mathf.Clamp01((n - .27f) * 5);
+    }
+
+    public struct Tree { public bool here; public Vector2 at; public float size, yaw; public int kind; public long id; }
+    static readonly List<Spot> around = new List<Spot>();
+    // the one tree that may grow in each square of TreeCell
+    public static Tree TreeAt(int i, int j)
+    {
+        var d = new Dice(i, j, 5);
+        var t = new Tree { id = Key(i, j) };
+        t.at = new Vector2((i + .5f) * TreeCell + d.In(-1.35f, 1.35f), (j + .5f) * TreeCell + d.In(-1.35f, 1.35f));
+        t.size = d.In(.88f, 1.22f); t.yaw = d.One * 360; t.kind = d.Of(4);
+        float r = t.at.magnitude;
+        t.here = d.One < .86f * Wood(t.at.x, t.at.y) + (r < 30 ? .25f : 0);
+        // the clear way from the start to the shop, and the plots of the places
+        if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > 0 && t.at.y < 24) { t.here = false; return t; }
+        Near(t.at.x, t.at.y, 2.6f, around);
+        if (around.Count > 0) t.here = false;
+        return t;
+    }
+}

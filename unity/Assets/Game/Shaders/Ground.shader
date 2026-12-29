@@ -1,5 +1,5 @@
 // Forest floor: mossy ground and fallen needles mixed in soft patches, two sizes of the same picture so it never repeats.
-// Vertex colour: r light under trees and rocks, g how much litter lies here.
+// Vertex colour: r light under trees and rocks, g how much litter lies here, b the light of mushrooms close by, a its colour.
 Shader "Axe/Ground"
 {
     Properties
@@ -34,6 +34,10 @@ Shader "Axe/Ground"
             o.Normal = normalize(lerp(UnpackScaleNormal(tex2D(_BumpMap, u), 1.35), UnpackScaleNormal(tex2D(_LitterBump, u * 1.25 + .2), 1.2), k));
             o.Smoothness = (1 - tex2D(_RoughTex, u).g) * .55 * (1 - k * .5);
             o.Occlusion = i.color.r;
+            // the glow lies on what stands up and leaves the hollows dark
+            half3 hue = saturate(abs(frac(i.color.a * .62 + half3(.52, .19, .86)) * 6 - 3) - 1);
+            half beat = .85 + .15 * sin(_Time.y * 1.1 + i.color.a * 20);
+            o.Emission = lerp(half3(.55, .75, .75), hue, .72) * (i.color.b * beat) * (.05 + dot(c, half3(.6, .9, .6)) * 2.6);
         }
         ENDCG
     }

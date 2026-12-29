@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+// The second half of the check: the endless forest, the dispensary, the fort and the lookout, and climbing all of it.
+public static partial class Build
+{
+    static Land.Spot Find(Land.Place p, Vector2 near)
+    {
+        var l = new List<Land.Spot>();
+        Land.Near(near.x, near.y, 120, l);
+        return l.Where(s => s.place == p).OrderBy(s => (s.at - near).magnitude).First();
+    }
+    static Vector3 In(Land.Spot s, float x, float y, float z) => new Vector3(s.at.x, s.height, s.at.y) + Quaternion.Euler(0, s.turn, 0) * new Vector3(x, y, z);
+
+    static int stages;
+    static string road;
+    // plays on, noting which of 00's stages he goes through
+    static void Go(int steps, float stick, bool sprint, Func<int, bool> jump, Action<int> each = null)
+    {
+        stages = 0; road = "";
+        int was = -1;
+        for (int i = 0; i < steps; i++)
+        {
+            Play(1, stick, sprint, jump(i));
+            int s = him.moves.Stage;
+            stages |= 1 << s;
+            Vector3 p = him.transform.position;
+            if (s != was) { road += $" {s}@{i}({p.x:0.0},{p.y:0.0},{p.z:0.0})"; was = s; }
+            each?.Invoke(i);
+        }
+    }
+    static bool Did(int stage) => (stages >> stage & 1) != 0;
+
+    static void Around()
+    {
+        Transform t = him.transform;
+        Weapon(false);
+        him.jet.smoke.Clear(); him.jet.sparks.Clear();
+
+        // cannabis in flower and the mushrooms
+        Vector3 At3(float x, float z, float up) => new Vector3(x, H(x, z) + up, z);
+        Stand(0, 0, 0);
+        World.Main.SporesNow();
+        for (int i = 0; i < 40; i++) World.Main.spores.Simulate(Tick * 3, false, false, false);
+        Shot("40-weed", At3(-2.6f, 4.9f, 1.25f), At3(-5.2f, 7.5f, .6f), 50, 1280, 592);
+        Shot("40-weed-close", At3(-4.2f, 6.0f, 1.25f), At3(-5.0f, 7.2f, .85f), 34, 960, 592);
+        Shot("41-shrooms", At3(1.7f, 2.7f, .55f), At3(2.6f, 4.2f, .1f), 45, 1280, 592);
+        Shot("41-shrooms-blue", At3(-1.8f, 2.2f, .5f), At3(-2.7f, 3.4f, .1f), 45, 1280, 592);
+        Shot("41-shrooms-bell", At3(2.6f, 7.3f, .45f), At3(3.4f, 8.6f, .1f), 45, 1280, 592);
+        Shot("42-way", At3(.4f, 5, 1.6f), At3(.4f, 14, 1.2f), 58, 1280, 592);
+
+        // the dispensary
+        var shop = Find(Land.Place.Shop, Vector2.zero);
+        Vector3 door = new Vector3(Land.Door.x, shop.height + .1f, Land.Door.y);
+        Stand(door + new Vector3(.2f, 0, -4), 0);
+        Play(30);
+        Shot("43-shop", door + new Vector3(3.6f, 1.9f, -9), door + new Vector3(-1.5f, 1.5f, 0), 60, 1280, 592);
+        Shot("43-shop-door", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
+        Go(200, .56f, false, i => false);
+        Debug.Log($"AXE into the shop:{road} ends {t.position.x:0.0}, {t.position.y - shop.height:0.00}, {t.position.z:0.0}");
+        Need(t.position.z > door.z + 1.2f, "he cannot walk into the shop");
+        Need(Mathf.Abs(t.position.y - door.y) < .12f, "the shop's floor is not where it looks");
+        Shot("44-inside", 0, 1.6f, -3.0f, 1.05f, 60, 1280, 592);
+        Shot("44-inside-b", door + new Vector3(5.2f, 2.2f, 1.6f), door + new Vector3(-4, 1, 9), 68, 1280, 592);
+        Shot("44-inside-c", door + new Vector3(-7, 1.6f, 11), door + new Vector3(3, 1.1f, 2), 68, 1280, 592);
+        Shot("44-inside-d", door + new Vector3(-1, 1.5f, 6), door + new Vector3(-9, 1.2f, 7), 60, 1280, 592);
+
+        // the fort: along its wall, up its ladder, hanging from its walk
+        var fort = Find(Land.Place.Fort, new Vector2(58, 6));
+        Stand(In(fort, 1.75f, 0, 12.6f), fort.turn + 180);
+        Shot("45-fort", In(fort, 9, 5, 24), In(fort, 0, 2, 0), 60, 1280, 592);
+        Shot("45-fort-yard", In(fort, -5, 1.7f, 9), In(fort, 1, 2, -6), 65, 1280, 592);
+        bool shot = false;
+        float ran = 0, up = 0;
+        Go(200, 1, true, i => { float z = (Quaternion.Euler(0, -fort.turn, 0) * (t.position - In(fort, 0, 0, 0))).z; return z < 8.7f && z > 7.4f; }, i =>
+        {
+            if (!him.moves.WallRun) return;
+            ran += him.flight.across.magnitude * Tick;
+            if (!shot && ran > 1) { shot = true; Shot("46-wallrun", 1.2f, 1.1f, 2.6f, .7f, 50, 960, 592); Shot("46-wallrun-back", .3f, 1.2f, -2.8f, .7f, 50, 960, 592); }
+        });
+        Debug.Log($"AXE wall run {ran:0.0} m:{road}");
+        Need(ran > 1.5f, "no wall run in the fort");
+        Stand(In(fort, 2.3f, 0, 3), fort.turn + 270);
+        shot = false;
+        Go(420, 1, false, i => false, i => { up = Mathf.Max(up, t.position.y - fort.height); if (!shot && him.moves.Climbing && t.position.y - fort.height > 1.6f) { shot = true; Shot("47-ladder", 2, 1.0f, -1.4f, .7f, 50, 960, 592); Shot("47-ladder-side", 1.7f, .9f, .3f, .7f, 40, 480, 444); } });
+        Debug.Log($"AXE fort ladder, {up:0.0} m up:{road}");
+        Need(Did(5) && up > 3.6f, "the fort's ladder does not take him up");
+        Stand(In(fort, 2.35f, 0, 0), fort.turn + 270);
+        Go(160, 0, false, i => t.position.y - fort.height < 3.1f && i < 90);
+        Shot("48-hang", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592);
+        Debug.Log("AXE hang:" + road);
+        Need(Did(7) || Did(3), "he does not catch the wall's edge");
+        Go(110, 1, false, i => false, i => { if (i == 22) Shot("48-pull-up", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592); });
+        Debug.Log($"AXE pulled up:{road} {t.position.y - fort.height:0.0} m");
+
+        // the lookout
+        var post = Find(Land.Place.Lookout, new Vector2(-34, 9));
+        Shot("49-lookout", In(post, 4.5f, 1.8f, 7), In(post, 0, 1.4f, 0), 55, 1280, 592);
+        Stand(In(post, 0, 0, 5.2f), post.turn + 180);
+        Go(330, 1, false, i => false, i => { if (i == 200) up = t.position.y - post.height; });
+        Debug.Log($"AXE lookout, {up:0.0} m up:{road}");
+        Need(up > 1.7f, "the lookout's ladder does not take him up");
+        Shot("49-on-deck", 1.4f, 1.3f, -2.6f, .8f, 55, 1280, 592);
+
+        // up a trunk
+        Stand(0, 0, 0);
+        var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(x => x.transform.position.magnitude > 4 && x.transform.position.z < 2).OrderBy(x => x.transform.position.sqrMagnitude).First();
+        Vector3 from = tree.transform.position + Vector3.ProjectOnPlane(-tree.transform.position, Vector3.up).normalized * 1.5f;
+        Stand(from.x, from.z, Quaternion.LookRotation(Vector3.ProjectOnPlane(tree.transform.position - from, Vector3.up)).eulerAngles.y);
+        up = 0;
+        Go(330, 1, false, i => i > 8 && i < 14, i => { up = Mathf.Max(up, t.position.y - tree.transform.position.y); if (i == 210) { Shot("50-trunk", 1.7f, .9f, -1.1f, .7f, 50, 960, 592); Shot("50-trunk-side", 1.6f, .6f, .5f, .7f, 40, 480, 444); } });
+        Debug.Log($"AXE trunk, {up:0.0} m up:{road}");
+        Need(Did(5) && up > 1.5f, "he does not climb a trunk");
+
+        // no edge and no lid: straight up, and far out
+        Stand(0, 0, 0);
+        float ground = t.position.y, highest = 0;
+        Go(520, 0, false, i => i < 4 || i > 9, i => highest = Mathf.Max(highest, t.position.y - ground));
+        Debug.Log($"AXE flew {highest:0.0} m up");
+        Need(highest > 24, "something stops him flying up");
+        Shot("51-high", 0, 1.6f, -3.4f, .2f, 60, 1280, 592);
+        Shot("51-high-far", t.position + new Vector3(0, 2, 0), t.position + new Vector3(12, -5, 30), 60, 1280, 592);
+        Stand(640, -410, 40);
+        Vector3 start = t.position;
+        Go(480, 1, true, i => false);
+        Debug.Log($"AXE far out he ran {Vector3.Distance(start, t.position):0} m in 8 s:{road}");
+        Need(Vector3.Distance(start, t.position) > 12, "he cannot run far out in the forest");
+        Shot("52-far-out", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
+    }
+}

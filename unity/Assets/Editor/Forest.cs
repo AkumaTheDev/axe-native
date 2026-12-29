@@ -3,71 +3,12 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Random = UnityEngine.Random;
 
-// The forest: ground, trees, young firs, rocks, ferns, grass and fallen branches.
+// What the endless forest is made of (World.cs plants it): the trees to cut, and every plant and rock as one shape in its own size.
 public static partial class Build
 {
-    // things that darken the ground round them: place (x, z), reach
-    static readonly List<Vector3> shade = new List<Vector3>();
-
-    static float H(float x, float z)
-    {
-        float r = Mathf.Sqrt(x * x + z * z);
-        return (Mathf.PerlinNoise(x * .09f + 40, z * .09f + 70) - .5f) * 2.4f * Mathf.Clamp01((r - 2) / 8)
-             + (Mathf.PerlinNoise(x * .6f + 9, z * .6f + 3) - .5f) * .14f * Mathf.Clamp01(r / 2)
-             + Mathf.Max(0, r - 26) * .22f;
-    }
-
+    static float H(float x, float z) => Land.H(x, z);
     static Vector3 At(float x, float z, float sink = 0) => new Vector3(x, H(x, z) - sink, z);
-
-    static void Ground()
-    {
-        const int n = 230;
-        const float size = 100;
-        var v = new Vector3[(n + 1) * (n + 1)];
-        var uv = new Vector2[v.Length];
-        var col = new Color[v.Length];
-        var t = new int[n * n * 6];
-        float Spread(float a) => a * Mathf.Pow(Mathf.Abs(a), .4f) * size / 2;
-        for (int j = 0, i = 0; j <= n; j++)
-            for (int k = 0; k <= n; k++, i++)
-            {
-                float x = Spread(k * 2f / n - 1), z = Spread(j * 2f / n - 1);
-                v[i] = At(x, z);
-                uv[i] = new Vector2(x, z) / 2.3f;
-                float light = 1, litter = Mathf.PerlinNoise(x * .23f + 11, z * .23f + 31) * .75f + Mathf.PerlinNoise(x * .9f + 3, z * .9f + 7) * .25f;
-                foreach (var s in shade)
-                {
-                    float d = Mathf.Sqrt((s.x - x) * (s.x - x) + (s.y - z) * (s.y - z)) / s.z;
-                    if (d >= 1) continue;
-                    light *= Mathf.Lerp(.42f, 1, Mathf.SmoothStep(0, 1, d));
-                    litter += .35f * (1 - d);
-                }
-                col[i] = new Color(light, Mathf.Clamp01(litter), 0, 1);
-            }
-        for (int j = 0, q = 0; j < n; j++)
-            for (int k = 0; k < n; k++)
-            {
-                int a = j * (n + 1) + k;
-                foreach (int s in new[] { a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2 }) t[q++] = s;
-            }
-        var m = new Mesh { name = "ground", indexFormat = IndexFormat.UInt32, vertices = v, uv = uv, colors = col, triangles = t };
-        m.RecalculateNormals();
-        m.RecalculateTangents();
-        m.RecalculateBounds();
-        AssetDatabase.CreateAsset(m, Out + "ground.asset");
-        var o = new GameObject("Ground", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-        o.transform.SetParent(world);
-        o.GetComponent<MeshFilter>().sharedMesh = o.GetComponent<MeshCollider>().sharedMesh = m;
-        o.GetComponent<MeshRenderer>().sharedMaterial = Mat("ground");
-        o.isStatic = true;
-    }
-
-    static void Static(GameObject o)
-    {
-        foreach (var t in o.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
-    }
 
     // the exact shape, so feet stand on it and paint lies on it
     static void Solid(GameObject o, string only = null)
@@ -78,39 +19,33 @@ public static partial class Build
 
     static void Shadows(GameObject o, ShadowCastingMode mode) { foreach (var r in o.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = mode; }
 
-    // gone when it is this small on the screen
-    static void Small(GameObject o, float share)
+    static GameObject Prefab(GameObject o, string name)
     {
-        var g = o.AddComponent<LODGroup>();
-        g.SetLODs(new[] { new LOD(share, o.GetComponentsInChildren<Renderer>()) });
-        g.RecalculateBounds();
+        var p = PrefabUtility.SaveAsPrefabAsset(o, Out + name + ".prefab");
+        Object.DestroyImmediate(o);
+        return p ? p : throw new System.Exception("no prefab " + name);
     }
 
-    static void Tree(float x, float z)
+    static GameObject Tree(int k)
     {
-        int k = Random.Range(0, 4);
-        float s = Random.Range(.88f, 1.2f), yaw = Random.value * 360;
         var o = new GameObject("Tree");
-        o.transform.SetParent(world);
-        o.transform.position = At(x, z);
-        var low = Make($"tree{k}_base", o.transform, o.transform.position, yaw, s);
+        var low = Make($"tree{k}_base", o.transform, Vector3.zero);
         var top = new GameObject("Top").transform;
         top.SetParent(o.transform, false);
-        var high = Make($"tree{k}_top", top, o.transform.position, yaw, s);
-        var far = Make($"tree{k}_far", top, o.transform.position, yaw, s);
+        var high = Make($"tree{k}_top", top, Vector3.zero);
+        var far = Make($"tree{k}_far", top, Vector3.zero);
         far.name = "far";
         foreach (Transform c in far.GetComponentsInChildren<Transform>()) c.name = "far " + c.name;
         Shadows(far, ShadowCastingMode.Off);
         Solid(low); Solid(high, "bark");
         var chop = o.AddComponent<ChopTree>();
         chop.top = top;
-        chop.cut = .52f * s;
         // how thick the trunk is at the notch
         float widest = 0;
         foreach (var f in high.GetComponentsInChildren<MeshFilter>())
             foreach (var p in f.sharedMesh.vertices)
             {
-                Vector3 w = f.transform.TransformPoint(p) - o.transform.position;
+                Vector3 w = f.transform.TransformPoint(p);
                 if (Mathf.Abs(w.y - chop.cut) < .02f) widest = Mathf.Max(widest, new Vector2(w.x, w.z).magnitude);
             }
         if (widest < .1f || widest > .8f) throw new System.Exception($"tree {k} is {widest} thick at its cut");
@@ -124,69 +59,159 @@ public static partial class Build
         g.localReferencePoint = Vector3.up * 1.2f;
         // changes over about 25 m away
         g.size = 9;
-        shade.Add(new Vector3(x, z, 1.15f * s));
+        return Prefab(o, "tree" + k);
+    }
+
+    // all of a model's pieces of one material as one mesh, just as it stands
+    static Mesh[] Baked(GameObject o, string name, out Material[] with)
+    {
+        var parts = o.GetComponentsInChildren<MeshFilter>().GroupBy(f => f.GetComponent<Renderer>().sharedMaterial).ToArray();
+        with = parts.Select(g => g.Key).ToArray();
+        var all = new Mesh[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var one = parts[i].Select(f => new CombineInstance { mesh = f.sharedMesh, transform = o.transform.worldToLocalMatrix * f.transform.localToWorldMatrix }).ToArray();
+            var m = all[i] = new Mesh { name = name, indexFormat = one.Sum(c => c.mesh.vertexCount) > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            m.CombineMeshes(one, true, true);
+            m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, $"{Out}{name}_{i}.asset");
+        }
+        return all;
+    }
+
+    static Greens.Kind Kind(string model, float far, bool shadow)
+    {
+        var holder = new GameObject(model);
+        Make(model, holder.transform, Vector3.zero);
+        var k = new Greens.Kind { name = model, far = far, shadow = shadow, mesh = Baked(holder, model, out var with), mat = with };
+        Object.DestroyImmediate(holder);
+        k.round = k.mesh.Max(m => Mathf.Max(m.bounds.max.magnitude, m.bounds.min.magnitude)) * 1.25f;
+        return k;
     }
 
     static void Forest()
     {
-        var trees = new List<Vector2>();
-        for (int i = 0; i < 6000 && trees.Count < 72; i++)
+        var trees = Enumerable.Range(0, 4).Select(Tree).ToArray();
+        var kinds = new List<Greens.Kind>();
+        void Add(float far, bool shadow, params string[] names) { foreach (string n in names) kinds.Add(Kind(n, far, shadow)); }
+        Add(17, false, "grass_0", "grass_1", "grass_2");
+        Add(17, false, "clump_0", "clump_1");
+        Add(30, true, "fern_02_0", "fern_02_1", "fern_02_2", "fern_02_3");
+        Add(20, false, "dry_0", "dry_1", "dry_2");
+        Add(62, true, "fir_a", "fir_b");
+        Add(75, true, "rock_moss_set_01_0", "rock_moss_set_01_3", "rock_moss_set_01_4", "dead_tree_trunk_0");
+        Add(32, true, "rock_moss_set_02_0", "rock_moss_set_02_1", "rock_moss_set_02_3", "rock_moss_set_02_4");
+        Add(48, true, "weed_a_near", "weed_b_near", "weed_c_near", "weed_a_far", "weed_b_far", "weed_c_far");
+        for (int i = 0; i < 3; i++) { var k = kinds[kinds.Count - 6 + i]; k.swap = 5; k.low = kinds.Count - 3 + i; }
+        Add(34, false, "shroom_0", "shroom_1", "shroom_2", "shroom_3", "shroom_4");
+        Add(999, false, "tree0_far", "tree1_far", "tree2_far", "tree3_far");
+        kinds.AddRange(Pictures());
+        Debug.Log("AXE plants: " + string.Join(", ", kinds.Select(k => $"{k.name} {k.mesh.Sum(m => (int)m.GetIndexCount(0) / 3)}")));
+
+        var w = world.gameObject.AddComponent<World>();
+        w.greens = world.gameObject.AddComponent<Greens>();
+        w.greens.kinds = kinds.ToArray();
+        w.trees = trees;
+        w.ground = Mat("ground");
+        w.lookout = Lookout();
+        w.fort = Fort();
+        w.shop = Shop();
+        w.spores = Bits("Spores", null, "spore", -.004f);
+        w.spores.transform.SetParent(world, false);
+        var main = w.spores.main;
+        main.maxParticles = 260;
+    }
+
+    // ---- the far trees: each photographed from its four sides and from above, in the forest's own light
+    static Greens.Kind[] Pictures()
+    {
+        const int S = 512, W = 320;
+        var sheet = new Color[4 * S * 4 * S];
+        var all = new Greens.Kind[4];
+        bool fog = RenderSettings.fog;
+        RenderSettings.fog = false;
+        var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
+        cam.orthographic = true;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.cullingMask = 1 << 30;
+        cam.nearClipPlane = .1f; cam.farClipPlane = 80;
+        cam.allowHDR = false;
+        for (int k = 0; k < 4; k++)
         {
-            var p = Random.insideUnitCircle * 26;
-            if (p.magnitude < 3.6f || Mathf.Abs(p.x) < 1.5f && p.y > 0 && p.y < 15 || trees.Any(t => Vector2.Distance(t, p) < 2.9f)) continue;
-            trees.Add(p);
-            Tree(p.x, p.y);
-        }
-        for (int i = 0; i < 170; i++)
-        {
-            float a = Random.value * 6.283f, r = Mathf.Lerp(28, 47, Mathf.Sqrt(Random.value));
-            var o = Make($"tree{Random.Range(0, 4)}_far", world, At(Mathf.Cos(a) * r, Mathf.Sin(a) * r, .05f), Random.value * 360, Random.Range(.85f, 1.3f), 2);
-            o.name = "far";
-            foreach (Transform c in o.GetComponentsInChildren<Transform>()) c.name = "far " + c.name;
-            Shadows(o, ShadowCastingMode.Off);
-        }
-        bool Free(float x, float z, float d) => trees.All(t => Vector2.Distance(t, new Vector2(x, z)) > d);
-        for (int i = 0; i < 130; i++)
-        {
-            var p = Random.insideUnitCircle * 34;
-            if (p.magnitude < 5 || !Free(p.x, p.y, 1.1f)) continue;
-            var o = Make(Random.value < .5f ? "fir_a" : "fir_b", world, At(p.x, p.y, .03f), Random.value * 360, Random.Range(.55f, 1.25f), 3);
-            Small(o, .035f);
-            shade.Add(new Vector3(p.x, p.y, .8f));
-        }
-        string[] big = { "rock_moss_set_01_0", "rock_moss_set_01_3", "rock_moss_set_01_4", "dead_tree_trunk_0" };
-        string[] small = { "rock_moss_set_02_0", "rock_moss_set_02_1", "rock_moss_set_02_3", "rock_moss_set_02_4" };
-        for (int i = 0; i < 78; i++)
-        {
-            var p = Random.insideUnitCircle * 28;
-            bool b = i < 18;
-            if (p.magnitude < (b ? 4.5f : 2.2f) || !Free(p.x, p.y, b ? 2 : .8f)) continue;
-            var o = Make((b ? big : small)[Random.Range(0, 4)], world, At(p.x, p.y, b ? .1f : .05f), Random.value * 360, b ? Random.Range(.5f, 1f) : Random.Range(.15f, .6f), b ? 3 : 10);
-            Static(o);
-            Solid(o);
-            shade.Add(new Vector3(p.x, p.y, b ? 1.3f : .4f));
-        }
-        for (int i = 0; i < 560; i++)
-        {
-            var p = Random.insideUnitCircle * 30;
-            if (p.magnitude < 1.3f || Mathf.PerlinNoise(p.x * .2f + 5, p.y * .2f + 8) < .44f || !Free(p.x, p.y, .42f)) continue;
-            var o = Make("fern_02_" + (Random.value < .7f ? Random.value < .5f ? 0 : 3 : Random.Range(1, 3)), world, At(p.x, p.y, .01f), Random.value * 360, Random.Range(.7f, 1.45f), 8);
-            Small(o, .07f);
-        }
-        void Floor(string name, int kinds, int count, float reach, float from, float lo, float hi, float tilt, float share, System.Func<Vector2, bool> here)
-        {
-            for (int i = 0; i < count; i++)
+            var o = new GameObject("t");
+            Make($"tree{k}_base", o.transform, Vector3.zero); Make($"tree{k}_top", o.transform, Vector3.zero);
+            Layer(o, 30);
+            var rs = o.GetComponentsInChildren<Renderer>();
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            float tall = b.max.y + .1f, wide = Mathf.Max(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
+            Color[] Take(int w, int h, float halfW, float halfH, Vector3 from, Quaternion turn)
             {
-                var p = Random.insideUnitCircle * reach;
-                if (p.magnitude < from || !Free(p.x, p.y, .3f) || !here(p)) continue;
-                var o = Make(name + Random.Range(0, kinds), world, At(p.x, p.y), Random.value * 360, Random.Range(lo, hi), tilt);
-                Shadows(o, ShadowCastingMode.Off);
-                Small(o, share);
+                cam.transform.SetPositionAndRotation(from, turn);
+                cam.orthographicSize = halfH; cam.aspect = halfW / halfH;
+                Color[] On(Color back)
+                {
+                    cam.backgroundColor = back;
+                    var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    var t = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    t.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    cam.targetTexture = null; RenderTexture.active = null;
+                    rt.Release();
+                    var c = t.GetPixels();
+                    Object.DestroyImmediate(t);
+                    return c;
+                }
+                // against black and against white: the difference is what lets the sky through
+                Color[] dark = On(Color.black), light = On(Color.white);
+                Vector3 sum = Vector3.zero;
+                float n = 0;
+                for (int i = 0; i < dark.Length; i++)
+                {
+                    float a = Mathf.Clamp01(1 - (light[i].g - dark[i].g));
+                    dark[i].a = a;
+                    if (a > .8f) { sum += new Vector3(dark[i].r, dark[i].g, dark[i].b); n++; }
+                }
+                sum /= Mathf.Max(1, n);
+                for (int i = 0; i < dark.Length; i++) if (dark[i].a < .8f) dark[i] = Color.Lerp(new Color(sum.x, sum.y, sum.z, dark[i].a), new Color(dark[i].r / Mathf.Max(.3f, dark[i].a), dark[i].g / Mathf.Max(.3f, dark[i].a), dark[i].b / Mathf.Max(.3f, dark[i].a), dark[i].a), dark[i].a * 1.25f);
+                if (n < 200) throw new System.Exception("no picture of tree " + k);
+                return dark;
             }
+            void Lay(Color[] c, int w, int x) { for (int j = 0; j < S; j++) System.Array.Copy(c, j * w, sheet, (k * S + j) * 4 * S + x, w); }
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var nor = new List<Vector3>(); var tri = new List<int>();
+            void Quad(Vector3 mid, Vector3 across, Vector3 up, Vector3 face, float u0, float u1)
+            {
+                int i = v.Count;
+                v.AddRange(new[] { mid - across - up, mid + across - up, mid - across + up, mid + across + up });
+                uv.AddRange(new[] { new Vector2(u0, k / 4f), new Vector2(u1, k / 4f), new Vector2(u0, (k + 1) / 4f), new Vector2(u1, (k + 1) / 4f) });
+                for (int q = 0; q < 4; q++) nor.Add(face);
+                tri.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
+            }
+            for (int s = 0; s < 4; s++)
+            {
+                Quaternion q = Quaternion.Euler(0, s * 90, 0);
+                Lay(Take(W, S, wide, tall / 2, new Vector3(0, tall / 2, 0) - q * Vector3.forward * 30, q), W, s * W);
+                Quad(new Vector3(0, tall / 2, 0), q * Vector3.right * wide, Vector3.up * tall / 2, q * Vector3.back, s * W / (4f * S), (s + 1) * W / (4f * S));
+            }
+            Lay(Take(S, S, wide, wide, new Vector3(0, tall + 20, 0), Quaternion.Euler(90, 0, 0)), S, 4 * W);
+            Quad(new Vector3(0, tall * .42f, 0), Vector3.right * wide, Vector3.forward * wide, Vector3.up, 4f * W / (4 * S), (4f * W + S) / (4 * S));
+            Object.DestroyImmediate(o);
+            var m = new Mesh { name = "picture" + k };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetNormals(nor); m.SetTriangles(tri, 0);
+            m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, $"{Out}picture{k}.asset");
+            all[k] = new Greens.Kind { name = "picture" + k, mesh = new[] { m }, far = 999, round = 8 };
         }
-        Floor("clump_", 2, 520, 22, .6f, .7f, 1.4f, 5, .028f, p => Mathf.PerlinNoise(p.x * .3f + 50, p.y * .3f) > .46f);
-        Floor("grass_", 3, 2300, 24, .4f, .7f, 1.5f, 7, .026f, p => Mathf.PerlinNoise(p.x * .23f + 11, p.y * .23f + 31) + Random.value * .3f < .62f);
-        Debug.Log($"AXE {world.GetComponentsInChildren<LODGroup>().Length} trees and plants");
-        Floor("dry_", 3, 110, 22, 1, .7f, 1.4f, 2, .05f, p => true);
+        Object.DestroyImmediate(cam.gameObject);
+        RenderSettings.fog = fog;
+        var tex = new Texture2D(4 * S, 4 * S, TextureFormat.RGBA32, true);
+        tex.SetPixels(sheet);
+        System.IO.File.WriteAllBytes(Out + "pictures_diff.png", tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(Out + "pictures_diff.png");
+        foreach (var k in all) k.mat = new[] { Mat("picture") };
+        return all;
     }
 }

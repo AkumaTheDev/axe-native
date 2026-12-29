@@ -51,18 +51,21 @@ public class Import : AssetPostprocessor
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
         t.sRGBTexture = !nor && !rough && !splat;
-        t.wrapMode = TextureWrapMode.Repeat;
+        bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
+        if (assetPath.EndsWith("shop_shell_floor_n.png")) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
+        if (light || assetPath.EndsWith("shop_shell_floor_s.png")) t.sRGBTexture = false;
+        t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = !assetPath.EndsWith("/sky.png");
         t.anisoLevel = 4;
-        t.maxTextureSize = rough ? 512 : fir || splat ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : fir || splat || light || pic ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
-        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor;
+        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light;
         t.mipMapsPreserveCoverage = cut;
         t.alphaTestReferenceValue = fir ? .35f : .4f;
         var a = t.GetPlatformTextureSettings("Android");
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        a.format = shop && !light && !nor ? TextureImporterFormat.ASTC_5x5 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }
 }

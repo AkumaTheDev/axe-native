@@ -12,7 +12,10 @@ public class Arms
     readonly Hands.Hold onAxe, onGrip, onFore, onPod, onBall;
     float lob;
     readonly Vector3 axeAt, axeHandle, axeEdge;
-    float hold;
+    readonly Quaternion axeTurn;
+    float hold, free;
+    // 1 when both hands are for climbing
+    public float Free => free;
     public Vector3 Muzzle { get; private set; }
     public Transform RightHand => hands.Hand(1);
     public Hands Hands => hands;
@@ -48,6 +51,7 @@ public class Arms
         Vector3 World(Vector3 p) => hands.Point(1, p) - hands.Hand(1).position;
         axe.position += World(shift);
         axeAt = axe.localPosition;
+        axeTurn = axe.localRotation;
         onAxe = hands.Take(1, new[] { HandMap.Bar.Of(seat, way, X, half, thick, Mathf.Min(half, thick) * .75f, .3f, .6f) });
         // the edge: the side of the head that stands out furthest from the handle
         Vector3 edge = Vector3.zero;
@@ -85,8 +89,28 @@ public class Arms
     public void Fist(bool armed)
     {
         axe.localPosition = axeAt;
-        hands.Close(1, onAxe, 1 - hold);
+        axe.localRotation = axeTurn;
+        hands.Close(1, onAxe, (1 - hold) * (1 - Ik.Smooth(free)));
         if (armed && hold > 0) hands.Close(1, onGrip, hold);
+    }
+
+    public void Stow(bool on, float dt) => free = Mathf.MoveTowards(free, on ? 1 : 0, dt / (on ? .13f : .22f));
+
+    // through his belt: the axe on the right, its head at his hip and its handle down his thigh; the marker on the same side, its nose down
+    public void Belt(Quaternion pelvis, Vector3 mid, Transform gun, bool armed)
+    {
+        float w = Ik.Smooth(free);
+        if (w <= 0) return;
+        Transform h = RightHand;
+        if (armed)
+        {
+            Quaternion q = pelvis * Quaternion.LookRotation(new Vector3(.10f, -1, -.18f), new Vector3(0, -.2f, 1));
+            gun.SetPositionAndRotation(Vector3.Lerp(gun.position, mid + pelvis * new Vector3(.185f, .02f, -.01f), hold > .01f ? w : 1), Quaternion.Slerp(gun.rotation, q, hold > .01f ? w : 1));
+            return;
+        }
+        Quaternion hand = pelvis * Quaternion.LookRotation(new Vector3(.05f, 1, .12f), new Vector3(.12f, 0, -1)) * Quaternion.Inverse(Quaternion.LookRotation(axeHandle, axeEdge));
+        Vector3 at = mid + pelvis * new Vector3(.205f, -.27f, -.03f) + hand * Vector3.Scale(axeAt, h.lossyScale);
+        axe.SetPositionAndRotation(Vector3.Lerp(axe.position, at, w), Quaternion.Slerp(axe.rotation, hand * axeTurn, w));
     }
 
     // 00's swing for the arm, fitted to his own grip (00's movement turns the trunk); down: degrees the cut is tipped to meet something low

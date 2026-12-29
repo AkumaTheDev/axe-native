@@ -110,6 +110,15 @@ public static partial class Build
         if (mats.TryGetValue(key, out var m)) return m;
         Material New(string shader) => new Material(Load<Shader>("Shaders/" + shader + ".shader"));
         Texture2D Must(string n) => Tex(n) ?? throw new Exception("no texture " + n);
+        Material Shroom(Color light, float spots)
+        {
+            var s = New("Shroom");
+            s.mainTexture = Must(key + "_diff");
+            if (Tex(key + "_nor")) s.SetTexture("_BumpMap", Tex(key + "_nor"));
+            s.SetColor("_Light", light);
+            s.SetFloat("_Spots", spots);
+            return s;
+        }
         switch (key)
         {
             case "wood": m = new Material(Shader.Find("Standard")) { color = new Color(.62f, .43f, .25f) }; m.SetFloat("_Glossiness", .15f); break;
@@ -125,6 +134,20 @@ public static partial class Build
             case "spark": m = New("Spark"); m.color = new Color(1, .55f, .18f); break;
             case "ember": m = New("Spark"); break;
             case "plasma": m = New("Plasma"); m.SetTexture("_Noise", Noise()); break;
+            case "spore": m = New("Spark"); break;
+            case "picture": m = New("Picture"); m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Out + "pictures_diff.png"); break;
+            case "weedleaf": m = New("Plant"); m.mainTexture = Must("weedleaf_diff"); m.color = new Color(1.12f, 1.2f, 1); m.SetFloat("_Glow", .75f); break;
+            case "weedbud": m = New("Plant"); m.mainTexture = Must("weedbud_diff"); m.SetTexture("_BumpMap", Must("weedbud_nor")); m.SetFloat("_Flower", 1); m.SetFloat("_Glow", .35f); m.color = new Color(1.15f, 1.2f, 1.05f); break;
+            case "shroombell": m = New("Shroom"); m.SetFloat("_Made", 1); m.SetColor("_Light", new Color(.10f, .95f, .72f) * 1.5f); break;
+            case "shroomagaric": m = Shroom(new Color(1, .42f, .20f) * 1.2f, .9f); break;
+            case "shroomoyster": m = Shroom(new Color(.12f, .42f, 1) * 1.6f, 0); break;
+            case "shroomparasol": m = Shroom(new Color(.62f, .22f, 1) * 1.4f, .35f); break;
+            case "fort_wall": case "fort_trim": case "pier_planks": case "pier_poles":
+                m = New("Stone");
+                m.mainTexture = Must(key + "_diff"); m.SetTexture("_BumpMap", Must(key + "_nor")); m.SetTexture("_RoughTex", Must(key + "_rough")); m.SetTexture("_MossTex", Must("ground_diff"));
+                if (key.StartsWith("pier")) m.SetFloat("_Moss", .6f);
+                break;
+            case string shop when shop.StartsWith("shop_"): m = ShopMat(key); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.mainTexture = Must("sky"); m.SetColor("_Mist", Mist); break;
             case "ground":
@@ -208,6 +231,8 @@ public static partial class Build
         if (model.StartsWith("grass")) return "grass_medium_01";
         if (model.StartsWith("dry")) return "dry_branches_medium_01";
         if (model.StartsWith("fir")) return "fir";
+        if (model == "ladder") return "pier_poles";
+        if (model.StartsWith("shroom")) return model == "shroom_2" ? "shroomagaric" : model == "shroom_3" ? "shroomoyster" : model == "shroom_4" ? "shroomparasol" : "shroombell";
         if (model == "gun" || model == "jetpack") return "gun";
         int i = model.LastIndexOf('_');
         return i > 0 && char.IsDigit(model[model.Length - 1]) ? model.Substring(0, i) : throw new Exception("no material name in " + model);
@@ -216,7 +241,6 @@ public static partial class Build
     static void MakeScene()
     {
         mats.Clear();
-        shade.Clear();
         Random.InitState(11);
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         world = new GameObject("World").transform;
@@ -227,7 +251,7 @@ public static partial class Build
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = Mist;
-        RenderSettings.fogDensity = .036f;
+        RenderSettings.fogDensity = .033f;
         var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1, .90f, .76f);
@@ -241,13 +265,12 @@ public static partial class Build
         RenderSettings.skybox = Mat("sky");
         RenderSettings.sun = sun;
         Forest();
-        Ground();
         var c = new GameObject("Camera", typeof(Camera), typeof(AudioListener), typeof(Film)) { tag = "MainCamera" }.GetComponent<Camera>();
         c.clearFlags = CameraClearFlags.Skybox;
         c.backgroundColor = Mist;
         c.fieldOfView = 52;
         c.nearClipPlane = .06f;
-        c.farClipPlane = 95;
+        c.farClipPlane = 280;
         c.allowHDR = c.allowMSAA = true;
         c.GetComponent<Film>().shader = Load<Shader>("Shaders/Film.shader");
         c.GetComponent<Film>().sun = sun.transform;
