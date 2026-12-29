@@ -201,6 +201,37 @@ public static partial class Build
         him.bare = false;
         Weapon(false);
         Play(20);
+        SignIn();
+    }
+
+    // stands in for Privy: nobody signed in from last time; the first try fails, the second one works
+    class Pretend : Account.ILogin
+    {
+        int tries;
+        public System.Threading.Tasks.Task<Account.Who> Back() => System.Threading.Tasks.Task.FromResult<Account.Who>(null);
+        public System.Threading.Tasks.Task<Account.Who> In() => System.Threading.Tasks.Task.FromResult(++tries == 1 ? throw new System.Exception("POST wallets: 400 HTTP/1.1 400 Bad Request") : new Account.Who());
+        public void Out() { }
+    }
+
+    static void SignIn()
+    {
+        var a = who.GetComponent<Account>();
+        var before = Account.Make;
+        Account.Make = () => new Pretend();
+        a.Begin();
+        Need(a.At == Account.Step.Out, "no sign-in button for a new player: " + a.At);
+        Screen("31-account-out", new string[0], null, Vector2.zero);
+        a.Tap();
+        Need(a.At == Account.Step.Failed, "a failed sign-in says " + a.At);
+        Screen("31-account-failed", new string[0], null, Vector2.zero);
+        a.Tap();
+        Need(a.At == Account.Step.In && a.Me != null, "signing in says " + a.At);
+        Screen("31-account-in", new string[0], null, Vector2.zero);
+        a.Tap();
+        Need(a.At == Account.Step.In, "one tap signs him out");
+        a.Tap();
+        Need(a.At == Account.Step.Out && a.Me == null, "two taps do not sign him out: " + a.At);
+        Account.Make = before;
     }
 
     static void Weapon(bool gun)

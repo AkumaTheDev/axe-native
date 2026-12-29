@@ -7,7 +7,7 @@ using UnityEngine;
 public class Account : MonoBehaviour
 {
     // both are public: they name the app at Privy, and only this game's own package name may use the client
-    public const string App = "cmvfcbgsm01hj0fjgdgo2gvlr", Client = "", Scheme = "schizoaxe";
+    public const string App = "cmvfcbgsm01hj0fjgdgo2gvlr", Client = "client-WY6eqzMjNTxYQQZv7KrjnEpQzQs8EZjrbSek1cA33pqNz", Scheme = "schizoaxe";
 
     public class Who { public string id, name, solana, starknet, starknetId, starknetKey; }
     public interface ILogin
@@ -23,6 +23,8 @@ public class Account : MonoBehaviour
     public Step At { get; private set; } = Step.Off;
     public Who Me { get; private set; }
     ILogin login;
+    // what went wrong, short enough for the button
+    string why = "";
     int turn;
     float asked = -99, left;
     bool away;
@@ -32,16 +34,18 @@ public class Account : MonoBehaviour
     {
         Step.Out => "SIGN IN WITH GOOGLE",
         Step.Busy => "SIGNING IN",
-        Step.Failed => "NOT SIGNED IN, TAP TO TRY AGAIN",
+        Step.Failed => why == "" ? "NOT SIGNED IN, TAP TO TRY AGAIN" : "TRY AGAIN: " + why,
         Step.In => Time.unscaledTime - asked < 4 ? "TAP AGAIN TO SIGN OUT" : "SIGNED IN",
         _ => "",
     };
 
-    void Start()
+    void Start() => Begin();
+
+    public void Begin()
     {
         if (Client == "" || Make == null) return;
         login = Make();
-        Run(login.Back(), Step.Out);
+        Run(login.Back, Step.Out);
     }
 
     public void Tap()
@@ -58,19 +62,22 @@ public class Account : MonoBehaviour
             At = Step.Out;
             return;
         }
-        if (At != Step.Off) Run(login.In(), Step.Failed);
+        if (At != Step.Off) Run(login.In, Step.Failed);
     }
 
     // only the last try counts: an earlier one may still answer
-    async void Run(Task<Who> job, Step otherwise)
+    async void Run(Func<Task<Who>> job, Step otherwise)
     {
         int mine = ++turn;
         At = Step.Busy;
         left = 0;
+        why = "";
         Who who = null;
-        try { who = await job; }
-        catch (Exception e) { Debug.LogWarning("AXE login: " + e.GetType().Name + " " + e.Message); }
+        string fault = "";
+        try { who = await job(); }
+        catch (Exception e) { Debug.LogWarning("AXE login: " + e.GetType().Name + " " + e.Message); fault = e.Message.ToUpperInvariant(); }
         if (mine != turn) return;
+        why = fault.Length > 42 ? fault.Substring(0, 42) : fault;
         Me = who;
         At = who != null ? Step.In : otherwise;
     }

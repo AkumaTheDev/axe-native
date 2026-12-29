@@ -26,7 +26,7 @@ public class PrivyLogin : Account.ILogin
 
     public async Task<Account.Who> In()
     {
-        if (await privy.GetAuthState() != AuthState.Authenticated && await privy.OAuth.LoginWithProvider(OAuthProvider.Google, Account.Scheme) != AuthState.Authenticated) return null;
+        if (await privy.GetAuthState() != AuthState.Authenticated && await privy.OAuth.LoginWithProvider(OAuthProvider.Google, Account.Scheme + "://login") != AuthState.Authenticated) return null;
         return await Wallets();
     }
 

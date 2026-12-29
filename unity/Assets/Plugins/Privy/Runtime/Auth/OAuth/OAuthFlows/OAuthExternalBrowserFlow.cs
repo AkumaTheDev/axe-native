@@ -34,7 +34,7 @@ namespace Privy.Auth.OAuth
             PrivyLogger.Debug($"Deeplink activated w/ url: {url}");
             var uri = new Uri(url);
             var result = OAuthResultData.ParseFromUri(uri);
-            _oauthFlowTaskSource.SetResult(result);
+            _oauthFlowTaskSource.TrySetResult(result);
         }
     }
 }
