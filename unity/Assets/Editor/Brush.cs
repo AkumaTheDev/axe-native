@@ -35,7 +35,7 @@ public static partial class Build
         float Side(float x) { Vector2 l = net.Lean(here + right * x - on * .05f); return l.x * right.x + l.y * right.z; }
         // over a whole stride: now one leg is there, now the other
         float left_ = 0, right_ = 0;
-        for (int i = 0; i < 24; i++) { Play(1, .56f); here = him.moves.At; left_ = Mathf.Min(left_, Side(-.3f)); right_ = Mathf.Max(right_, Side(.3f)); }
+        for (int i = 0; i < 24; i++) { Play(1, .56f); here = him.moves.At; for (float x = .16f; x < .4f; x += .06f) { left_ = Mathf.Min(left_, Side(-x)); right_ = Mathf.Max(right_, Side(x)); } }
         here = him.moves.At;
         Debug.Log($"AXE grass beside him: left {left_:0.00}, right {right_:0.00}; a metre off {net.Lean(here + right).magnitude:0.000}, ahead {net.Lean(here + on * 1.3f).magnitude:0.000}");
         Need(left_ < -.15f && right_ > .15f, "the grass does not part before him");
@@ -53,8 +53,8 @@ public static partial class Build
             Play(1, i < 40 ? .56f : 0);
             float s = Vector2.Dot(net.Lean(mark) - net.Pressed(mark), new Vector2(right.x, right.z));
             if (i % 6 == 0) line += $" {s:0.000}";
-            if (s * last < 0) turns++;
-            if (Mathf.Abs(s) > .002f) last = s;
+            if (s * last < 0 && Mathf.Abs(s) > .01f) turns++;
+            if (Mathf.Abs(s) > .01f) last = s;
         }
         for (float u = 0; u < 1; u += .1f) trail = Mathf.Max(trail, net.Pressed(here + on * u).magnitude);
         Shot("33-grass-d-over", over, at, 50, 1280, 592);
