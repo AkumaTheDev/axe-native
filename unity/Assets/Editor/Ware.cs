@@ -89,7 +89,7 @@ public static partial class Build
 
         // what lies on tables, shelves and the belt; a laptop at each packing place and one in the office, their screens to who works there
         Quaternion away = Quaternion.LookRotation(Vector3.right);
-        Things(root, Vector3.zero, 180, "ware_loose", 200, 32, new[] { (new Vector3(1.72f, .7705f, -.55f), away), (new Vector3(1.72f, .7705f, 2.15f), away), (new Vector3(1.72f, .7705f, 4.85f), away), (new Vector3(5.12f, .7505f, 9.02f), Quaternion.LookRotation(Vector3.back)) });
+        Things(root, Vector3.zero, 180, "ware_loose", 200, 36, new[] { (new Vector3(1.72f, .7705f, -.55f), away), (new Vector3(1.72f, .7705f, 2.15f), away), (new Vector3(1.72f, .7705f, 4.85f), away), (new Vector3(5.12f, .7505f, 9.02f), Quaternion.LookRotation(Vector3.back)) });
         var seat = Faced("chair_0", "Chair", root, false);
         seat.localPosition = new Vector3(5.12f, 0, 9.66f);
         seat.localRotation = Quaternion.LookRotation(Vector3.back);
