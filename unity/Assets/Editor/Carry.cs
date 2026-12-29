@@ -95,7 +95,7 @@ public static partial class Build
             if (c.slot < 2) Need(Physics.Raycast(c.t.position, Vector3.down, out var g, 1, Feet.World) && Mathf.Abs(g.distance - Delivery.Half) < .02f, "a box in the shop does not stand on the floor");
         }
         var top = d.all.First(c => c.slot == 2);
-        Need(Before(top, .78f), "he cannot reach the boxes in the shop");
+        Need(Before(top, .52f), "he cannot reach the boxes in the shop");
         Shot("50-stock", him.transform.position + him.transform.rotation * new Vector3(1.2f, 1.7f, -2.6f), top.t.position, 55, 1280, 592);
         Screen("50-screen-pick", new string[0], null, Vector2.zero);
         Need(d.Use() && d.Held == top, "he does not take the box");
@@ -122,7 +122,7 @@ public static partial class Build
         Need(palms < 8, "his palms are not on the box");
         Need(into < 25, "the box is in his body");
         Need(walls < 25, "the box goes into walls");
-        if (d.Held == null) { Need(Before(top, .8f) && d.Use(), "he cannot take the box from the floor"); Turn(80); }
+        if (d.Held == null) { Need(Before(top, .5f) && d.Use(), "he cannot take the box from the floor"); Turn(80); }
         Need(d.Use(), "he does not put the box down");
         Turn(120, 0, i => { if (i == 10) Around("55-down", top); });
         Around("56-lies", top);
@@ -136,7 +136,7 @@ public static partial class Build
         from.y = H(from.x, from.z);
         Stand(from, 0);
         top.body.isKinematic = true;
-        top.t.SetPositionAndRotation(new Vector3(from.x, H(from.x, from.z + .6f) + Delivery.Half + .01f, from.z + .6f), Quaternion.Euler(0, 20, 0));
+        top.t.SetPositionAndRotation(new Vector3(from.x, H(from.x, from.z + .5f) + Delivery.Half + .01f, from.z + .5f), Quaternion.Euler(0, 20, 0));
         Physics.SyncTransforms();
         Turn(40);
         Need(d.Offer == top, "he cannot reach the box in the forest");

@@ -320,13 +320,13 @@ public static partial class Build
             Object.DestroyImmediate(f.gameObject);
         }
         if (count < 60) throw new Exception("the shop's doors were not found");
-        // the boxes to be delivered: two on the floor at the end of the counter and one on top of them
+        // the boxes to be delivered: two on the floor against the wall under the posters and one on top of them
         for (int k = 0; k < 3; k++)
         {
             var b = new GameObject("Stock" + k).transform;
             b.SetParent(root, false);
-            b.localPosition = Place(k == 0 ? 6.24f : k == 1 ? 6.64f : 6.42f, k == 1 ? 12.50f : 12.45f) + Vector3.up * (k == 2 ? Delivery.Edge * 1.5f + .001f : Delivery.Half);
-            b.localRotation = Quaternion.Euler(0, k == 0 ? 13 : k == 1 ? 5 : 21, 0);
+            b.localPosition = Place(k == 0 ? 7.52f : k == 1 ? 7.93f : 7.71f, k == 1 ? 11.67f : 11.65f) + Vector3.up * (k == 2 ? Delivery.Edge * 1.5f + .001f : Delivery.Half);
+            b.localRotation = Quaternion.Euler(0, k == 0 ? 7 : k == 1 ? 13 : 19, 0);
         }
 
         // the side door has pictures of its own; it hangs at its right edge, seen from outside, and swings in
