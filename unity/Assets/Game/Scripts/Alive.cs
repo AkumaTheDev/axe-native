@@ -6,6 +6,10 @@ using UnityEngine;
 public class Alive : MonoBehaviour
 {
     public Renderer eyes;
+    // the eyes he has chosen: open, and the picture for a blink
+    Material other;
+    Texture open, lids;
+    public void Other(Material m, Texture o, Texture shut) { other = m; open = o; lids = shut; }
     const float Close = .08f, Hold = .05f, Open = .12f, Stiffness = 1f, Drag = .4f, Wind = .16f, MaxBend = 62, SkullR = .235f, BackR = .15f;
     class Joint { public Transform t; public Quaternion rest; public Vector3 tip; public float len; public Vector3 cur, prev; }
     readonly List<Joint> joints = new List<Joint>();
@@ -58,6 +62,7 @@ public class Alive : MonoBehaviour
         }
         blink += Time.deltaTime;
         bool shut = blink > Close * .5f && blink < Close + Hold + Open * .5f;
+        if (other) other.mainTexture = shut ? lids : open;
         eyeMat.mainTextureOffset = new Vector2(shut ? .5f : 0, 0);
         if (blink > Close + Hold + Open) { blink = -1; timer = 2.5f + Random.value * 4; }
     }

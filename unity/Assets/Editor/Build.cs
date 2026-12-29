@@ -131,6 +131,18 @@ public static partial class Build
             case "eyes": case "mouth": m = New("Face"); m.mainTexture = Must(key); break;
             case "body": m = new Material(Shader.Find("Standard")) { mainTexture = Must("body") }; m.SetFloat("_Glossiness", .3f); break;
             case "person_1": case "person_2": case "person_3": m = New("Person"); m.mainTexture = Must(key + "_diff"); break;
+            case "body_bare": m = new Material(Mat("body")) { mainTexture = Load<Texture2D>("Resources/wear/body_bare.jpg") }; break;
+            case "wear_eyes": case "wear_brows": case "wear_mouth":
+                m = New("Face"); m.mainTexture = Load<Texture2D>("Resources/wear/eyes_shut.png");
+                // which part of the face piece the picture covers (blender/art.py)
+                m.mainTextureScale = key == "wear_eyes" ? new Vector2(1, 1.25f) : key == "wear_brows" ? new Vector2(1, 2.857143f) : new Vector2(2.666667f, 2.5f);
+                m.mainTextureOffset = key == "wear_eyes" ? new Vector2(0, -.15625f) : key == "wear_brows" ? new Vector2(0, -1.785714f) : new Vector2(-.833333f, 0);
+                m.renderQueue = key == "wear_brows" ? 2992 : 2991;
+                break;
+            case "wear_cloth": case "wear_vest":
+                m = new Material(Shader.Find("Standard")) { mainTexture = Load<Texture2D>("Resources/wear/top_slm-tshirt.jpg") }; m.SetFloat("_Glossiness", .15f);
+                if (key == "wear_vest") { m.SetFloat("_Mode", 1); m.SetFloat("_Cutoff", .5f); m.EnableKeyword("_ALPHATEST_ON"); m.SetOverrideTag("RenderType", "TransparentCutout"); m.renderQueue = 2450; }
+                break;
             case "wear_sheet": case string skin when skin.StartsWith("wear_skin_"): m = new Material(Shader.Find("Standard")) { mainTexture = Must(key) }; m.SetFloat("_Glossiness", key == "wear_sheet" ? .2f : .3f); break;
             case "stain": m = New("Blood"); break;
             case "drops": m = New("Drops"); break;

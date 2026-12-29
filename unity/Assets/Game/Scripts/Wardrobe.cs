@@ -7,17 +7,16 @@ using UnityEngine;
 // otherwise his body, or that of another skin, is drawn without the parts the clothes cover, so nothing pokes through them.
 public class Wardrobe : MonoBehaviour
 {
-    public enum Slot { Skin, Hair, Hat, Eyes, Mouth, Top, Legs }
-    public const int Slots = 7;
+    public enum Slot { Skin, Hair, Hat, Eyes, Brows, Mouth, Glasses, Candle, Top, Legs }
+    public const int Slots = 10;
     [Serializable] public class Piece
     {
         public Slot slot;
         // key "" is his own; "none" is nothing at all
         public string key, says;
         public SkinnedMeshRenderer on;
-        // hair: the same pressed under his own cap, and under the HODL cap
-        public SkinnedMeshRenderer cap, hodl;
-        public SkinnedMeshRenderer Shown(string hat) => slot != Slot.Hair || !on ? on : hat == "" ? cap : hat == "hodl" ? hodl : on;
+        // the artwork on it, fetched from Resources/wear when it is worn
+        public string pic;
         public Material look;
         // which zones of a body it covers
         public int[] covers;
@@ -25,6 +24,11 @@ public class Wardrobe : MonoBehaviour
     public Piece[] pieces;
     // his first model, his first hair, his own body in parts, and the brows other skins need
     public SkinnedMeshRenderer first, hair, own, brows;
+    // his own eyes and mouth, and his skin without the eyebrows painted on it
+    public Renderer eyes, mouth;
+    public Material skin, bare;
+    public Alive alive;
+    readonly Material[] made = new Material[Slots];
 
     // the zones of every body, then his own clothes (blender/wardrobe.py)
     public const int Trunk = 1, UpperSleeve = 2, LowerSleeve = 3, Thigh = 5, Knee = 6, Shin = 7, Foot = 8, Shirt = 9, Shorts = 10, Shoes = 11, Hat = 12;
@@ -53,9 +57,14 @@ public class Wardrobe : MonoBehaviour
         if (p == null) return false;
         worn[(int)s] = p;
         PlayerPrefs.SetString("wear." + s, key);
+        // as in Axe: another hair takes the cap off, and a cap brings his own hair back, so nothing comes through
+        if (s == Slot.Hair && key != "" && key != "none") Swap(Slot.Hat, "none");
+        if (s == Slot.Hat && key != "none" && Worn(Slot.Hair).key != "none") Swap(Slot.Hair, "");
         Dress();
         return true;
     }
+
+    void Swap(Slot s, string key) { worn[(int)s] = Named(s, key); PlayerPrefs.SetString("wear." + s, key); }
 
     // the next one in the row, round and round
     public void Turn(Slot s, int by)
@@ -69,12 +78,16 @@ public class Wardrobe : MonoBehaviour
     {
         // whatever was never chosen is his own
         for (int i = 0; i < Slots; i++) Worn((Slot)i);
-        bool mine = Worn(Slot.Skin).key == "", plain = mine && Worn(Slot.Top).key == "" && Worn(Slot.Legs).key == "" && Worn(Slot.Hat).key == "";
-        foreach (var p in pieces) foreach (var r in new[] { p.on, p.cap, p.hodl }) if (r) r.enabled = false;
+        bool mine = Worn(Slot.Skin).key == "", plain = mine && Worn(Slot.Brows).key == "" && Worn(Slot.Top).key == "" && Worn(Slot.Legs).key == "" && Worn(Slot.Hat).key == "";
+        foreach (var p in pieces) if (p.on) p.on.enabled = false;
         first.enabled = plain;
         hair.enabled = Worn(Slot.Hair).key == "";
         own.enabled = !plain;
-        brows.enabled = !mine && Worn(Slot.Skin).key != "panda";
+        // painted on his own skin; every other skin gets them as a piece, so none is ever without
+        brows.enabled = !mine && Worn(Slot.Brows).key == "";
+        eyes.enabled = Worn(Slot.Eyes).key == "";
+        mouth.enabled = Worn(Slot.Mouth).key == "";
+        own.sharedMaterial = Worn(Slot.Brows).key == "" ? skin : bare;
         var covered = new HashSet<int> { Foot };
         foreach (var p in worn) if (p.covers != null) covered.UnionWith(p.covers);
         if (!plain)
@@ -90,12 +103,24 @@ public class Wardrobe : MonoBehaviour
         }
         foreach (var p in worn)
         {
-            var r = p.Shown(Worn(Slot.Hat).key);
+            var r = p.on;
             if (!r) continue;
             r.enabled = true;
-            r.sharedMaterial = p.look;
+            r.sharedMaterial = p.pic == "" || p.pic == null ? p.look : Look(p);
             if (p.slot == Slot.Skin) Cut(r, BodyZones, new HashSet<int>(BodyZones.Where(z => !covered.Contains(z))));
         }
+    }
+
+    Material Look(Piece p)
+    {
+        int i = (int)p.slot;
+        if (made[i] && made[i].name == p.pic) return made[i];
+        if (made[i]) { if (Application.isPlaying) Destroy(made[i]); else DestroyImmediate(made[i]); }
+        var t = Resources.Load<Texture2D>("wear/" + p.pic);
+        t.wrapMode = TextureWrapMode.Clamp;
+        made[i] = new Material(p.look) { name = p.pic, mainTexture = t };
+        if (p.slot == Slot.Eyes) alive.Other(made[i], t, Resources.Load<Texture2D>("wear/eyes_shut"));
+        return made[i];
     }
 
     // draws only these zones of a body

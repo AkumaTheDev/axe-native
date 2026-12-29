@@ -30,7 +30,7 @@ public class Hud : MonoBehaviour
     int stickId = -1, lookId = -1;
     bool aimLatched;
     Vector2 origin;
-    float hitShown;
+    float hitShown, heldFor;
 
     // hud.view.ts, in its own units
     const float Face = 40, Fire = 60, Small = 36, Reach = 34, Margin = 22, Bezel = 24, Gap = 16, Inset = 10, StickSize = 120, HudMargin = 60, AmmoScale = .8f, AmmoW = 260, AmmoH = 96, ReadW = 300, ReadH = 84;
@@ -86,8 +86,8 @@ public class Hud : MonoBehaviour
     static Rect Leave(Frame f) { var p = Purses(f); return new Rect(p.x, p.yMax - LeaveH, p.width, LeaveH); }
 
     // what he wears: a button under the account's, and under that a row for each kind of thing, with an arrow at both ends
-    const float RowH = 32;
-    static readonly string[] kinds = { "Skin", "Hair", "Hat", "Eyes", "Mouth", "Top", "Legs" };
+    const float RowH = 28;
+    static readonly string[] kinds = { "Skin", "Hair", "Hat", "Eyes", "Brows", "Mouth", "Glasses", "Candle", "Top", "Legs" };
     static Rect Closet(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, DoorW, OfferH); }
     static Rect Rail(Frame f) { var d = Closet(f); return new Rect(d.x, d.yMax + 6, OfferW, RowH * kinds.Length); }
 
@@ -143,6 +143,9 @@ public class Hud : MonoBehaviour
         if (Pressed("update")) updater.Tap();
         if (Pressed("account")) { wardrobe.Close(); account.Tap(); }
         if (Pressed("closet")) { wardrobe.Tap(); if (wardrobe.Open) player.cam.Front(); }
+        // held, an arrow runs on through the row
+        if (Input.touchCount == 0) heldFor = 0;
+        else foreach (string v in down) if (v.Length == 8 && v.StartsWith("closet")) { heldFor += Time.unscaledDeltaTime; if (heldFor > .6f) { heldFor -= .12f; wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1); } }
         foreach (string v in pressed) if (v.Length == 8 && v.StartsWith("closet")) wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1);
         if (Pressed("leave")) account.Leave();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }

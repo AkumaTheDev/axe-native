@@ -1,0 +1,262 @@
+eyes|blood-shot|Blood Shot|eyes
+eyes|brown|Brown|eyes
+eyes|btc|BTC|eyes
+eyes|confusion|Confusion|eyes
+eyes|crying|Crying|eyes
+eyes|dead-confused|Dead Confused|eyes
+eyes|dead-splash|Dead Splash|eyes
+eyes|dead|Dead|eyes
+eyes|ekubo-bionic-eyes|Ekubo Bionic Eyes|eyes
+eyes|eth-demon-crying|ETH Demon Crying|eyes
+eyes|eth-demon|ETH Demon|eyes
+eyes|eth-dollar|ETH Dollar|eyes
+eyes|fire-devil|Fire Devil|eyes
+eyes|four-spots|Four Spots|eyes
+eyes|green-pilled|Green Pilled|eyes
+eyes|hazelnut|Hazelnut|eyes
+eyes|kanos-bionic-eyes|Kanos Bionic Eyes|eyes
+eyes|love-mi-cousin-grey|Love Mi Cousin Grey|eyes
+eyes|love-mi-cousin-hazel|Love Mi Cousin Hazel|eyes
+eyes|love-mi-cousin-pink|Love Mi Cousin Pink|eyes
+eyes|milady-blue|Milady Blue|eyes
+eyes|milady-brown|Milady Brown|eyes
+eyes|milady-green|Milady Green|eyes
+eyes|milady-light-green|Milady Light Green|eyes
+eyes|milady-pick-n-mix|Milady Pick n Mix|eyes
+eyes|milady-pinky-purple|Milady Pinky Purple|eyes
+eyes|milady-schizo-tattoo|Milady Schizo Tattoo|eyes
+eyes|odd-one|Odd One|eyes
+eyes|oriental|Oriental|eyes
+eyes|pixelated-light-green|Pixelated Light Green|eyes
+eyes|pixelated-pink|Pixelated Pink|eyes
+eyes|purple-urkle|Purple Urkle|eyes
+eyes|purple|Purple|eyes
+eyes|remilio-light-green|Remilio Light Green|eyes
+eyes|reptilian-red|Reptilian Red|eyes
+eyes|schizo-green|Schizo Green|eyes
+eyes|schizo-light-blue|Schizo Light Blue|eyes
+eyes|schizo-og-crying-red|Schizo OG Crying Red|eyes
+eyes|schizo-og-crying-white|Schizo OG Crying White|eyes
+eyes|schizo-og-white|Schizo OG White|eyes
+eyes|schizo-purple|Schizo Purple|eyes
+eyes|schizo-red|Schizo Red|eyes
+eyes|schizo-tattoo-eyes|Schizo Tattoo Eyes|eyes
+eyes|schizo-yellow|Schizo Yellow|eyes
+eyes|schizodio-blue|Schizodio Blue|eyes
+eyes|schizodio-red|Schizodio Red|eyes
+eyes|schizodio-remilio-blue|Schizodio Remilio Blue|eyes
+eyes|schizodio-remilio-pink|Schizodio Remilio Pink|eyes
+eyes|schizodio-remilio-red|Schizodio Remilio Red|eyes
+eyes|schizodio-turquoise|Schizodio Turquoise|eyes
+eyes|stoned-kano|Stoned Kano|eyes
+eyes|stoned-red|Stoned Red|eyes
+eyes|tornado-cash|Tornado Cash|eyes
+eyes|whirlpool-1|Whirlpool 1|eyes
+eyes|whirlpool|Whirlpool|eyes
+brows|black-notched-slits|Black Notched Slits|brows
+brows|black-slits|Black Slits|brows
+brows|blue-notched-slit|Blue Notched Slit|brows
+brows|cyan-camo|Cyan Camo|brows
+brows|funky|Funky|brows
+brows|green-camo|Green Camo|brows
+brows|grey-camo|Grey Camo|brows
+brows|pixelated|Pixelated|brows
+brows|purple-camo|Purple Camo|brows
+brows|purple-cyan-hybrid-camo|Purple Cyan Hybrid Camo|brows
+brows|purple-slits|Purple Slits|brows
+brows|red-camo|Red Camo|brows
+brows|red-eyebrows|Red Eyebrows|brows
+brows|sad|Sad|brows
+brows|schizodio-blue|Schizodio Blue|brows
+brows|standard-2|Standard 2|brows
+brows|standard|Standard|brows
+brows|straight-slits|Straight Slits|brows
+brows|tinted-green-notched-slit|Tinted Green Notched Slit|brows
+mouth|drooling-dog|Drooling Dog|mouth
+mouth|duct-tape|Duct Tape|mouth
+mouth|dummy-blue|Dummy Blue|mouth
+mouth|happy|Happy|mouth
+mouth|neutral|Neutral|mouth
+mouth|open|Open|mouth
+mouth|rectangle|Rectangle|mouth
+mouth|slug|Slug|mouth
+mouth|sluggy-smile|Sluggy Smile|mouth
+mouth|smiley|Smiley|mouth
+mouth|snorlax|Snorlax|mouth
+mouth|squiggle|Squiggle|mouth
+mouth|squiggly-blue|Squiggly Blue|mouth
+mouth|squiggly|Squiggly|mouth
+mouth|straight|Straight|mouth
+mouth|sucker|Sucker|mouth
+mouth|symbiote|Symbiote|mouth
+mouth|triangle|Triangle|mouth
+mouth|u-blue|U Blue|mouth
+mouth|u|U|mouth
+mouth|upset|Upset|mouth
+mouth|v-blue|V Blue|mouth
+mouth|v|V|mouth
+mouth|w-red|W Red|mouth
+mouth|w|W|mouth
+top|adhd-tshirt|Adhd T-Shirt|short
+top|agbada-tshirt|Agbada T-Shirt|short
+top|alcoholic-tshirt|Alcoholic T-Shirt|short
+top|am-i-perfect-tshirt|am i Perfect T-Shirt|short
+top|apestar-jacket|Apestar Jacket|long
+top|argent-tshirt|Argent T-Shirt|short
+top|argentina-tshirt|Argentina T-Shirt|short
+top|autism-jumper|Autism Jumper|long
+top|baby-schizo-pink-tshirt|Baby Schizo Pink T-Shirt|short
+top|baby-schizo-white-tshirt|Baby Schizo White T-Shirt|short
+top|backwoods-hoodie|Backwoods Hoodie|long
+top|bahamas-tshirt|Bahamas T-Shirt|short
+top|barbados-tshirt|Barbados T-Shirt|short
+top|beware-of-goat-tshirt|Beware of Goat T-Shirt|short
+top|bitchari-t-shirt|Bitchari t Shirt|short
+top|bitconnect|Bitconnect|short
+top|black-jacket|Black Jacket|long
+top|blue-cheese-tshirt|Blue Cheese T-Shirt|short
+top|blue-puffer|Blue Puffer|long
+top|bob-sponge-tshirt|Bob Sponge T-Shirt|short
+top|brazil-tshirt|Brazil T-Shirt|short
+top|british-food-tshirt|British Food T-Shirt|short
+top|bum-tshirt|Bum T-Shirt|short
+top|chaatgpt-tshirt|Chaatgpt T-Shirt|short
+top|crypto-millionaire-tshirt|Crypto Millionaire T-Shirt|short
+top|crypto-scam-tshirt|Crypto Scam T-Shirt|short
+top|daydreams-tshirt|Daydreams T-Shirt|short
+top|definitely-not-tshirt|Definitely Not T-Shirt|short
+top|dirty-money-sweater|Dirty Money Sweater|long
+top|dont-trust-tshirt|Dont Trust T-Shirt|short
+top|dubai-tshirt|Dubai T-Shirt|short
+top|ducks-everywhere-tshirt|Ducks Everywhere T-Shirt|short
+top|ekubo-tshirt|Ekubo T-Shirt|short
+top|encrypt-tshirt|Encrypt T-Shirt|short
+top|enjoy-crypto-tshirt|Enjoy Crypto T-Shirt|short
+top|ethlend-tshirt|Ethlend T-Shirt|short
+top|faguar-tshirt|Faguar T-Shirt|short
+top|faguette-tshirt|Faguette T-Shirt|short
+top|feminem-tshirt|Feminem T-Shirt|short
+top|flintstones-tshirt|Flintstones T-Shirt|short
+top|future-milf-tshirt|Future Milf T-Shirt|short
+top|get-money-tshirt|Get Money T-Shirt|short
+top|gods-strongest-schizo|Gods Strongest Schizo|short
+top|gold-skull-shirt|Gold Skull Shirt|long
+top|golden-boy-tracksuit|Golden Boy Tracksuit|long
+top|goochi-track-jacket|Goochi Track Jacket|long
+top|goochii-jacket|Goochii Jacket|long
+top|got-your-back-tshirt|Got Your Back T-Shirt|short
+top|government-did-it|Government Did it|short
+top|guru-suit|Guru Suit|long
+top|humanity-crimes-tshirt|Humanity Crimes T-Shirt|short
+top|i-admit-tshirt|i Admit T-Shirt|short
+top|i-am-carrying-tshirt|i am Carrying T-Shirt|short
+top|i-have-a-weapon|i Have a Weapon|short
+top|im-with-schizodio-tshirt|im With Schizodio T-Shirt|long
+top|india-tshirt|India T-Shirt|short
+top|indonesia-tshirt|Indonesia T-Shirt|short
+top|israel-is-calling-tshirt|Israel is Calling T-Shirt|short
+top|israel-tshirt|Israel T-Shirt|short
+top|israeli-coin-tshirt|Israeli Coin T-Shirt|long
+top|japan-tshirt|Japan T-Shirt|short
+top|jkr-tshirt|Jkr T-Shirt|short
+top|kercaine-tshirt|Kercaine T-Shirt|short
+top|kick-me-tshirt|Kick me T-Shirt|short
+top|krusty-tshirt|Krusty T-Shirt|short
+top|kurta-jeet|Kurta Jeet|short
+top|last-slice-tshirt|Last Slice T-Shirt|short
+top|learing-tshirt|Learing T-Shirt|short
+top|life-is-soup-tshirt|Life is Soup T-Shirt|short
+top|love-nigeria-tshirt|Love Nigeria T-Shirt|short
+top|luv-cobie-tshirt|Luv Cobie T-Shirt|long
+top|magenta-tshirt|Magenta T-Shirt|short
+top|mokujin-vest|Mokujin Vest|vest
+top|mushroom-jacket|Mushroom Jacket|long
+top|mushroomon-jacket|Mushroomon Jacket|long
+top|no-case-tshirt|no Case T-Shirt|short
+top|nonce-tshirt|Nonce T-Shirt|short
+top|north-korea-tshirt|North Korea T-Shirt|short
+top|not-fake-goochii-jacket|Not Fake Goochii Jacket|long
+top|not-schizo-tshirt|Not Schizo T-Shirt|short
+top|obey-tshirt|Obey T-Shirt|short
+top|okay-now-tshirt|Okay Now T-Shirt|short
+top|on-acid-tshirt|on Acid T-Shirt|short
+top|pakistan-tshirt|Pakistan T-Shirt|short
+top|paradex-tshirt|Paradex T-Shirt|short
+top|patrick-tshirt|Patrick T-Shirt|short
+top|peaky-blind-tshirt|Peaky Blind T-Shirt|short
+top|pharmily-tshirt|Pharmily T-Shirt|short
+top|pika-pendant-tshirt|Pika Pendant T-Shirt|short
+top|pink-puffer|Pink Puffer|long
+top|pixelated-mushroom-tshirt|Pixelated Mushroom T-Shirt|short
+top|plan-eating-blazed-tshirt|Plan Eating Blazed T-Shirt|short
+top|poland-tshirt|Poland T-Shirt|short
+top|polymarket-tshirt|Polymarket T-Shirt|short
+top|ponzi-land-tshirt-2|Ponzi Land T-Shirt 2|short
+top|ponzi-land-tshirt|Ponzi Land T-Shirt|short
+top|pound-of-cheese-tshirt|Pound of Cheese T-Shirt|short
+top|preg-man|Preg Man|short
+top|puff-tshirt|Puff T-Shirt|short
+top|pumpgun-tshirt|Pumpgun T-Shirt|short
+top|purple-aki-tshirt|Purple Aki T-Shirt|short
+top|purple-tuxedo|Purple Tuxedo|long
+top|relax-vest|Relax Vest|vest
+top|remilia-jacket|Remilia Jacket|long
+top|russia-tshirt|Russia T-Shirt|short
+top|saiyan-suit-2|Saiyan Suit 2|short
+top|saiyan-suit|Saiyan Suit|vest
+top|scared-of-women|Scared of Women|long
+top|schizario-tshirt|Schizario T-Shirt|short
+top|schizo-bitch-sweater|Schizo Bitch Sweater|long
+top|schizo-burger-tshirt|Schizo Burger T-Shirt|short
+top|schizo-duck-tshirt|Schizo Duck T-Shirt|short
+top|schizo-frog-tshirt|Schizo Frog T-Shirt|short
+top|schizo-game-tshirt|Schizo Game T-Shirt|short
+top|schizo-hut-tshirt|Schizo Hut T-Shirt|short
+top|schizo-king-sweater|Schizo King Sweater|long
+top|schizo-network-tshirt|Schizo Network T-Shirt|short
+top|schizo-red-tshirt|Schizo Red T-Shirt|short
+top|schizo-talking-tshirt|Schizo Talking T-Shirt|short
+top|schizo-tunez-tshirt|Schizo Tunez T-Shirt|short
+top|schizoberry-tshirt|Schizoberry T-Shirt|short
+top|schizodio-company-blue-tshirt|Schizodio Company Blue T-Shirt|short
+top|schizodio-company-brown-tshirt|Schizodio Company Brown T-Shirt|short
+top|school-uniform|School Uniform|long
+top|scraphouse-tshirt|Scraphouse T-Shirt|short
+top|screw-loose-tshirt|Screw Loose T-Shirt|short
+top|sexist-pig-tshirt|Sexist Pig T-Shirt|short
+top|slm-tshirt|Schizo Lives Matter T-Shirt|long
+top|solami-tshirt|Solami T-Shirt|short
+top|solana-benidorm|Solana Benidorm|short
+top|somalia-tshirt|Somalia T-Shirt|short
+top|spider-tshirt|Spider T-Shirt|long
+top|squid-games-jacket|Squid Games Jacket|long
+top|squid-jacket|Squid Jacket|long
+top|squirt-sweater|Squirt Sweater|long
+top|starknet-tshirt|Starknet T-Shirt|short
+top|starkware-alf-tshirt|Starkware Alf T-Shirt|short
+top|stoney-puffer|Stoney Puffer|long
+top|stop-being-poor-vest|Stop Being Poor Vest|vest
+top|stop-being-rich-vest|Stop Being Rich Vest|vest
+top|strapped-schizo-tshirt|Strapped Schizo T-Shirt|short
+top|stroking-tshirt|Stroking T-Shirt|short
+top|tamil-tiger-tshirt|Tamil Tiger T-Shirt|short
+top|tampon-tshirt|Tampon T-Shirt|short
+top|they-tshirt|They T-Shirt|short
+top|this-is-how-tshirt|This is How T-Shirt|short
+top|tool-makers-son|Tool Makers Son|short
+top|turkey-camo-tshirt|Turkey Camo T-Shirt|short
+top|turkey-track-jacket|Turkey Track Jacket|long
+top|turquoise-tuxedo|Turquoise Tuxedo|long
+top|tuxedo|Tuxedo|long
+top|ukraine-tshirt|Ukraine T-Shirt|short
+top|ulez-tshirt|Ulez T-Shirt|short
+top|venom-suit|Venom Suit|long
+top|vesu-jacket|Vesu Jacket|long
+top|what-that-do-tshirt|What That do T-Shirt|short
+top|white-vest|White Vest|vest
+top|xverse-tshirt|Xverse T-Shirt|short
+top|youve-been-framed-tshirt|Youve Been Framed T-Shirt|short
+top|zabubus_tshirt|Zabubus T-Shirt|short
+top|zcash-tshirt|Zcash T-Shirt|short
+top|zero-tshirt|Zero T-Shirt|short
+top|zynladen|Zynladen|short

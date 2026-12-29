@@ -6,7 +6,7 @@ public class Import : AssetPostprocessor
 {
     bool Mine => assetPath.StartsWith("Assets/Game/");
     bool Hero => assetPath.EndsWith("/hero.fbx");
-    bool Person => assetPath.Contains("/Models/person_") || assetPath.EndsWith("/closet.fbx");
+    bool Person => assetPath.Contains("/Models/person_") || assetPath.EndsWith("/closet2.fbx");
 
     void OnPreprocessModel()
     {

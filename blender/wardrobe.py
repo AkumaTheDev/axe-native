@@ -12,10 +12,10 @@ def under(c):
     for k in c.children: under(k)
 for k in bpy.context.view_layer.layer_collection.children: under(k)
 PIECES={ # key: (objects of the file, only these materials or None)
- 'hair_short':['HAIR_SHORT'],'hair_bob':['HAIR_CURTAINBOB'],'hair_rainbow':['HAIR_RAINBOB'],
+ 'hair_bob':['HAIR_CURTAINBOB'],'hair_rainbow':['HAIR_RAINBOB'],
  'hat_hodl':['ETHHODLCap#3'],'puff_candle':['GodCandle#25'],
- 'eyes_scanner':['ACCESSORY_SCHIZ0SCANR_L'],'eyes_blue':['SafetyGlassesBlue#3'],'eyes_pink':['SafetyGlassesPink#3'],
- 'top_puffer':['BluePuffer#20'],'top_slm':['SLMTshirt#20'],'legs_puffer':['BluePuffer#20.001'],'legs_jeans':['BOTTOM_JEANS'],
+ 'eyes_blue':['SafetyGlassesBlue#3'],'eyes_pink':['SafetyGlassesPink#3'],
+ 'top_puffer':['BluePuffer#20'],'top_long':['SLMTshirt#20'],'legs_puffer':['BluePuffer#20.001'],'legs_jeans':['BOTTOM_JEANS'],
  'brows':['Standard#20'],'body':['Snowflake#20']}
 SKINS={'wolf':'BoyWhoCryedWolf#5','brother':'Brother#20','gora':'Gora#20','greeny':'Greeny#20','lobster':'LobsterPink#20','urkle':'PurpleUrkle#20.001','blue':'SchizoBlue#20','panda':'SchizoPanda#2','snowflake':'Snowflake#20','stone':'StoneCyborg#20'}
 for n in [x for v in PIECES.values() for x in v]+list(SKINS.values()):
@@ -155,25 +155,56 @@ def shell(points):
     p=points[points[:,1]<.235];bm=bmesh.new()
     for q in p: bm.verts.new(q)
     r=bmesh.ops.convex_hull(bm,input=bm.verts);bm.normal_update();t=BVHTree.FromBMesh(bm);bm.free();return t,float(p[:,2].min())
-ownhat=np.unique(HV[(HU[:,0]<.69)]);ownhat=ownhat[H[ownhat,2]>1.235]
-hats={'cap':shell(H[ownhat]),'hodl':shell(got['hat_hodl'].v)}
-for h in('hair_short','hair_bob','hair_rainbow'):
-    base=finer(finer(got[h])) if h=='hair_short' else got[h]
-    for k,(tree,low) in hats.items():
-        Q=Piece();Q.__dict__.update(base.__dict__);Q.part=None;Q.uv=base.uv.copy();v=base.v.copy();n=0
-        for i,p in enumerate(v):
-            if p[2]<low+.014: continue
-            # from the middle of the head outwards, level with the point as long as that is below the crown
-            c=Vector((0,-.05,min(max(p[2],low+.02),1.38)));d=Vector(p)-c;far=d.length
-            if far<1e-4: continue
-            hit=tree.ray_cast(c,d.normalized())
-            if hit[0] is None: continue
-            most=max(.05,hit[3]-.006)
-            if far>most: v[i]=np.array(c+d.normalized()*most);n+=1
-        Q.v=v;got[h+'_'+k]=Q;print('W UNDER',h,k,'edge',round(low,3),'pressed',n,'of',len(v))
+# ---- from the Axe characters: they rest on the same bones, so only the height of the head differs
+import shutil,os
+def axe(f,start,test,bigger=1.):
+    was=set(D.objects);shutil.copy(R+f'vrm/{f}.vrm',R+'x.glb');bpy.ops.import_scene.gltf(filepath=R+'x.glb');os.remove(R+'x.glb');new=[o for o in D.objects if o not in was];rig=next(o for o in new if o.type=='ARMATURE');rig.data.pose_position='REST';bpy.context.view_layer.update()
+    lift=float((A.matrix_world@A.data.bones['head'].head_local).z)-float((rig.matrix_world@next(b for b in rig.data.bones if b.name in('head','head.x')).head_local).z);P=Piece();P.v=[];P.n=[];P.uv=[];P.src=[];P.w=[];P.f=[];at=0
+    for o in new:
+        if o.type!='MESH' or not o.name.startswith(start): continue
+        me=o.data;me.calc_loop_triangles();M=np.array(o.matrix_world);N=np.linalg.inv(M[:3,:3]).T;V=np.array([v.co for v in me.vertices])@M[:3,:3].T+M[:3,3]+[0,0,lift];uv=me.uv_layers.active.data;cn=me.corner_normals
+        for t in me.loop_triangles:
+            U=[tuple(uv[l].uv) for l in t.loops]
+            if test and not test(U): continue
+            c=picture(me.materials[t.material_index]);hasattr(c,'name') and pixels(c);P.f.append([q+at for q in t.vertices]);P.uv.append(U);P.n.append([N@np.array(cn[l].vector) for l in t.loops]);P.src.append(Pic(c.name) if hasattr(c,'name') else c)
+        P.v+=list(V);P.w+=[{'head':1.}]*len(V);at+=len(V)
+    mid=np.array([0,-.03,1.22]);P.v=mid+(np.array(P.v)-mid)*bigger;P.f=np.array(P.f);P.uv=np.array(P.uv);P.n=np.array(P.n);print('W AXE',f,start,'tris',len(P.f),'lift',round(lift,4),{getattr(q,'name',str(q)) for q in P.src})
+    for o in new: D.objects.remove(o)
+    return P
+got['hair_short']=axe('brother67','PurpleUrkle',lambda U:all(.08<u<.10 and .22<v<.45 for u,v in U),1.012)
+got['hair_broly']=axe('BROLY','HAIR_BROLY',None);got['hair_madoka']=axe('sch1z0br0004','HAIR_MADOKA',None);got['hair_red']=axe('sch1z0br0000_red','HAIR',None);got['hat_stwo']=axe('sch1z0br0004','HAT 2 STWO',None)
+got['eyes_scanner']=axe('brother67','ACCESSORY_SCHIZ0SCANR_R',None)
+# ---- cloth for the artwork (blender/art.py): front, back and sleeve of one picture
+FRESH=set()
+def drape(P,long):
+    c=P.v[P.f];n=np.cross(c[:,1]-c[:,0],c[:,2]-c[:,0]);x,z=c[...,0],c[...,2];arm=(np.abs(x).mean(1)>.145)&(z.mean(1)>.72);u=np.clip((.17-x)/.34,.01,.99)*.5+np.where(n[:,1]>=0,0,.5)[:,None];v=np.clip((.915-z)/.47,.004,.996)*400/512
+    su=np.clip((np.abs(x)-.13)/(.28 if long else .15),.01,.99)*.5+np.where(x.mean(1)>0,0,.5)[:,None]*0;sv=(410+92*np.clip((.90-z)/.17,0,1))/512;P.uv=np.dstack([np.where(arm[:,None],su,u),1-np.where(arm[:,None],sv,v)]);return P
+def fresh(k,P): P.part=None;FRESH.add(k);got[k]=P
+got['top_long']=drape(got['top_long'],True);FRESH.add('top_long')
+# his own shirt, and a vest from the body itself
+me=hero.data;me.calc_loop_triangles();uv=me.uv_layers.active.data;Q=Piece();T=[t for t in me.loop_triangles if max(uv[l].uv[0] for l in t.loops)<.69 and .44<min(H[i][2] for i in t.vertices) and max(H[i][2] for i in t.vertices)<.95]
+import collections;at=collections.Counter()
+par=list(range(len(H)))
+def top(a):
+    while par[a]!=a: par[a]=par[par[a]];a=par[a]
+    return a
+seen={}
+for i,k in enumerate(map(tuple,H.round(5))): par[top(i)]=top(seen.setdefault(k,i))
+for t in T: par[top(t.vertices[0])]=top(t.vertices[1]);par[top(t.vertices[1])]=top(t.vertices[2])
+for t in T: at[top(t.vertices[0])]+=1
+big=at.most_common(1)[0][0];T=[t for t in T if top(t.vertices[0])==big];Q.v=H.copy();Q.f=np.array([t.vertices[:] for t in T]);Q.n=np.array([[HM[:3,:3]@np.array(me.corner_normals[l].vector) for l in t.loops] for t in T]);Q.uv=np.zeros((len(T),3,2));Q.src=[[.8]*3]*len(T);Q.w=[{hero.vertex_groups[g.group].name:g.weight for g in v.groups} for v in me.vertices]
+print('W SHIRT',len(T),Q.v[Q.f].reshape(-1,3).min(0).round(3),Q.v[Q.f].reshape(-1,3).max(0).round(3));fresh('top_short',drape(Q,False))
+Q=suit(lambda t:(np.abs(t[:,0]).max()<.17 and t[:,2].min()>.53 and t[:,2].max()<.925),lambda p:.010+.012*np.clip((.66-p[2])/.12,0,1),Made,[(2,.545,.06)]);Q=drape(Q,False);c=Q.v[Q.f];Q.uv=np.dstack([np.clip((.17-c[...,0])/.34,.01,.99)*.5+np.where(np.cross(c[:,1]-c[:,0],c[:,2]-c[:,0])[:,1]>=0,0,.5)[:,None],1-np.clip((.915-c[...,2])/.47,.004,.996)*400/512]);fresh('top_vest',Q)
+# ---- the front of the head itself, a hair's breadth larger: on it lie eyes, brows and mouth, so nothing of the head can come through
+b=got['body']
+for k,far in(('face_mouth',.0012),('face_eyes',.0016),('face_brows',.0020)):
+    n=defaultdict(lambda:np.zeros(3))
+    for f,q in zip(b.f,b.n):
+        for i,m in zip(f,q): n[tuple(b.v[i].round(4))]+=m
+    c=b.v[b.f];face_n=np.cross(c[:,1]-c[:,0],c[:,2]-c[:,0]);keep=(c[...,2].min(1)>.89)&(c[...,2].max(1)<1.36)&(face_n[:,1]>0)&(c[...,1].min(1)>.0);Q=Piece();Q.v=np.array([v+far*n[tuple(v.round(4))]/max(np.linalg.norm(n[tuple(v.round(4))]),1e-9) for v in b.v]);Q.f=b.f[keep];Q.n=b.n[keep];Q.src=[[.8]*3]*len(Q.f);Q.w=b.w;c=c[keep];Q.uv=np.dstack([(.32-c[...,0])/.64,(c[...,2]-.90)/.40]);fresh(k,Q)
 
 # ---- one picture for everything but the skins
-cells={};SIZE={'hair_rainbow':512,'top_slm':512,'legs_jeans':512,'hat_hodl':512}
+cells={};SIZE={'hair_rainbow':512,'hair_madoka':512,'hat_stwo':512,'legs_jeans':512,'hat_hodl':512}
 def cell(k,s,uv):
     if not hasattr(s,'name'):
         a=np.ones((8,8,4),'f4');a[:,:,:3]=srgb(s);return a,np.array([0.,0]),np.array([1.,1])
@@ -184,7 +215,7 @@ def cell(k,s,uv):
     return px[ys][:,xs].reshape(nh,S,nw,S,4).mean((1,3)),lo,hi
 jobs=[]
 for k,P in got.items():
-    if k.startswith('body'): continue
+    if k.startswith('body') or k in FRESH: continue
     groups=defaultdict(list)
     for t,s in enumerate(P.src): groups[s.name if hasattr(s,'name') else tuple(np.round(s,3))].append(t)
     for g,ts in groups.items():
@@ -255,12 +286,12 @@ for k,P in got.items():
         me.polygons.foreach_set('material_index',P.part);print('W PARTS',k,np.bincount(P.part))
     uv=me.uv_layers.new(name='UVMap');uv.data.foreach_set('uv',P.uv.reshape(-1).astype('f4'))
     ln=P.n.reshape(-1,3);ln=ln/np.maximum(np.linalg.norm(ln,axis=1,keepdims=True),1e-9);me.normals_split_custom_set([tuple(a) for a in ln]);o=D.objects.new('wear__'+k,me);bpy.context.scene.collection.objects.link(o)
-    head=k.startswith(('hair_','hat_','eyes_','puff_','brows'));vg={};lost=0;other=defaultdict(float)
+    head=k.startswith(('hair_','hat_','eyes_','puff_','brows','face_'));vg={};lost=0;other=defaultdict(float)
     for a,b in enumerate(used):
         w={n:v for n,v in P.w[b].items() if n in bones and v>.004}
         for n,v in P.w[b].items():
             if n not in bones and not n.startswith('DEF-'): other[n]+=v
-        if head and not k=='hair_short' or not w: lost+=not head and not w;w={'head':1.} if head else None
+        if head or not w: lost+=not head and not w;w={'head':1.} if head else None
         if w is None: vg.setdefault('_none',[]).append(a);continue
         t=sum(w.values())
         for n,v in w.items():
@@ -272,5 +303,5 @@ for k,P in got.items():
 bpy.ops.wm.save_as_mainfile(filepath=R+'wardrobe.blend',copy=True)
 bpy.ops.object.select_all(action='DESELECT');A.select_set(True);A.animation_data_clear()
 for o in made: o.select_set(True)
-bpy.ops.export_scene.fbx(filepath=MODELS+'/closet.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,mesh_smooth_type='OFF',path_mode='STRIP')
+bpy.ops.export_scene.fbx(filepath=MODELS+'/closet2.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,mesh_smooth_type='OFF',path_mode='STRIP')
 print('W DONE')
