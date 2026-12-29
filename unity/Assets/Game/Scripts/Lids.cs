@@ -7,18 +7,18 @@ public class Lids : MonoBehaviour
 {
     public Texture2D shut;
     const float Close = .08f, Hold = .05f, Open = .12f;
-    Person person;
+    Person mine;
+    Person person => mine ? mine : mine = GetComponent<Person>();
     MaterialPropertyBlock look;
     float timer, blink = -1;
     static readonly int Picture = Shader.PropertyToID("_MainTex");
     public bool Shut { get; private set; }
 
-    void Awake() { person = GetComponent<Person>(); timer = .5f + Random.value * 4.5f; }
+    void Awake() { timer = .5f + Random.value * 4.5f; }
     void Update() { Tick(Time.deltaTime); }
 
     public void Tick(float dt)
     {
-        if (!person) Awake();
         if (person.Down) { blink = -1; Set(false); return; }
         if (blink < 0)
         {
