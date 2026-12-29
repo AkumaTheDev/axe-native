@@ -50,7 +50,10 @@ for g in json.load(open(S+'sign.json')):
     g['v']=[];g['n']=[]
     for p,n in P: off=Vector((-.14,0,0)) if p.x<-5.6 else Vector((0,-.14,0)) if p.z>5.02 else Vector((-.05,-.05,0)) if p.z>3.5 and p.z<5.02 and p.x>-5.5 and p.x<-2.6 else Vector((-.06,-.06,0)) if p.z<3.5 else Vector((0,0,0));g['v'].append(tuple(p+off));g['n'].append(tuple(n.normalized() if n.length else (0,0,1)))
     put([g],shop_out.fit(-10.12))
-for k,p,q in d['place']: put(k,FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4())
+# the doors hang on posts of their own: as they came, they stood free of the pillars and swung through them
+for at,second,long in(((-.35,.72),False,1.048),((.70,-.38),True,1.032)): put(shop_out.leaf(d['door'],at,second,long),shop_out.fit(-10.12))
+for k,p,q in d['place']:
+    if k!='door': put(k,FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4())
 me=bpy.data.meshes.new('shop');me.from_pydata(v,[],f);a=me.uv_layers.new(name='UVMap');a.data.foreach_set('uv',[c for p in uv for c in p])
 for m in ms: me.materials.append(m)
 me.polygons.foreach_set('material_index',mi);me.normals_split_custom_set(nor);o=bpy.data.objects.new('shop',me);sc.collection.objects.link(o);bpy.context.view_layer.objects.active=o;o.select_set(True)

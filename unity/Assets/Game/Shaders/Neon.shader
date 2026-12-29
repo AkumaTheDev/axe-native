@@ -1,7 +1,7 @@
 // The glow of the sign over the shop's door, laid over what is behind it.
 Shader "Axe/Neon"
 {
-    Properties { _MainTex ("Glow", 2D) = "black" {} _Shine ("Gives light", Float) = 2.4 }
+    Properties { _MainTex ("Glow", 2D) = "black" {} _Shine ("Gives light", Float) = 4.5 }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }

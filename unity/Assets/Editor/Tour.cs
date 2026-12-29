@@ -116,7 +116,26 @@ public static partial class Build
         Play(30);
         Shot("43-shop", door + new Vector3(3.6f, 1.9f, -9), door + new Vector3(-1.5f, 1.5f, 0), 60, 1280, 592);
         Shot("43-shop-door", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
-        UnityEngine.Object.FindFirstObjectByType<Door>().Set(1);
+        // its doors swing clear of the posts, the walls and each other, and close without a gap between them
+        var doors = UnityEngine.Object.FindFirstObjectByType<Door>();
+        Need(doors.leaf.All(l => l.GetComponent<BoxCollider>()), "a door is not solid");
+        foreach (float open in new[] { 0, .15f, .3f, .5f, .7f, .85f, 1 })
+        {
+            doors.Set(open);
+            Physics.SyncTransforms();
+            foreach (var l in doors.leaf)
+            {
+                var c = l.GetComponent<BoxCollider>();
+                foreach (var o in Physics.OverlapBox(l.TransformPoint(c.center), c.size / 2 - new Vector3(.012f, .03f, .012f), l.rotation, Feet.World, QueryTriggerInteraction.Ignore))
+                    if (o != c && o.name != "Ground" && !o.transform.IsChildOf(him.transform)) Need(false, $"a door goes through {o.name} at {open:0.00}");
+            }
+            if (open == .5f || open == 1) { Shot($"43-doors-{open * 10:0}", door + new Vector3(-1.9f, 2.2f, 4.2f), door + new Vector3(0, 1.1f, 0), 50, 1280, 592); }
+        }
+        doors.Set(0);
+        Shot("43-doors-shut", door + new Vector3(-1.9f, 2.0f, 4.2f), door + new Vector3(0, 1.1f, 0), 50, 1280, 592);
+        Shot("43-doors-front", door + new Vector3(1.6f, 1.7f, -2.6f), door + new Vector3(0, 1.2f, 0), 60, 1280, 592);
+        doors.Set(1);
+        Physics.SyncTransforms();
         Go(460, .56f, false, i => false);
         Debug.Log($"AXE into the shop:{road} ends {t.position.x:0.0}, {t.position.y - shop.height:0.00}, {t.position.z:0.0}");
         Need(t.position.z > door.z + 1.2f, "he cannot walk into the shop");
@@ -126,7 +145,8 @@ public static partial class Build
         Shot("44-inside-c", door + new Vector3(-7, 1.6f, 11), door + new Vector3(3, 1.1f, 2), 68, 1280, 592);
         Shot("44-inside-d", door + new Vector3(-1, 1.5f, 6), door + new Vector3(-9, 1.2f, 7), 60, 1280, 592);
 
-        Shot("43-shop-sign", door + new Vector3(-3.4f, 2.4f, -8.5f), door + new Vector3(-1.2f, 3.0f, 0), 55, 1280, 592);
+        Shot("43-shop-sign", door + new Vector3(6.6f, 2.6f, -7.2f), door + new Vector3(1.2f, 3.0f, -1.5f), 55, 1280, 592);
+        Shot("43-sign-close", door + new Vector3(5.6f, 3.4f, -7.2f), door + new Vector3(3.5f, 4.2f, -4.2f), 50, 1280, 592);
         Shot("43-shop-side", door + new Vector3(9, 3.2f, -13), door + new Vector3(5, 2.6f, 0), 62, 1280, 592);
         Shot("43-shop-far", door + new Vector3(-16, 9, -14), door + new Vector3(-3, 2, 5), 60, 1280, 592);
         var pack = GameObject.FindObjectsByType<Renderer>(FindObjectsSortMode.None).First(r => r.name.Contains("shell_c6")).bounds;

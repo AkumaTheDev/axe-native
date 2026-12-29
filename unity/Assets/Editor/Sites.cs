@@ -249,14 +249,13 @@ public static partial class Build
     // The two doors came as part of the whole: each is taken out and hung on its hinge again. 'at' takes a place in the model to the holder's.
     static void Leaves(Transform root, GameObject o, Func<float, float, float, Vector3> at)
     {
-        // hinges and free ends as they stand in the file, turned and sized as blender/shop.py does
-        Vector3 File(float x, float y)
+        // hinges and free ends as blender/shop.py hangs them, in the building's straight axes
+        Vector3 Place(float x, float y)
         {
-            const float a = 5.06f * Mathf.Deg2Rad, k = .8f;
-            float bx = (x * Mathf.Cos(a) + y * Mathf.Sin(a)) * k, by = (y * Mathf.Cos(a) - x * Mathf.Sin(a)) * k;
-            return at(-bx, 0, -by);
+            const float a = 10.12f * Mathf.Deg2Rad;
+            return at(-(x * Mathf.Cos(a) + y * Mathf.Sin(a)), 0, -(y * Mathf.Cos(a) - x * Mathf.Sin(a)));
         }
-        Vector3[] hinge = { File(-.75f, .93f), File(.76f, -.94f) }, end = { File(.86f, .80f + .13f), File(.80f, .69f) }, inside = { File(0, 3) - File(0, 0), File(3, 0) - File(0, 0) };
+        Vector3[] hinge = { Place(-.35f, .72f), Place(.70f, -.38f) }, end = { Place(.698f, .72f), Place(.70f, .652f) }, inside = { Place(0, 3) - Place(0, 0), Place(3, 0) - Place(0, 0) };
         var door = root.gameObject.AddComponent<Door>();
         door.leaf = new Transform[2];
         door.open = new float[2];
@@ -267,7 +266,7 @@ public static partial class Build
             h.localPosition = hinge[i];
             // it opens inwards
             Vector3 along = end[i] - hinge[i];
-            door.open[i] = Vector3.Dot(Quaternion.Euler(0, 90, 0) * along, inside[i]) > 0 ? 95 : -95;
+            door.open[i] = Vector3.Dot(Quaternion.Euler(0, 90, 0) * along, inside[i]) > 0 ? 90 : -90;
         }
         int count = 0;
         foreach (var f in o.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains("shop_door_")).ToArray())

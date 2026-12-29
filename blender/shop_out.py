@@ -34,6 +34,13 @@ class Out:
             g['v'].append(tuple(a));g['n'].append(tuple(smooth[i] if smooth else n))
             u=(a.dot(along),a.z) if along else (a.x,a.y);g['uv'].append((u[0]/PANEL,1-u[1]/PANEL))
         for i in range(1,len(p)-1): g['idx']+=[o,o+i,o+i+1]
+    def box(s,tex,a,b):
+        for i in range(3):
+            j,k=(i+1)%3,(i+2)%3
+            for e in(a,b):
+                p=[]
+                for u,w in((a,a),(b,a),(b,b),(a,b)): c=[0,0,0];c[i]=e[i];c[j]=u[j];c[k]=w[k];p.append(c)
+                s.quad(tex,p,e is a)
     def wall(s,a,b,holes=(),deep=.4):
         a,b=Vector((*a,0)),Vector((*b,0));L=(b-a).length;d=(b-a)/L;back=Vector((-d.y,d.x,0))*deep
         U=sorted({0,L,*[u for h in holes for u in h[:2]]});Z=sorted({LOW,TOP,*[z for h in holes for z in h[2:]]})
@@ -57,10 +64,15 @@ def moved(line,by):
 def build():
     o=Out();hi=3.88;SILL=.40
     o.wall(SW,SE,[(.35,4.92,SILL,hi),(4.92,6.15,-.02,hi),(6.98,12.85,SILL,hi)],.38);o.wall(SE,JOG,[(.69,6.69,SILL,hi)],.40);o.wall(JOG,(14.85,1.35));o.wall((14.85,1.35),NE);o.wall(NE,NW);o.wall(NW,WS)
-    o.wall(WS,IN,[(.90,5.11,SILL,hi),(5.23,6.65,-.02,hi)],.38);o.wall(IN,SW,[(0,1.42,-.02,hi),(1.56,5.63,SILL,hi)],.32)
+    o.wall(WS,IN,[(.90,5.11,SILL,hi),(5.50,6.65,-.02,hi)],.38);o.wall(IN,SW,[(0,1.08,-.02,hi),(1.56,5.63,SILL,hi)],.32)
     # over the door
     a,b=Vector((-.78,1.02,0)),Vector((1.06,-.82,0));k=Vector((.055,.055,0));l,h=Vector((0,0,2.44)),Vector((0,0,3.9))
     o.quad('out_blue',[a+l,b+l,b+h,a+h]);o.quad('out_white',[b+k+l,a+k+l,a+k+h,b+k+h]);o.quad('out_white',[a+k+l,b+k+l,b+l,a+l])
+    # the posts the doors hang on, their backs, and a dark frame round the opening
+    o.quad('out_white',[(-.35,1.08,-.02),(-.74,1.08,-.02),(-.74,1.08,hi),(-.35,1.08,hi)]);o.quad('out_white',[(1.12,-.86,-.02),(1.12,-.38,-.02),(1.12,-.38,hi),(1.12,-.86,hi)])
+    o.box('out_black',(-.47,.63,-.02),(-.35,.75,2.44));o.box('out_black',(.61,-.50,-.02),(.82,-.38,2.44))
+    t=[(-.52,.73),(.71,.73),(.71,-.52)];o.quad('out_black',[(*p,2.386) for p in t]);o.quad('out_black',[(*p,2.44) for p in t],True)
+    for p,q in zip(t,t[1:]+t[:1]): o.quad('out_black',[(*q,2.386),(*p,2.386),(*p,2.44),(*q,2.44)])
     # canopy
     A,B,R=3.90,4.62,4.12;arc=[]
     for i in range(29): t=i/28*math.pi/2;c,q=math.cos(t),math.sin(t);arc.append((-1.6-R*c**.8,-1.3-R*q**.8,Vector((-c**1.2,-q**1.2,0)).normalized()))
@@ -77,4 +89,19 @@ def build():
         o.quad('out_blue',[(*p,TOP),(*q,TOP),(*q,C),(*p,C)]);o.quad('out_blue',[(*p,C),(*q,C),(*r,C),(*t,C)]);o.quad('out_blue',[(*r,ROOF),(*t,ROOF),(*t,C),(*r,C)]);o.quad('out_blue',[(*u,TOP),(*w,TOP),(*q,TOP),(*p,TOP)])
     for x0,x1,y0,y1 in((-5.6,.9,.95,17.1),(.9,14.2,-5.3,17.1),(14.2,14.6,1.6,17.1)): o.quad('out_roof',[(x0,y0,ROOF),(x1,y0,ROOF),(x1,y1,ROOF),(x0,y1,ROOF)])
     return list(o.q.values())
+def leaf(G,at,second,long):
+    # a door straightened, its hinge at the edge of its post, made as long as its opening; its pictures keep their shape
+    L=1.312;e=.14;k=(long-2*e)/(L-2*e);out=[]
+    def S(x): return x if x<e else long-(L-x) if x>L-e else e+(x-e)*k
+    turn=(lambda x,y:(y,-x)) if second else (lambda x,y:(-x,-y))
+    for g in G:
+        V=[];P=[((.01-x)*.8,y*.8,z*.8+1.09) for x,y,z in g['v']]
+        if g['tex']=='door_bud':
+            cut=(min(p[2] for p in P)+max(p[2] for p in P))/2;mid=[]
+            for up in(0,1): z=[p[2] for p in P if (p[2]>cut)==up];mid.append((min(z)+max(z))/2)
+            P=[(long/2+(a-L/2)*k,w,mid[z>cut]+(z-mid[z>cut])*k) for a,w,z in P]
+        else: P=[(S(a),w,z) for a,w,z in P]
+        for a,w,z in P: V.append((at[0]+w-.032,at[1]+a,z) if second else (at[0]+a,at[1]-w-.032,z))
+        out.append(dict(g,v=V,n=[(*turn(n[0],n[1]),n[2]) for n in g['n']]))
+    return out
 def fit(ang): return Matrix.Rotation(math.radians(ang),4,'Z')
