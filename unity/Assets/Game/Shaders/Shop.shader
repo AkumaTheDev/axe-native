@@ -46,6 +46,9 @@ Shader "Axe/Shop"
         {
             fixed4 c = tex2D(_MainTex, i.uv_MainTex);
             clip(c.a - _Cut);
+            // from inside the shop nothing shows its back
+            bool within = all(abs(_WorldSpaceCameraPos.xz - _RoomAt.xz) < _RoomHalf.xz);
+            clip(i.face < 0 && within ? -1 : 1);
             half3 b = tex2D(_LightTex, i.baked).rgb;
             b = b * b * 4 * _Lamp;
             // a wall seen from outside does not show the light of the room behind it, but the sky's

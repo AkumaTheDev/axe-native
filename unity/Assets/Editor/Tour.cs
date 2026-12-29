@@ -92,10 +92,18 @@ public static partial class Build
         Go(420, 1, false, i => false, i => { up = Mathf.Max(up, t.position.y - fort.height); if (!shot && him.moves.Climbing && t.position.y - fort.height > 1.6f) { shot = true; Shot("47-ladder", 2, 1.0f, -1.4f, .7f, 50, 960, 592); Shot("47-ladder-side", 1.7f, .9f, .3f, .7f, 40, 480, 444); } });
         Debug.Log($"AXE fort ladder, {up:0.0} m up:{road}");
         Need(Did(5) && up > 3.6f, "the fort's ladder does not take him up");
-        Stand(In(fort, 1.5f, 0, 0), fort.turn + 270);
-        Go(160, 0, false, i => t.position.y - fort.height < 4.15f && (i < 8 || i > 10) && i < 120);
+        // one of the great blocks in the yard, with the jetpack up to its edge
+        Vector3 west = Quaternion.Euler(0, fort.turn, 0) * Vector3.left, block = In(fort, 1.2f, 2.1f, 7.75f);
+        Physics.SyncTransforms();
+        World.Main.Fill(In(fort, 0, 0, 8), him.moves);
+        if (Physics.Raycast(block, west, out var side, 8, Feet.World)) block = side.point;
+        float brink = Physics.Raycast(block + west * .3f + Vector3.up * 3, Vector3.down, out var over, 5, Feet.World) ? over.point.y : 0;
+        Debug.Log($"AXE block {(side.collider ? side.collider.name : "none")}, {brink - fort.height:0.00} m high");
+        Stand(new Vector3(block.x, fort.height, block.z) - west * .40f, fort.turn + 270);
+        up = 0;
+        Go(130, 0, false, i => t.position.y < brink - .75f && (i < 8 || i > 10) && i < 100, i => up = Mathf.Max(up, t.position.y - fort.height));
         Shot("48-hang", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592);
-        Debug.Log("AXE hang:" + road);
+        Debug.Log($"AXE hang, highest {up:0.00}:{road}");
         Need(Did(7) || Did(3), "he does not catch the wall's edge");
         Go(110, 1, false, i => false, i => { if (i == 22) Shot("48-pull-up", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592); });
         Debug.Log($"AXE pulled up:{road} {t.position.y - fort.height:0.0} m");
@@ -108,6 +116,9 @@ public static partial class Build
         Debug.Log($"AXE lookout, {up:0.0} m up:{road}");
         Need(up > 1.7f, "the lookout's ladder does not take him up");
         Shot("49-on-deck", 1.4f, 1.3f, -2.6f, .8f, 55, 1280, 592);
+
+        Play(50);
+        Close("49-hand", him.arms.RightHand.position, .7f, .1f, .35f);
 
         // up a trunk
         Stand(0, 0, 0);

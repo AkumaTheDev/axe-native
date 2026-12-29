@@ -58,7 +58,7 @@ Shader "Axe/Plant"
                 // fresh, not dried: the photographed bud's own marks on living green
                 c = lerp(pow(c, .82) * 1.15, half3(.50, .74, .25) * pow(grey, .6) * 1.35, .62);
                 grey = dot(c, half3(.35, .5, .15));
-                c = lerp(c, grey * half3(.80, .34, .98), purple * .85);
+                c = lerp(c, grey * half3(.58, .17, .74), purple * .9);
                 c = lerp(c, c * half3(1.12, 1.18, .72), lime);
                 c = lerp(c, half3(.86, .33, .06) * (.55 + i.c.r * .6), hair);
                 // resin: grains that catch the light one after another

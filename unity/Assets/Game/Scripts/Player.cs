@@ -153,12 +153,12 @@ public class Player : MonoBehaviour
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;
                 }
             // down at the roots of a tree his shoes are what meets it
-            n = m.Airborne ? 0 : Physics.OverlapSphereNonAlloc(at + Vector3.up * .2f, .17f, near, Feet.World, QueryTriggerInteraction.Ignore);
+            n = m.Airborne ? 0 : Physics.OverlapSphereNonAlloc(at + Vector3.up * .29f, .27f, near, Feet.World, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 if (!near[i].name.Contains("_base")) continue;
-                if (!shoe) { shoe = gameObject.AddComponent<SphereCollider>(); shoe.isTrigger = true; shoe.radius = .17f; }
-                if (Physics.ComputePenetration(shoe, at + Vector3.up * .2f, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep) && way.y < .8f)
+                if (!shoe) { shoe = gameObject.AddComponent<SphereCollider>(); shoe.isTrigger = true; shoe.radius = .27f; }
+                if (Physics.ComputePenetration(shoe, at + Vector3.up * .29f, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep) && way.y < .8f)
                 {
                     way.y = 0;
                     push += way.normalized * deep;
