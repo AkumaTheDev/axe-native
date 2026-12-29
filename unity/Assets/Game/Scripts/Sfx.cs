@@ -8,8 +8,6 @@ public static class Sfx
     const int Rate = 44100;
     // 00's settings as they come: the whole at .8
     const float Master = .8f;
-    // the axe, his steps and falling trees stay silent until they are made properly
-    public const bool Rest = false;
 
     class Gun
     {
@@ -133,6 +131,16 @@ public static class Sfx
         var o = new GameObject("Sound");
         speakers = new AudioSource[16];
         for (int i = 0; i < speakers.Length; i++) { speakers[i] = o.AddComponent<AudioSource>(); speakers[i].playOnAwake = false; speakers[i].dopplerLevel = 0; }
+    }
+
+    // every one of them, to be checked (Guns.cs in the editor)
+    public static IEnumerable<AudioClip> Every()
+    {
+        Warm();
+        foreach (var g in guns) { foreach (var c in g.fire) yield return c; yield return g.load; }
+        foreach (var c in fist.fire) yield return c;
+        foreach (var c in boom) yield return c;
+        foreach (var c in thuds) yield return c;
     }
 
     static void Play(AudioClip c, float volume, float jitter, float after = 0)

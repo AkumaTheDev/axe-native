@@ -4,8 +4,26 @@ using UnityEngine;
 // Checks and pictures of the rifle and the bazooka: how he holds and reloads them, and what they do.
 public static partial class Build
 {
+    // the sounds: none silent, broken or cut off with a click, and how loud each is
+    static void Sounds()
+    {
+        Need(UnityEngine.Object.FindAnyObjectByType<AudioListener>(), "nothing listens");
+        string all = "";
+        foreach (var c in Sfx.Every())
+        {
+            var d = new float[c.samples];
+            c.GetData(d, 0);
+            float peak = d.Max(x => Mathf.Abs(x)), power = Mathf.Sqrt(d.Sum(x => x * x) / d.Length), end = d.Skip(d.Length - 100).Max(x => Mathf.Abs(x));
+            all += $" {c.name} {c.length:0.00} s peak {peak:0.00} power {power:0.000} end {end:0.000};";
+            Need(peak > .02f && !float.IsNaN(power), "the sound " + c.name + " is silent");
+            Need(end < .02f, "the sound " + c.name + " is cut off");
+        }
+        Debug.Log("AXE sounds:" + all);
+    }
+
     static void Guns()
     {
+        Sounds();
         Transform t = him.transform;
         // the numbers: ten rounds a second from a magazine of thirty; one rocket a press
         for (int k = 1; k < 3; k++)
