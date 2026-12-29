@@ -85,6 +85,10 @@ public static partial class Build
             var s = f.gameObject.AddComponent<MeshCollider>();
             s.sharedMesh = f.sharedMesh;
             all.Add(s);
+            // he can step on to the seat, not walk on up its back: for 00 that goes higher, up to the wall
+            var high = t.gameObject.AddComponent<BoxCollider>();
+            high.center = new Vector3(0, .55f, -.31f); high.size = new Vector3(.74f, 1.1f, .24f);
+            all.Add(high); brief.Add(high);
         }
         foreach (float x in new[] { 2.86f, 4.56f })
         {
@@ -222,6 +226,7 @@ public static partial class Build
             Debug.Log($"AXE walking into the round chair he comes to {into:0.00} m from its middle, {high:0.00} up");
             // (he steps up on to its seat, over the low side)
             Need(into > .2f, "he walks through the round chair");
+            Need(high < .55f, "he walks up the back of the round chair");
         }
         Stand(W(4.56f, 0, 14.05f), desk.eulerAngles.y + 180);
         face = desk.eulerAngles.y + 180;
@@ -243,6 +248,7 @@ public static partial class Build
         run(90);
         Debug.Log($"AXE a shot moves the laptop by {(l.position - was).magnitude:0.00} m");
         Need((l.position - was).magnitude > .05f, "a shot does not move the laptop");
+        l.GetComponent<Thing>().of.Show();
         Shot("99-laptop-shot", staff.desk.TransformPoint(new Vector3(5.7f, 1.5f, 11.4f)), staff.desk.TransformPoint(new Vector3(4.5f, .7f, 13)), 55, 1280, 592);
     }
 }

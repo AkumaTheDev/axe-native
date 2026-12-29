@@ -10,7 +10,7 @@ public class Staff : MonoBehaviour
     public float[] posts;
     // who has a chair sits in it at a laptop; the others stand, and serve
     public Transform[] chairs, laptops;
-    public const float Sit = 13.23f, Beside = .43f;
+    public const float Sit = 13.20f, Beside = .43f;
     public const float Top = .75f, Post = 13.15f, Lane = 13.8f, PileX = 5.35f, PileZ = 14.42f, Front = 12.07f;
     const float Pick = PileZ - .43f, Gap = 6.3f, Handed = 12.27f, First = 12.72f, Leave = 11.65f;
     const float Awake = 45;
