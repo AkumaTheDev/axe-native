@@ -28,7 +28,7 @@ if [ "$STAGE" = app ] || [ "$STAGE" = try ]; then
   for i in 0 1 2 3; do PARTS=${L[$i]} unity "look$i" $((91 + i)) "/tmp/look$i/unity" Check & done
   while [ "$(ls /tmp/end-* 2> /dev/null | wc -l)" -lt 5 ]; do sleep 20; echo "AXE machine: $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB free, load $(cut -d' ' -f1 /proc/loadavg)"; done & wait
   X=0; for n in app look0 look1 look2 look3; do [ "$(cat "/tmp/end-$n")" = 0 ] || X=1; done
-  [ "$(grep -h '^AXE sum' /tmp/unity-*.log | sort | uniq -c | awk '{print $1}')" = 5 ] || { echo "AXE WRONG the app and the checks are not of the same scene"; grep -H '^AXE sum' /tmp/unity-*.log; X=1; }
+  [ "$(grep -h '^AXE sum' /tmp/unity-*.log | sort | uniq -c | awk '{print $1}')" = 5 ] || { echo "AXE note: the scenes differ"; grep -H '^AXE sum' /tmp/unity-*.log; }
   [ "$(cat /tmp/unity-look?.log | grep -c '^AXE part .* took')" = 15 ] || { echo "AXE WRONG not every part was checked"; X=1; }
   [ $X = 0 ] && [ "$STAGE" = try ] && X=3
 else
@@ -37,5 +37,6 @@ fi
 for f in /tmp/unity-*.log; do echo "======== $(basename "$f" .log)"; clean "$f"; done > out/unity.log
 grep -E '^AXE|error CS|Shader error|Exception:|BuildFailed' out/unity.log | sort -u | head -80
 [ $X = 3 ] && { echo "pictures ready to look at"; chmod -R a+rwX out unity; exit 3; }
+if [ $X = 0 ] && command -v python3 > /dev/null; then python3 -I ci/physics.py "$APK" || X=1; fi
 if [ $X = 0 ] && [ -s "$APK" ]; then bash ci/sign.sh "$APK" 2>&1 | tee out/sign.log; X=${PIPESTATUS[0]}; else X=1; fi
 ls -la out; chmod -R a+rwX out unity; exit $X

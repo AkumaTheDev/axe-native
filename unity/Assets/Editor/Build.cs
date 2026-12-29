@@ -125,6 +125,8 @@ public static partial class Build
         // solid shapes are worked out here, not on the phone while he runs
         PlayerSettings.bakeCollisionMeshes = true;
         Time.fixedDeltaTime = 1f / 60;
+        // some checks take the steps by hand; one that broke off once left it so, and in the next app nobody could fall
+        Physics.simulationMode = SimulationMode.FixedUpdate;
         Physics.defaultSolverIterations = 12;
         Physics.defaultSolverVelocityIterations = 4;
         int n = int.TryParse(Environment.GetEnvironmentVariable("BUILD_NUMBER") ?? Environment.GetEnvironmentVariable("UCB_BUILD_NUMBER"), out int k) ? k : 1;
@@ -345,6 +347,7 @@ public static partial class Build
     static void App()
     {
         EditorSceneManager.OpenScene(ScenePath);
+        if (Physics.simulationMode != SimulationMode.FixedUpdate || Time.fixedDeltaTime > .02f || Time.timeScale != 1) throw new Exception("the game's physics would not run by itself");
         string apk = Environment.GetEnvironmentVariable("APK") ?? "schizo-axe.apk";
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = apk, target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC });
         Debug.Log($"AXE app {r.summary.result} {r.summary.totalErrors} errors, {r.summary.totalSize >> 20} MB");
