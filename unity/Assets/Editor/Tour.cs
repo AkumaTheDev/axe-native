@@ -37,6 +37,10 @@ public static partial class Build
     {
         Transform t = him.transform;
         Weapon(false);
+        Stand(0, 0, 0);
+        Play(30);
+        Debug.Log("AXE hand after the falls: " + him.arms.Where);
+        Close("40-hand", him.arms.RightHand.position, .7f, .1f, .35f);
         him.jet.smoke.Clear(); him.jet.sparks.Clear();
 
         // cannabis in flower and the mushrooms
@@ -88,8 +92,8 @@ public static partial class Build
         Go(420, 1, false, i => false, i => { up = Mathf.Max(up, t.position.y - fort.height); if (!shot && him.moves.Climbing && t.position.y - fort.height > 1.6f) { shot = true; Shot("47-ladder", 2, 1.0f, -1.4f, .7f, 50, 960, 592); Shot("47-ladder-side", 1.7f, .9f, .3f, .7f, 40, 480, 444); } });
         Debug.Log($"AXE fort ladder, {up:0.0} m up:{road}");
         Need(Did(5) && up > 3.6f, "the fort's ladder does not take him up");
-        Stand(In(fort, 2.35f, 0, 0), fort.turn + 270);
-        Go(160, 0, false, i => t.position.y - fort.height < 3.9f && (i < 8 || i > 10) && i < 140);
+        Stand(In(fort, 1.5f, 0, 0), fort.turn + 270);
+        Go(160, 0, false, i => t.position.y - fort.height < 4.15f && (i < 8 || i > 10) && i < 120);
         Shot("48-hang", 1.9f, 1.0f, -1.2f, .6f, 50, 960, 592);
         Debug.Log("AXE hang:" + road);
         Need(Did(7) || Did(3), "he does not catch the wall's edge");
@@ -114,7 +118,7 @@ public static partial class Build
         Stand(from.x, from.z, Quaternion.LookRotation(Vector3.ProjectOnPlane(tree.transform.position - from, Vector3.up)).eulerAngles.y);
         Debug.Log($"AXE trunk at {tree.transform.position}, {tree.thick:0.00} thick, stands {tree.Stands}, he is at {t.position}");
         up = 0;
-        Go(330, 1, false, i => i > 8 && i < 14, i => { up = Mathf.Max(up, t.position.y - tree.transform.position.y); if (i == 210) { Shot("50-trunk", 1.7f, .9f, -1.1f, .7f, 50, 960, 592); Shot("50-trunk-side", 1.6f, .6f, .5f, .7f, 40, 480, 444); } });
+        Go(330, 1, false, i => i > 4 && i < 200 && Vector3.ProjectOnPlane(tree.transform.position - t.position, Vector3.up).magnitude < tree.thick + .62f && !him.moves.Climbing && !him.flight.Airborne, i => { up = Mathf.Max(up, t.position.y - tree.transform.position.y); if (i == 210) { Shot("50-trunk", 1.7f, .9f, -1.1f, .7f, 50, 960, 592); Shot("50-trunk-side", 1.6f, .6f, .5f, .7f, 40, 480, 444); } });
         Debug.Log($"AXE trunk, {up:0.0} m up:{road}");
         foreach (var c in Physics.OverlapSphere(t.position + Vector3.up * .6f, .5f, Feet.World)) Debug.Log($"AXE beside him: {c.name} of {c.transform.root.name} {c.bounds}");
         Need(Did(5) && up > 1.5f, "he does not climb a trunk");

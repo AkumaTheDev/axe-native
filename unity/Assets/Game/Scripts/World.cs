@@ -53,6 +53,7 @@ public class World : MonoBehaviour
     Mesh apron;
     int apronX = int.MaxValue, apronZ;
     static int[] tris;
+    static readonly int High = Shader.PropertyToID("_AxeHigh");
     float inside;
 
     void Awake() { Main = this; }
@@ -98,7 +99,10 @@ public class World : MonoBehaviour
     {
         Land.Near(at.x, at.z, 95, near);
         foreach (var s in near)
+        {
             if (!sites.ContainsKey(s.id)) { Build(s); return true; }
+            if (moves != null && sites[s.id].Tell(moves)) return true;
+        }
         for (int r = 0; r <= Seen; r++)
             for (int j = -r; j <= r; j++)
                 for (int i = -r; i <= r; i++)
@@ -117,7 +121,6 @@ public class World : MonoBehaviour
         var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Shop ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
-        if (moves != null) site.Tell(moves);
     }
 
     // ---- a square of ground and all that grows on it
@@ -255,7 +258,7 @@ public class World : MonoBehaviour
         {
             var p = Spot();
             if (p.magnitude < .4f || Land.Noise(p.x, p.y, .23f, 11, 31) + d.One * .3f > .74f || !Free(p.x, p.y, .3f) || Plot(p.x, p.y, .1f) > 1) continue;
-            Put(greens.grass + d.Of(3), p.x, p.y, d.In(.7f, 1.5f), -7, 0, false, d.In(.4f, 1));
+            Put(greens.grass + d.Of(3), p.x, p.y, d.In(.9f, 1.9f), -7, 0, false, d.In(.4f, 1));
         }
     }
     static bool Way(Vector2 p, float wide) => Mathf.Abs(p.x - .4f) < wide && p.y > 0 && p.y < 19;
@@ -463,6 +466,7 @@ public class World : MonoBehaviour
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
         float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0075f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
         RenderSettings.fogDensity = fog;
+        Shader.SetGlobalFloat(High, Mathf.SmoothStep(0, 1, (up - 7) / 14));
         cam.farClipPlane = 300;
         GeometryUtility.CalculateFrustumPlanes(cam, view);
         greens.Begin(cam);

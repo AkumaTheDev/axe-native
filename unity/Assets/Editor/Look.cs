@@ -200,6 +200,7 @@ public static partial class Build
         Stand(0, 0, 0);
         Play(40);
         Worn("standing");
+        Debug.Log("AXE hand at first: " + him.arms.Where);
         Shot("01-play", 0, 1.6f, -3.4f, 1.05f, 52, 1280, 592);
         Shot("02-front", .9f, 1.1f, 2.4f, .8f);
         Vector3 fist = him.arms.RightHand.position;

@@ -14,6 +14,7 @@ public class Player : MonoBehaviour
     public World world;
     const float HardLanding = 7.6f, Rim = .9f;
     CapsuleCollider mover;
+    SphereCollider shoe;
     readonly Collider[] near = new Collider[16];
     float cooldown, down, falling;
     bool stoodUp;
@@ -151,6 +152,18 @@ public class Player : MonoBehaviour
                     way.y = 0;
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;
                 }
+            // down at the roots of a tree his shoes are what meets it
+            n = m.Airborne ? 0 : Physics.OverlapSphereNonAlloc(at + Vector3.up * .2f, .17f, near, Feet.World, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (!near[i].name.Contains("_base")) continue;
+                if (!shoe) { shoe = gameObject.AddComponent<SphereCollider>(); shoe.isTrigger = true; shoe.radius = .17f; }
+                if (Physics.ComputePenetration(shoe, at + Vector3.up * .2f, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep) && way.y < .8f)
+                {
+                    way.y = 0;
+                    push += way.normalized * deep;
+                }
+            }
             if (push.sqrMagnitude < 1e-8f) return turn > 0;
             m.Push(Vector3.ClampMagnitude(push, .3f));
             m.Step(0);

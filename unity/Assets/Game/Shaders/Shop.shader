@@ -48,8 +48,11 @@ Shader "Axe/Shop"
             clip(c.a - _Cut);
             half3 b = tex2D(_LightTex, i.baked).rgb;
             b = b * b * 4 * _Lamp;
+            // a wall seen from outside does not show the light of the room behind it, but the sky's
+            half behind = i.face > 0 ? 0 : 1;
+            b = lerp(b, half3(.40, .43, .45) * (.75 + .25 * saturate(i.worldPos.y - _RoomAt.y + 1.7)), behind);
             o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex)) * (i.face > 0 ? 1 : -1);
-            half g = _Gloss * tex2D(_GlossTex, i.uv_MainTex).g;
+            half g = _Gloss * tex2D(_GlossTex, i.uv_MainTex).g * (1 - behind * .7);
             float3 v = normalize(i.worldPos - _WorldSpaceCameraPos), n = WorldNormalVector(i, o.Normal), r = reflect(v, n);
             // where the mirrored ray leaves the room, seen from where the room's picture was taken
             float3 a = (_RoomAt.xyz + _RoomHalf.xyz - i.worldPos) / r, z = (_RoomAt.xyz - _RoomHalf.xyz - i.worldPos) / r, far = max(a, z);

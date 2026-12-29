@@ -241,7 +241,7 @@ public static partial class Build
         if (shine.TryGetValue(t, out float s)) m.SetFloat("_Shine", s);
         if ((Is("shell_cookies", "logo", "door_bud") || t == "plate3_c16") && t != "shell_cookies2") { m.SetFloat("_Cut", .4f); m.SetOverrideTag("RenderType", "TransparentCutout"); }
         // its outer walls belonged to another building: the inner ones are seen from both sides
-        else if (t.StartsWith("shell")) m.SetFloat("_Cull", 0);
+        else if (t == "shell_wall" || t == "shell_metal") m.SetFloat("_Cull", 0);
         return m;
     }
 
