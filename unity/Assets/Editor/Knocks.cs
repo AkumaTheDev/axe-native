@@ -91,7 +91,7 @@ public static partial class Build
             var last = Swing.Stage.Rest;
             for (int i = 0; i < 190; i++)
             {
-                Play(1, 0, false, false, i < (cut == 0 ? 6 : 70) && !sweep);
+                Play(1, 0, false, false, (cut == 0 ? i < 6 : i % 14 < 6) && !sweep);
                 var s = him.swing;
                 if (s.stage == Swing.Stage.Wind && last != Swing.Stage.Wind) { sweep |= !s.chop; shots = 0; him.down = global::Loose.Aim(him.transform.position, him.transform.forward, s.chop ? .80f : .72f, out float d) ? d : 0; Debug.Log($"AXE cut tipped {him.down:0.0}, chop {s.chop}"); }
                 last = s.stage;

@@ -9,7 +9,7 @@ public class Delivery : MonoBehaviour
     // weed weighs little: well under what he can lift (13 kg), so it keeps up with him when he turns
     public const float Edge = .34f, Half = Edge / 2, Mass = 5;
     // no nearer to the middle of him than this: swung round fast it goes round him, not through
-    const float Clear = .105f;
+    const float Clear = .114f;
     const float Near = 1.5f, Fresh = 12, Frozen = 26, Lost = 70;
     public Player player;
     public GameObject carton;
