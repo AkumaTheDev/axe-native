@@ -6,8 +6,10 @@ using UnityEngine;
 // a held box is stopped by walls, a loose one falls and lies; and the job: put one down in the light and it is paid.
 public class Delivery : MonoBehaviour
 {
-    // as heavy as 00's light cubes are for their size
-    public const float Edge = .34f, Half = Edge / 2, Mass = 200 * Edge * Edge * Edge;
+    // weed weighs little: well under what he can lift (13 kg), so it keeps up with him when he turns
+    public const float Edge = .34f, Half = Edge / 2, Mass = 5;
+    // no nearer to the middle of him than this: swung round fast it goes round him, not through
+    const float Clear = .275f;
     const float Near = 1.5f, Fresh = 12, Frozen = 26, Lost = 70;
     public Player player;
     public GameObject carton;
@@ -67,7 +69,7 @@ public class Delivery : MonoBehaviour
         foreach (var c in all)
         {
             Vector3 p = c.t.position;
-            if (c.done || !c.clear || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
+            if (c.done || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
             bool under = false;
             foreach (var o in all) { Vector3 d = o.t.position - p; under |= o != c && d.y > Half && d.y < Edge * 1.4f && new Vector2(d.x, d.z).magnitude < Edge * .9f; }
             if (under || Physics.Linecast(eye, p, out var h, Feet.World, QueryTriggerInteraction.Ignore) && h.collider != c.box && !Loose(h.collider)) continue;
@@ -97,7 +99,16 @@ public class Delivery : MonoBehaviour
         if (stage is Moves.Carry.Lift or Moves.Carry.Hold)
         {
             var b = M.Held;
-            if (Stopped(c, ref b)) M.Box(b);
+            bool hit = false;
+            Vector3 me = M.At, off = new Vector3(b.at.x - me.x, 0, b.at.z - me.z);
+            if (off.magnitude < Clear)
+            {
+                Vector3 way = off.sqrMagnitude > 1e-6f ? off.normalized : Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward;
+                b.at += way * (Clear - off.magnitude);
+                b.speed -= way * Mathf.Min(0, Vector3.Dot(b.speed - M.Across, way));
+                hit = true;
+            }
+            if (Stopped(c, ref b) || hit) M.Box(b);
             c.t.SetPositionAndRotation(b.at, b.turn * Quaternion.Inverse(c.lie));
         }
         else if (stage != Moves.Carry.Reach)
@@ -190,12 +201,17 @@ public class Delivery : MonoBehaviour
             if (c.slot >= 0) continue;
             // the ground far from him is not solid
             if (c.body.isKinematic != far > Frozen) c.body.isKinematic = far > Frozen;
-            Vector3 off = c.t.position - me;
-            if (!c.clear && (new Vector2(off.x, off.z).magnitude > Half * 1.42f + Mover.radius + .03f || Mathf.Abs(off.y - .6f) > 1.1f))
+            // put down at his feet it eases him back until he stands clear of it; then it is as solid to him as anything
+            if (!c.clear)
             {
-                c.clear = true;
-                c.t.gameObject.layer = 0;
-                Physics.IgnoreCollision(c.box, Mover, false);
+                if (!player.Down && Physics.ComputePenetration(Mover, me, Quaternion.identity, c.box, c.t.position, c.t.rotation, out var way, out float deep) && new Vector2(way.x, way.z).magnitude > .1f)
+                    M.Push(new Vector3(way.x, 0, way.z).normalized * Mathf.Min(deep + .003f, 1.1f * dt));
+                else
+                {
+                    c.clear = true;
+                    c.t.gameObject.layer = 0;
+                    Physics.IgnoreCollision(c.box, Mover, false);
+                }
             }
             if (On && !c.done && !c.body.isKinematic && c.body.linearVelocity.magnitude < .2f && new Vector2(c.t.position.x - Spot.x, c.t.position.z - Spot.z).magnitude < Near && Mathf.Abs(c.t.position.y - Spot.y) < 1.2f) Pays(c);
         }
@@ -255,7 +271,7 @@ public class Delivery : MonoBehaviour
         {
             light_ = new GameObject("Drop", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 }.transform;
             light_.position = Spot;
-            var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
             const int N = 64;
             void Band(float r0, float y0, float a0, float r1, float y1, float a1, bool lies, float dims)
             {
@@ -265,6 +281,7 @@ public class Delivery : MonoBehaviour
                     float a = i * 6.2831853f / N, x = Mathf.Cos(a), z = Mathf.Sin(a);
                     float G(float r) => lies ? Land.H(Spot.x + x * r, Spot.z + z * r) - Spot.y : 0;
                     v.Add(new Vector3(x * r0, y0 + G(r0), z * r0)); v.Add(new Vector3(x * r1, y1 + G(r1), z * r1));
+                    n.Add(new Vector3(x, 0, z)); n.Add(new Vector3(x, 0, z));
                     c.Add(new Color(dims, 1, 1, a0)); c.Add(new Color(dims, 1, 1, a1));
                     if (i < N) { int q = s + i * 2; t.AddRange(new[] { q, q + 1, q + 2, q + 1, q + 3, q + 2 }); }
                 }
@@ -274,7 +291,7 @@ public class Delivery : MonoBehaviour
             Band(Near - .05f, 0, .34f, Near - .05f, 1.6f, .10f, true, 1);
             Band(Near - .05f, 1.6f, .10f, Near - .05f, 22, 0, false, 1);
             shape = new Mesh { name = "Drop" };
-            shape.SetVertices(v); shape.SetColors(c); shape.SetTriangles(t, 0);
+            shape.SetVertices(v); shape.SetNormals(n); shape.SetColors(c); shape.SetTriangles(t, 0);
             shape.RecalculateBounds();
             light_.GetComponent<MeshFilter>().sharedMesh = shape;
             var r = light_.GetComponent<MeshRenderer>();
@@ -286,13 +303,14 @@ public class Delivery : MonoBehaviour
     }
 
     public float Away => new Vector2(Spot.x - player.transform.position.x, Spot.z - player.transform.position.z).magnitude;
-    // what his button does now, and over what
+    // what his button does now, and where to say it: over his head, which hides the box from behind
+    const float Over = 1.86f;
     public string Hint(out Vector3 at)
     {
         at = Vector3.zero;
-        if (Offer != null) { at = Offer.t.position + Vector3.up * (Half + .16f); return "Pick up"; }
+        if (Offer != null) { at = player.transform.position + Vector3.up * Over; return "Pick up"; }
         if (Held == null || M.Carrying != Moves.Carry.Hold || Cash > 0 && Away > Near) return null;
-        at = Held.t.position + Vector3.up * (Half + .16f);
+        at = player.transform.position + Vector3.up * Over;
         return "Put down";
     }
     public void NoLadders() => M.Ladders(none);

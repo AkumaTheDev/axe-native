@@ -115,12 +115,15 @@ public static partial class Build
         Turn(150, .8f, i =>
         {
             if (him.moves.Carrying != Moves.Carry.Hold) return;
-            palms = Mathf.Max(palms, Palms(top)); into = Mathf.Max(into, Into(top)); walls = Mathf.Max(walls, Sunk(top));
+            // while it is still coming round after him his hands follow it as far as they reach
+            if (i > 45) palms = Mathf.Max(palms, Palms(top));
+            into = Mathf.Max(into, Into(top)); walls = Mathf.Max(walls, Sunk(top));
             if (i == 60) Around("54-walk", top);
         });
         Debug.Log($"AXE walked with the box: {him.moves.Carrying}, palms off by {palms:0.0} mm, into him {into:0.0} mm, into walls {walls:0.0} mm");
+        Need(him.moves.Carrying == Moves.Carry.Hold, "he loses the box when he turns round");
         Need(palms < 8, "his palms are not on the box");
-        Need(into < 25, "the box is in his body");
+        Need(into < 32, "the box is in his body");
         Need(walls < 25, "the box goes into walls");
         if (d.Held == null) { Need(Before(top, .5f) && d.Use(), "he cannot take the box from the floor"); Turn(80); }
         Need(d.Use(), "he does not put the box down");

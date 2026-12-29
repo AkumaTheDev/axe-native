@@ -24,6 +24,10 @@ Shader "Axe/Beacon"
                 // the column, seen from inside, is nearly nothing
                 float d = distance(_WorldSpaceCameraPos.xz, unity_ObjectToWorld._m03_m23);
                 half near = saturate((d - 1.2) / 2.5) * .85 + .15;
+                // it thins out towards its sides, as light in mist does
+                float2 to = normalize(_WorldSpaceCameraPos.xz - mul(unity_ObjectToWorld, v.vertex).xz + 1e-4);
+                half face = abs(dot(to, normalize(UnityObjectToWorldNormal(v.normal).xz)));
+                near *= face * face * .8;
                 o.c = half4(_Color.rgb * (v.color.a * lerp(1, near, v.color.r) * (.88 + .12 * sin(_Time.y * 2.4))), 1);
                 return o;
             }
