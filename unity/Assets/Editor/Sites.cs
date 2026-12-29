@@ -246,6 +246,8 @@ public static partial class Build
         return m;
     }
 
+    const float Sill = .032f;
+
     // The two doors came as part of the whole: each is taken out and hung on its hinge again. 'at' takes a place in the model to the holder's.
     static void Leaves(Transform root, GameObject o, Func<float, float, float, Vector3> at)
     {
@@ -274,6 +276,8 @@ public static partial class Build
             var m = f.sharedMesh;
             var to = root.worldToLocalMatrix * f.transform.localToWorldMatrix;
             Vector3[] v = m.vertices.Select(p => to.MultiplyPoint3x4(p)).ToArray(), n = m.normals.Select(p => to.MultiplyVector(p).normalized).ToArray();
+            // as they came, they reach 17 cm down through the floor; they end a finger's breadth above it
+            for (int i = 0; i < v.Length; i++) v[i].y = Mathf.Max(v[i].y, Sill);
             Vector2[] uv = m.uv, lit = m.uv2;
             Color[] own = m.colors;
             int[] t = m.triangles;
