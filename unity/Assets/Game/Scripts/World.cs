@@ -457,7 +457,29 @@ public class World : MonoBehaviour
         Spores(at);
     }
 
-    void LateUpdate() { if (moves != null && Camera.main) Draw(Camera.main); }
+    // how he and all that moves bends the plants
+    public readonly Stir stir = new Stir();
+    void LateUpdate()
+    {
+        if (moves == null) return;
+        stir.Tick(who, Time.deltaTime);
+        if (Camera.main) Draw(Camera.main);
+    }
+    // where the nearest plant of these kinds stands
+    public bool Nearest(Vector3 at, int kind, int many, out Vector3 found)
+    {
+        float least = float.MaxValue;
+        found = at;
+        foreach (var s in squares.Values)
+            foreach (var it in s.items)
+            {
+                if (it.kind < kind || it.kind >= kind + many) continue;
+                Vector3 p = it.m.GetColumn(3);
+                float d = (p - at).sqrMagnitude;
+                if (d < least) { least = d; found = p; }
+            }
+        return least < float.MaxValue;
+    }
 
     // how far the mist lets one see, and what is drawn: farther from high up, where the mist lies below
     public void Draw(Camera cam)

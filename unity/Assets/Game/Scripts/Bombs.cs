@@ -148,6 +148,7 @@ public class Bombs : MonoBehaviour
         }
         // a bomb is heard as 00's is: the bazooka's burst
         Sfx.Boom(at);
+        if (World.Main) World.Main.stir.Blast(at, Reach);
         if (!Application.isPlaying) return;
         player.hud.wood += ChopTree.Blast(at, 1.5f);
         Loose.Blast(at, Reach);

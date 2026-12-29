@@ -107,6 +107,7 @@ public class ChopTree : MonoBehaviour
                 Strike();
                 if (angle >= 87)
                 {
+                    if (World.Main) World.Main.stir.Crash(transform.position, top.up, 10 * transform.localScale.y);
                     if (Player.Main) Player.Main.cam.Shake(.09f * Mathf.Clamp01(8 / Vector3.Distance(transform.position, Player.Main.transform.position)));
                 }
             }

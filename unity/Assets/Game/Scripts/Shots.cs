@@ -270,6 +270,7 @@ public class Shots : MonoBehaviour
         Light(mid + normal * .5f, 4.5f, 24, 3.2f);
         if (on && Physics.Raycast(at + normal * .4f, -normal, out var h, .8f, Feet.World, QueryTriggerInteraction.Ignore) && !h.rigidbody) Scar(h, scorch, 2.4f, HoleLife);
         Sfx.Boom(at);
+        if (World.Main) World.Main.stir.Blast(at, Reach);
         Loose.Blast(at, Reach * .8f);
         Person.Blast(at, Reach, Throw);
         int n = Physics.OverlapSphereNonAlloc(at, Reach, near, Feet.World, QueryTriggerInteraction.Ignore);

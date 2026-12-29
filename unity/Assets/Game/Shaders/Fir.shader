@@ -18,6 +18,7 @@ Shader "Axe/Fir"
         #pragma surface surf Needle vertex:vert addshadow
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "Stir.cginc"
         sampler2D _MainTex, _BumpMap;
         fixed4 _Color;
         half _Glow, _Cutoff;
@@ -39,6 +40,8 @@ Shader "Axe/Fir"
             float3 sway = float3(sin(t * 1.15 + p), sin(t * 1.7 + p * 1.7) * .55, cos(t * .95 + p * 1.3)) * (.16 * gust);
             sway += float3(sin(t * 5.3 + p * 7), sin(t * 6.1 + p * 5), cos(t * 4.9 + p * 6)) * .012;
             w += sway * v.color.g;
+            // the needles near the trunk cannot give way
+            StirHigh(w, saturate(v.color.g * 3));
             v.vertex.xyz = mul(unity_WorldToObject, float4(w, 1)).xyz;
         }
         void surf (Input i, inout SurfaceOutput o)

@@ -19,6 +19,7 @@ Shader "Axe/Shroom"
         #pragma surface surf Standard vertex:vert addshadow
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "Stir.cginc"
         sampler2D _MainTex, _BumpMap;
         fixed4 _Color;
         half4 _Light;
@@ -30,6 +31,9 @@ Shader "Axe/Shroom"
             float3 root = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz;
             o.beat = .78 + .22 * sin(_Time.y * 1.3 + root.x * 3.1 + root.z * 1.7) + .05 * sin(_Time.y * 5.1 + root.z * 9);
             o.at = v.texcoord.xy;
+            float3 w = mul(unity_ObjectToWorld, v.vertex).xyz;
+            StirLow(w, root, lerp(root.xz, w.xz, .5), .35);
+            v.vertex.xyz = mul(unity_WorldToObject, float4(w, 1)).xyz;
         }
         void surf (Input i, inout SurfaceOutputStandard o)
         {

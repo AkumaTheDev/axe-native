@@ -18,6 +18,7 @@ Shader "Axe/Plant"
         #pragma surface surf Plant vertex:vert addshadow
         #pragma multi_compile_instancing
         #pragma target 3.0
+        #include "Stir.cginc"
         sampler2D _MainTex, _BumpMap;
         fixed4 _Color;
         half _Flower, _Glow;
@@ -44,6 +45,8 @@ Shader "Axe/Plant"
             float gust = .6 + .4 * sin(t * .43 + root.x * .12 + root.z * .09);
             w.xz += float2(sin(t * 1.4 + root.x * 2.1 + root.z), cos(t * 1.15 + root.z * 1.9)) * .035 * up * gust;
             w += float3(sin(t * 4.1 + w.x * 19), sin(t * 3.4 + w.z * 23), cos(t * 4.6 + w.y * 21)) * .0022 * (1 - _Flower);
+            // a stem is stiffer than grass; its leaves give way each for itself
+            StirLow(w, root, lerp(root.xz, w.xz, .6), .3 + .25 * v.color.g);
             v.vertex.xyz = mul(unity_WorldToObject, float4(w, 1)).xyz;
         }
         void surf (Input i, inout Out o)
