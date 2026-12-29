@@ -138,7 +138,9 @@ def faces():
 SC=850.;TOP=735;Z1=.915;HX=.17              # points of the artwork to the metre, where the shoulder lies, the upper edge and half the width of the front
 def cloth(k):
     a=pre(layer('clothing/'+k));al=a[...,3];short=al[990:1010,300:360].mean()<.45;vest=al[800:830,335:380].mean()<.5
-    W=int(2*HX*SC);x0=512-W//2;y0=int(TOP-(Z1-.902)*SC);f=a[y0:1022,x0:x0+W]
+    W=int(2*HX*SC);x0=512-W//2
+    # the collar of his shirts lies higher than the drawn one, and the print with it; a vest and a whole jacket fit as drawn
+    y0=int((TOP if vest or k in GARMENT else TOP+32)-(Z1-.902)*SC);f=a[y0:1022,x0:x0+W]
     part=fill(np.where(shrink(f[...,3]>.98,2)[...,None],f,0) if (f[...,3]>.98).mean()>.3 else f)
     need=int((Z1-.445)*SC)-len(part)
     # the sleeve: along the arm from the shoulder, its upper edge on top
@@ -153,8 +155,13 @@ def cloth(k):
     # below the picture: what only runs downwards runs on (a zip); a print that has ended leaves plain cloth; one that was cut off is drawn longer
     end=blur(F[-30:,20:-20,:3],2);on=end.std(0).max(-1)
     more=lambda q:np.vstack([q]+[q[-26:-2][::-1] if i%2==0 else q[-26:-2] for i in range(-(-need//24))])[:len(q)+need]
-    ends='on' if np.quantile(on,.97)<.05 else 'over' if allover else 'plain' if (d[-6:,20:-20]>.12).mean()<.03 else 'long'
-    if ends=='plain': F=np.vstack([F,more(B)[len(F):]])
+    ends='on' if np.quantile(on,.97)<.05 and k!='peaky-blind-tshirt' else 'over' if allover else 'long' if k in GARMENT else 'plain'
+    if ends=='plain':
+        # a print stays where it was drawn; under it plain cloth, faded into
+        fade=np.linspace(1,0,10)[:,None,None];F=F.copy();F[-10:]=F[-10:]*fade+B[-10:]*(1-fade);F=np.vstack([F,more(B)[len(F):]])
+    elif ends=='long':
+        # what is cut and not print (lapels, quilting, a whole figure) runs on to the hem; the chest stays as it is
+        keep=int(len(F)*.55);n=len(F)-keep;t=np.linspace(0,1,n+need);y=keep+(n-1)*t;g=np.arange(F.shape[1])[None].repeat(len(y),0).astype(float);F=np.vstack([F[:keep],samp(F,g,np.minimum(y,len(F)-1.001)[:,None].repeat(F.shape[1],1))])
     elif ends=='on': F=more(F)
     elif ends=='over': F=np.vstack([F,F[-need-1:-1][::-1]])
     B=more(B) if not allover else np.vstack([B,B[-need-1:-1][::-1]])
@@ -171,6 +178,7 @@ def cloth(k):
         P[400:,:,3]=0 if vest else 1;cut=True
     return P,kind,cut,allover,base,ends
 ENDS={}
+GARMENT={'kurta-jeet','purple-tuxedo','turquoise-tuxedo','tuxedo','blue-puffer','pink-puffer','stoney-puffer','black-jacket','golden-boy-tracksuit','goochi-track-jacket','guru-suit','mushroom-jacket','vesu-jacket','spider-tshirt','venom-suit','bob-sponge-tshirt','mokujin-vest'}
 def tops():
     row=[]
     for p in sorted(glob.glob(L+'clothing/*.png')):

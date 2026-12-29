@@ -122,7 +122,7 @@ public static partial class Build
             if (p.on) Need(seen && seen.enabled && (p.pic == null || p.pic == "" ? seen.sharedMaterial == p.look : seen.sharedMaterial.mainTexture.name == p.pic) && seen.sharedMaterial.mainTexture, p.says + " is not seen on him");
             if (p.slot == Wardrobe.Slot.Skin) Need(p.key == "" ? w.first.enabled : w.brows.enabled, p.says + " has no eyebrows");
             // of the artwork every eleventh is photographed; every one is tried on
-            if (p.on && (string.IsNullOrEmpty(p.pic) || n_++ % 11 == 0)) Both(p.slot.ToString().ToLower() + "-" + p.key);
+            if (p.on && (string.IsNullOrEmpty(p.pic) || n_++ % 11 == 5)) Both(p.slot.ToString().ToLower() + "-" + p.key);
         }
         // the arrows go round the whole row and come back
         Off();
