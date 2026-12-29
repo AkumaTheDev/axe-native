@@ -211,7 +211,7 @@ public class Hud : MonoBehaviour
         m.Text(number, AmmoW, 63, 40, tone, Marks.Face.Mono, 0, 1);
         if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Soft, Marks.Face.Mono, 0, 1);
     }
-    void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + GunSim.Mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
+    void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + g.spec.mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
     void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), player.boxes.Cash > 0 ? "$ " + player.boxes.Cash : null, Marks.Ink);
     // a box in his hands: how far to go and what it pays; put down there: what he got
     bool Job(Frame f)

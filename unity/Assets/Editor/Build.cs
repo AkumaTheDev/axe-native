@@ -128,7 +128,15 @@ public static partial class Build
             case "hair": m = New("Hair"); m.mainTexture = Must("hair"); break;
             case "eyes": case "mouth": m = New("Face"); m.mainTexture = Must(key); break;
             case "body": m = new Material(Shader.Find("Standard")) { mainTexture = Must("body") }; m.SetFloat("_Glossiness", .3f); break;
-            case "gun": m = New("Gun"); break;
+            case "gun": m = New("Gun"); m.SetTexture("_Noise", Noise()); break;
+            case "flash": m = New("Flash"); break;
+            case "tracer": m = New("Flash"); m.SetFloat("_Line", 1); m.SetFloat("_Power", 2.2f); break;
+            case "burn": m = New("Burn"); m.SetTexture("_Noise", Noise()); break;
+            case "hole": m = New("Scar"); m.SetTexture("_Noise", Noise()); break;
+            case "scorch": m = New("Scar"); m.SetFloat("_Kind", 1); m.SetTexture("_Noise", Noise()); break;
+            case "crack": m = New("Scar"); m.SetFloat("_Kind", 2); m.SetTexture("_Noise", Noise()); break;
+            case "brass": m = new Material(Shader.Find("Standard")) { color = new Color(.79f, .60f, .27f) }; m.SetFloat("_Metallic", .85f); m.SetFloat("_Glossiness", .62f); break;
+            case "grit": m = new Material(Shader.Find("Standard")) { color = new Color(.34f, .29f, .22f) }; m.SetFloat("_Glossiness", .1f); break;
             case "wet": m = New("Wet"); m.mainTexture = Must("splat"); m.color = PaintColour; break;
             case "drop": m = New("Drop"); m.color = PaintColour; break;
             case "blob": m = New("Blob"); break;
@@ -237,7 +245,7 @@ public static partial class Build
         if (model.StartsWith("fir")) return "fir";
         if (model == "ladder") return "pier_poles";
         if (model.StartsWith("shroom")) return model == "shroom_2" ? "shroomagaric" : model == "shroom_3" ? "shroomoyster" : model == "shroom_4" ? "shroomparasol" : "shroombell";
-        if (model == "gun" || model == "jetpack") return "gun";
+        if (model == "gun" || model == "rifle" || model == "rpg" || model == "jetpack") return "gun";
         int i = model.LastIndexOf('_');
         return i > 0 && char.IsDigit(model[model.Length - 1]) ? model.Substring(0, i) : throw new Exception("no material name in " + model);
     }

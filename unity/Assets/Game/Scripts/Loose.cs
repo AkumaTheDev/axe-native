@@ -117,11 +117,11 @@ public class Loose : MonoBehaviour
     }
 
     // a paintball: the lighter the thing, the further it goes
-    public static bool Shot(Collider c, Vector3 at, Vector3 way)
+    public static bool Shot(Collider c, Vector3 at, Vector3 way, float power = 1)
     {
         var t = Of(c);
         if (!t) return false;
-        Push(t, at, (way + Vector3.up * .3f) * Mathf.Min(.5f / t.body.mass, 5));
+        Push(t, at, (way + Vector3.up * .3f) * Mathf.Min(.5f * power / t.body.mass, 5 * Mathf.Sqrt(power)));
         return true;
     }
 

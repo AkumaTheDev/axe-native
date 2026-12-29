@@ -29,9 +29,23 @@ public static partial class Build
         return holder;
     }
 
+    // one part of a gun as a mesh of its own, where it sits in the gun and at life size
+    static Mesh Baked(Transform gun, string part)
+    {
+        var f = gun.GetComponentsInChildren<MeshFilter>().First(x => x.name.StartsWith(part));
+        var m = UnityEngine.Object.Instantiate(f.sharedMesh);
+        m.name = part;
+        Matrix4x4 to = Matrix4x4.Scale(Vector3.one / GunSpec.All.First(g => g.model == gun.name).size) * gun.worldToLocalMatrix * f.transform.localToWorldMatrix;
+        m.vertices = m.vertices.Select(v => to.MultiplyPoint3x4(v)).ToArray();
+        m.normals = m.normals.Select(v => to.MultiplyVector(v).normalized).ToArray();
+        m.RecalculateBounds();
+        AssetDatabase.CreateAsset(m, Out + part + ".asset");
+        return m;
+    }
+
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Paint), typeof(Updater), typeof(Bombs), typeof(Delivery)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Shots), typeof(Paint), typeof(Updater), typeof(Bombs), typeof(Delivery)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         // what trunks and big rocks meet; anything lower than its bottom he steps onto
         var mover = p.GetComponent<CapsuleCollider>();
@@ -60,7 +74,7 @@ public static partial class Build
         var axe = rs.First(r => r.sharedMaterial == Mat("axe"));
         body.axe = axe.transform;
         // the model in the holder is made life size; the marker is held a little smaller to suit his arms
-        body.gun = Fitted("gun", p.transform, Arms.Size, "forward");
+        body.guns = GunSpec.All.Select(g => Fitted(g.model, p.transform, g.size, "forward")).ToArray();
         body.world = world.GetComponent<World>();
         body.world.who = p.transform;
         body.blobs = new Transform[2];
@@ -101,6 +115,16 @@ public static partial class Build
         pl.marker.balls = Bits("Balls", "Sphere.fbx", "drop", 0);
         pl.marker.paint.wet = Mat("wet");
         pl.marker.paint.spray = Bits("Spray", "Sphere.fbx", "drop", 1.3f);
+        var sh = pl.shots = pl.marker.shots = p.GetComponent<Shots>();
+        sh.player = pl;
+        sh.flash = Mat("flash"); sh.tracer = Mat("tracer"); sh.hole = Mat("hole"); sh.scorch = Mat("scorch"); sh.crack = Mat("crack"); sh.brass = Mat("brass"); sh.gun = Mat("gun");
+        sh.warhead = Baked(body.guns[2], "round");
+        sh.fire = Bits("Fire", null, "burn", -.12f);
+        sh.smoke = Bits("Gun smoke", null, "smoke", -.03f);
+        sh.dust = Bits("Dust", null, "smoke", .05f);
+        sh.chips = Bits("Splinters", "Cube.fbx", "wood", 1);
+        sh.grit = Bits("Grit", "Cube.fbx", "grit", 1);
+        sh.embers = Bits("Fragments", null, "ember", 1);
         pl.bombs = p.GetComponent<Bombs>();
         pl.bombs.player = pl;
         pl.bombs.plasma = Mat("plasma");
@@ -195,7 +219,7 @@ public static partial class Build
         main.startLifetime = new ParticleSystem.MinMaxCurve(.5f, 1);
         main.startRotation3D = mesh == "Cube.fbx";
         main.gravityModifier = gravity;
-        main.maxParticles = 400;
+        main.maxParticles = mat == "smoke" ? 700 : 400;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         var e = ps.emission;
         e.enabled = false;
@@ -212,7 +236,7 @@ public static partial class Build
         var air = ps.limitVelocityOverLifetime;
         air.enabled = true;
         air.limit = 1000;
-        if (mat != "smoke")
+        if (mat != "smoke" && mat != "burn")
         {
             // embers: short bright lines along their way, that go out
             r.renderMode = ParticleSystemRenderMode.Stretch;
@@ -234,6 +258,12 @@ public static partial class Build
         var grow = ps.sizeOverLifetime;
         grow.enabled = true;
         grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .7f, 0, 5), new Keyframe(1, 4, 1.5f, 0)));
+        if (name == "Fire" || name == "Dust" || name == "Gun smoke")
+        {
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(name == "Fire" ? 1 : .6f, 0), new GradientAlphaKey(1, .08f), new GradientAlphaKey(.6f, .5f), new GradientAlphaKey(0, 1) });
+            fade.color = g;
+            return ps;
+        }
         // lit by the fire where it leaves it
         g.SetKeys(new[] { new GradientColorKey(new Color(1, .78f, .55f), 0), new GradientColorKey(Color.white, .2f) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .1f), new GradientAlphaKey(.55f, .5f), new GradientAlphaKey(0, 1) });
         fade.color = g;

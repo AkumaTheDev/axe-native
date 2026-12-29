@@ -5,11 +5,17 @@ using UnityEngine;
 [DefaultExecutionOrder(-10)]
 public class Body : MonoBehaviour
 {
-    public Transform model, gun, axe;
+    public Transform model, axe;
+    // the marker, the rifle and the bazooka, in GunSpec's order; which one he has
+    public Transform[] guns;
+    [System.NonSerialized] public int which;
+    [System.NonSerialized] public GunRig[] rigs;
+    readonly GunSim[] sims = System.Array.ConvertAll(GunSpec.All, g => new GunSim(g));
+    public GunSim sim => sims[which];
+    public Transform gun => guns[which];
     public Jet jet;
     public SkinnedMeshRenderer skin;
     public Transform[] blobs;
-    [System.NonSerialized] public GunSim sim = new GunSim();
     [System.NonSerialized] public bool armed, bare;
     public World world;
     // the box in his hands
@@ -66,10 +72,21 @@ public class Body : MonoBehaviour
         arms = new Arms(model, new Hands(model, Rest, flesh), axe);
         arms.Skull(Rest, flesh);
         doll = new Doll(model, Rest);
+        rigs = new GunRig[guns.Length];
+        for (int i = 0; i < guns.Length; i++) rigs[i] = new GunRig(guns[i], GunSpec.All[i]);
         jet.Wear(transform, skin);
     }
 
     void Start() { Setup(); }
+
+    // takes one of the guns in hand; less than nothing: none
+    public void Take(int gun)
+    {
+        Setup();
+        armed = gun >= 0;
+        if (armed) { which = gun; sim.Draw(); }
+        for (int i = 0; i < rigs.Length; i++) rigs[i].Show(i == gun);
+    }
 
     // dead's dollCrash (packages/body/src/doll.ts): what struck him sweeps the legs away and leaves the chest behind, so
     // he pivots over it; the momentum is only shared out differently, never added
@@ -131,7 +148,7 @@ public class Body : MonoBehaviour
             else if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
             feet.Plant(moves, dt);
             feet.Shade();
-            arms.Aim(dt, armed && !holds, transform, look, sim, gun);
+            arms.Aim(dt, armed && !holds, transform, look, sim, rigs[which], which);
             arms.Stow(holds, dt);
             if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
             arms.Lob(moves.ThrowStage, dt);
@@ -140,8 +157,8 @@ public class Body : MonoBehaviour
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
-        arms.Fist(armed, bare, moves.Guard);
-        if (!Down) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), gun, armed);
+        arms.Fist(armed, bare, moves.Guard, which);
+        if (!Down) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
         // last of all, when his back is where it will be drawn

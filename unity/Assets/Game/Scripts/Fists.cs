@@ -37,7 +37,7 @@ public static class Fists
         }
         if (!hit) return false;
         landed = m.Punches;
-        Sfx.Thud(.25f);
+        Sfx.Smack();
         if (player) player.cam.Shake(.012f);
         return true;
     }

@@ -10,6 +10,7 @@ public class Player : MonoBehaviour
     public FollowCam cam;
     public Body body;
     public Marker marker;
+    public Shots shots;
     public Bombs bombs;
     public Delivery boxes;
     public World world;
@@ -27,7 +28,7 @@ public class Player : MonoBehaviour
     public bool GunOut => body.armed && !Laden;
     // nothing in his hands: fire punches
     public bool Bare => body.bare && !Laden;
-    enum Holds { Axe, Gun, Fists }
+    enum Holds { Axe, Marker, Rifle, Rocket, Fists }
     Holds holds;
     public bool Down => body.Down;
 
@@ -45,12 +46,9 @@ public class Player : MonoBehaviour
     void Hold(Holds what)
     {
         holds = what;
-        bool gun = what == Holds.Gun;
-        body.armed = gun;
         body.bare = what == Holds.Fists;
         axe.enabled = what == Holds.Axe;
-        foreach (var r in body.gun.GetComponentsInChildren<Renderer>()) r.enabled = gun;
-        if (gun) body.sim.Draw();
+        body.Take(what == Holds.Axe || what == Holds.Fists ? -1 : what - Holds.Marker);
     }
 
     // something hit him, or he fell from high up
@@ -61,7 +59,6 @@ public class Player : MonoBehaviour
         boxes.Drop();
         body.Fall(body.flight.across + Vector3.up * body.flight.up, jolt);
         cooldown = 3;
-        Sfx.Thud(.6f);
         cam.Shake(.04f);
     }
 
@@ -98,8 +95,8 @@ public class Player : MonoBehaviour
             return;
         }
         var s = body.swing;
-        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds: the axe, the marker, his bare fists
-        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold((Holds)(((int)holds + 1) % 3)); Sfx.Click(); }
+        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds: the axe, the paint marker, the rifle, the bazooka, his bare fists
+        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold((Holds)(((int)holds + 1) % 5)); }
         Move();
         if (body.Down) return;
         if (Bare) Fists.Land(body, this, Time.deltaTime); else Swinging(s);
@@ -144,7 +141,7 @@ public class Player : MonoBehaviour
         if (wasUp && !f.Airborne)
         {
             if (f.fell > HighFall) { Knock(f.across * .3f + Vector3.down); return; }
-            if (falling < -2) { Sfx.Thud(Mathf.Min(.5f, -falling * .08f)); cam.Shake(-falling * .003f); }
+            if (falling < -2) cam.Shake(-falling * .003f);
         }
     }
 
@@ -239,14 +236,12 @@ public class Player : MonoBehaviour
             down = target ? Mathf.Clamp(Mathf.Atan2(transform.position.y + (s.chop ? .80f : .72f) - target.transform.position.y - target.cut, .85f) * Mathf.Rad2Deg, -8, 26) : 0;
             // no tree: the cut goes for what stands on a table before him
             if (!target && !body.flight.Airborne && Loose.Aim(transform.position, transform.forward, s.chop ? .80f : .72f, out float tip)) down = tip;
-            Sfx.Whoosh();
         }
         body.down = down;
         Loose.Cut(s, body.arms.AxeHead, transform.forward, Time.deltaTime);
         if (!hit || !target) return;
         s.bit = true;
         body.moves.Bite();
-        Sfx.Chop();
         Vector3 out_ = transform.position - target.transform.position;
         out_.y = 0;
         chips.transform.position = target.transform.position + Vector3.up * target.cut + out_.normalized * target.thick;

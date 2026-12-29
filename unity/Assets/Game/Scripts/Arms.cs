@@ -4,12 +4,12 @@ using UnityEngine;
 // in the right fist, swung by 00's chop and sweep (Swing.cs).
 public class Arms
 {
-    public const float Size = .60f;
-    const float Low = -.7f, Blade = 48;
     readonly Hands hands;
     readonly Transform[] spine = new Transform[3];
     readonly Transform neck, head, axe, offArm;
-    readonly Hands.Hold onAxe, onGrip, onFore, onPod, onBall;
+    readonly Hands.Hold onAxe, onBall;
+    // for each gun: the firing hand, the other hand in front, and what that one takes to reload
+    readonly Hands.Hold[] onGrip = new Hands.Hold[3], onFore = new Hands.Hold[3], onLoad = new Hands.Hold[3];
     readonly Hands.Hold[] fist = new Hands.Hold[2];
     float lob;
     readonly Vector3 axeAt, axeHandle, axeEdge, axeHead;
@@ -18,6 +18,14 @@ public class Arms
     // 1 when both hands are for climbing
     public float Free => free;
     public Vector3 Muzzle { get; private set; }
+    // the way the gun points and its other two directions; where shells leave it and where the bazooka blows out behind
+    public Vector3 Ahead { get; private set; } = Vector3.forward;
+    public Vector3 Side { get; private set; } = Vector3.right;
+    public Vector3 Port { get; private set; }
+    public Vector3 Tail { get; private set; }
+    // for checks: how deep the gun is in his head, and how far each palm is from what it holds
+    public float Deep { get; private set; }
+    public readonly float[] Miss = new float[2];
     public Transform RightHand => hands.Hand(1);
     public Hands Hands => hands;
 
@@ -70,16 +78,27 @@ public class Arms
         axeEdge = inv * World(edge).normalized;
         Debug.Log($"AXE handle {half * 2000:0} x {thick * 2000:0} mm, moved {shift * 1000} mm into the palm, edge {edge * 1000}, finger gaps {Gaps(onAxe)} mm");
 
-        // the marker's grip and trigger, its front grip, and the pod for refills (sizes from blender/gun.py)
-        const float S = Size;
-        seat = hands.Map(1).Seat(.018f * S);
-        onGrip = hands.Take(1, new[] { HandMap.Bar.Of(seat, Y, X, .023f * S, .018f * S, .012f * S, .065f * S, .065f * S) },
-            new[] { HandMap.Bar.Of(seat + X * (.06f * S) + Y * (.047f * S), Y, X, .004f * S, .003f * S, .002f * S, .03f * S, .03f * S), HandMap.Bar.Of(seat + Y * (.05f * S), X, Y, .02f * S, .015f * S, .006f * S, .1f, .03f) });
-        onFore = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.021f * S), Y, X, .021f * S, .021f * S, .021f * S, .055f * S, .055f * S) });
-        onPod = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(.074f * S), Y, X, .074f * S, .074f * S, .074f * S, .15f * S, .13f * S) });
+        // each gun's grip and trigger, what the other hand holds, and what it reloads with (sizes from blender/gun.py and guns.py)
+        Hands.Hold Take(int side, float half, float thick, float round, float up, float down, float size, params HandMap.Bar[] trigger) =>
+            hands.Take(side, new[] { HandMap.Bar.Of(hands.Map(side).Seat(thick * size), Y, X, half * size, thick * size, round * size, up * size, down * size) }, trigger.Length > 0 ? trigger : null);
+        HandMap.Bar[] Trigger(float thick, float ahead, float up, float under, float S)
+        {
+            Vector3 q = hands.Map(1).Seat(thick * S);
+            return new[] { HandMap.Bar.Of(q + X * (ahead * S) + Y * (up * S), Y, X, .004f * S, .003f * S, .002f * S, .03f * S, .03f * S), HandMap.Bar.Of(q + Y * (under * S), X, Y, .02f * S, .015f * S, .006f * S, .1f, .03f) };
+        }
+        float a0 = GunSpec.All[0].size, a1 = GunSpec.All[1].size, a2 = GunSpec.All[2].size;
+        onGrip[0] = Take(1, .023f, .018f, .012f, .065f, .065f, a0, Trigger(.018f, .06f, .047f, .05f, a0));
+        onFore[0] = Take(0, .021f, .021f, .021f, .055f, .055f, a0);
+        onLoad[0] = Take(0, .074f, .074f, .074f, .15f, .13f, a0);
+        onGrip[1] = Take(1, .024f, .015f, .010f, .050f, .050f, a1, Trigger(.015f, .077f, .032f, .047f, a1));
+        onFore[1] = Take(0, .023f, .025f, .012f, .085f, .085f, a1);
+        onLoad[1] = Take(0, .034f, .0135f, .008f, .07f, .09f, a1);
+        onGrip[2] = Take(1, .021f, .015f, .008f, .055f, .055f, a2, Trigger(.015f, .045f, .034f, .05f, a2));
+        onFore[2] = Take(0, .020f, .020f, .020f, .050f, .050f, a2);
+        onLoad[2] = Take(0, .046f, .046f, .046f, .05f, .07f, a2);
         onBall = hands.Take(0, new[] { HandMap.Bar.Of(hands.Map(0).Seat(Bombs.Size), Y, X, Bombs.Size, Bombs.Size, Bombs.Size, Bombs.Size * .6f, Bombs.Size * .6f) });
         for (int i = 0; i < 2; i++) fist[i] = hands.Fist(i);
-        Debug.Log($"AXE marker finger gaps: grip {Gaps(onGrip)}, front {Gaps(onFore)}, pod {Gaps(onPod)} mm");
+        for (int i = 0; i < 3; i++) Debug.Log($"AXE {GunSpec.All[i].model} finger gaps: grip {Gaps(onGrip[i])}, front {Gaps(onFore[i])}, reload {Gaps(onLoad[i])} mm");
     }
     public static string Gaps(Hands.Hold h) => string.Join(" ", System.Array.ConvertAll(h.gaps, g => (g * 1000).ToString("0.0")));
 
@@ -163,7 +182,7 @@ public class Arms
     public Vector3 Elbow(int side) => hands.Elbow(side);
 
     // the axe rides in the fist; the animation knows nothing of the palm
-    public void Fist(bool armed, bool bare = false, float guard = 0)
+    public void Fist(bool armed, bool bare = false, float guard = 0, int gun = 0)
     {
         axe.localPosition = axeAt;
         axe.localRotation = axeTurn;
@@ -176,7 +195,7 @@ public class Arms
             return;
         }
         hands.Close(1, onAxe, (1 - hold) * (1 - Ik.Smooth(free)));
-        if (armed && hold > 0) hands.Close(1, onGrip, hold);
+        if (armed && hold > 0) hands.Close(1, onGrip[gun], hold);
     }
 
     // the middle of its head
@@ -189,14 +208,16 @@ public class Arms
     public void Stow(bool on, float dt) => free = Mathf.MoveTowards(free, on ? 1 : 0, dt / (on ? .13f : .22f));
 
     // through his belt: the axe on the right, its head at his hip and its handle down his thigh; the marker on the same side, its nose down
-    public void Belt(Quaternion pelvis, Vector3 mid, Transform gun, bool armed)
+    public void Belt(Quaternion pelvis, Vector3 mid, GunRig rig, bool armed)
     {
         float w = Ik.Smooth(free);
         if (w <= 0) return;
         Transform h = RightHand;
         if (armed)
         {
+            Transform gun = rig.t;
             Quaternion q = pelvis * Quaternion.LookRotation(new Vector3(.10f, -1, -.18f), new Vector3(0, -.2f, 1));
+            mid -= q * Vector3.forward * (rig.spec.belt * rig.spec.size);
             gun.SetPositionAndRotation(Vector3.Lerp(gun.position, mid + pelvis * new Vector3(.185f, .02f, -.01f), hold > .01f ? w : 1), Quaternion.Slerp(gun.rotation, q, hold > .01f ? w : 1));
             return;
         }
@@ -221,44 +242,96 @@ public class Arms
     }
 
     // root: which way he faces; look: where the crosshair looks; pose weights come from the gun
-    public void Aim(float dt, bool armed, Transform root, Vector3 look, GunSim g, Transform gun)
+    public void Aim(float dt, bool armed, Transform root, Vector3 look, GunSim g, GunRig rig, int which)
     {
         hold += ((armed ? 1 : 0) - hold) * Ik.Ease(.07f, dt);
         if (hold < .01f) { hold = 0; return; }
-        float up = Mathf.Max(g.aimW, g.hipW), k = g.aimW / Mathf.Max(1e-5f, g.aimW + g.hipW), reload = g.ReloadWeight, drawn = Ik.Smooth(1 - g.draw / (float)GunSim.DrawTicks);
+        var p = g.spec;
+        float S = p.size, up = Mathf.Max(g.aimW, g.hipW), k = g.aimW / Mathf.Max(1e-5f, g.aimW + g.hipW), reload = g.ReloadWeight, drawn = Ik.Smooth(1 - g.draw / (float)p.draw);
         up *= 1 - reload;
         float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, pitch = Mathf.Asin(Mathf.Clamp(look.y, -1, 1));
         float twist = Mathf.Clamp(Mathf.DeltaAngle(root.eulerAngles.y, yaw), -75, 75) * up, face = (root.eulerAngles.y + twist) * Mathf.Deg2Rad;
         Vector3 ahead = new Vector3(Mathf.Sin(face), 0, Mathf.Cos(face)), right = Vector3.Cross(Vector3.up, ahead);
         foreach (var b in spine)
         {
-            Ik.Turn(b, Vector3.up, (twist + Blade) / 3 * hold);
+            Ik.Turn(b, Vector3.up, (twist + p.blade) / 3 * hold);
             Ik.Turn(b, right, -pitch * Mathf.Rad2Deg * .22f * up * hold);
         }
-        Ik.Turn(neck, Vector3.up, -Blade * .45f * hold);
-        Ik.Turn(head, Vector3.up, -Blade * .45f * hold);
+        Ik.Turn(neck, Vector3.up, -p.blade * .45f * hold);
+        Ik.Turn(head, Vector3.up, -p.blade * .45f * hold);
         Ik.Turn(head, right, (-pitch * .3f * up + .22f * reload) * Mathf.Rad2Deg * hold);
-        float lowDip = Low - .5f * (1 - drawn);
+        float lowDip = p.low - .5f * (1 - drawn);
         Vector3 low = ahead * Mathf.Cos(lowDip) + Vector3.up * Mathf.Sin(lowDip);
-        Vector3 rest = ahead * Mathf.Cos(-.25f) + Vector3.up * Mathf.Sin(-.25f);
+        float tilt = p.kind == GunSpec.Kind.Rocket ? .12f : -.25f;
+        Vector3 rest = ahead * Mathf.Cos(tilt) + Vector3.up * Mathf.Sin(tilt);
         Vector3 dir = Vector3.Lerp(Vector3.Lerp(low, look, up * drawn), rest, reload).normalized;
         float arm = hands.ArmLength(1);
-        float kick = Mathf.Exp(-g.sinceShot * .22f) * (g.shots > 0 ? 1 : 0);
-        dir = (dir + Vector3.up * (.035f * kick)).normalized;
+        float kick = g.shots > 0 ? Mathf.Exp(-(g.sinceShot + g.part) * (p.kind == GunSpec.Kind.Rocket ? .10f : .22f)) : 0;
+        float back = p.kind == GunSpec.Kind.Rocket ? .045f : p.kind == GunSpec.Kind.Bullet ? .020f : .014f, lift = p.kind == GunSpec.Kind.Rocket ? .13f : .035f;
+        dir = (dir + Vector3.up * (lift * kick)).normalized;
         Vector3 z = (Vector3.up - dir * dir.y).normalized;
-        z = Quaternion.AngleAxis(28 * reload, dir) * z;
+        z = Quaternion.AngleAxis((p.kind == GunSpec.Kind.Rocket ? 8 : 28) * reload, dir) * z;
         Vector3 x = Vector3.Cross(z, dir);
-        Vector3 grip = hands.Shoulder(1).position + dir * (Mathf.Lerp(.62f, .66f, k * up) * arm) - Vector3.up * (Mathf.Lerp(.5f, .28f, k * up) * arm) + right * .055f - dir * (.014f * kick);
-        Vector3 G(float gx, float gy, float gz) => grip + (x * gx + z * (gy + .06f) - dir * (gz - .105f)) * Size;
-        gun.SetPositionAndRotation(G(0, 0, 0), Quaternion.LookRotation(dir, z));
-        Muzzle = G(0, .045f, -.545f);
-        hands.Grab(1, G(0, -.075f, .1f), dir - z * .22f, z + dir * .22f, onGrip, right - Vector3.up * .8f - dir * .3f, hold);
-        // refilling, the left hand goes to the pod and tips the balls in
-        float tip = Mathf.Sin(g.ReloadShare * Mathf.PI * 5) * .012f * reload;
-        var left = Hands.Mix(onFore, onPod, reload);
-        float off = hold * (1 - Ik.Smooth(lob));
-        Vector3 fingers = Vector3.Slerp(dir * .8f - z * .1f + x * .55f, z * .95f + x * .15f, reload), thumb = Vector3.Slerp(z, -dir, reload);
-        hands.Grab(0, Vector3.Lerp(G(0, -.062f, -.1f), G(0, .17f + tip, .05f), reload), fingers, thumb, left, -Vector3.up - right * .4f, off);
-        hands.Close(0, left, off);
+        Vector3 grip = hands.Shoulder(1).position + dir * (Mathf.Lerp(.62f, .66f, k * up) * arm) - Vector3.up * (Mathf.Lerp(.5f, .28f, k * up) * arm) + right * .055f - dir * (back * kick);
+        Vector3 G(Vector3 at) => grip + (x * at.x + z * (at.y - p.hold.y) - dir * (at.z - p.hold.z)) * S;
+        // a long one goes past his big head, not through it
+        Deep = 0;
+        if (p.kind != GunSpec.Kind.Paint)
+            for (int turn = 0; turn < 5; turn++)
+            {
+                float deep = 0;
+                Vector3 off = Vector3.zero;
+                float from = p.kind == GunSpec.Kind.Rocket ? -.95f : -.48f, to = p.kind == GunSpec.Kind.Rocket ? .40f : .43f;
+                for (int i = 0; i <= 16; i++)
+                {
+                    float at = Mathf.Lerp(from, to, i / 16f), round = p.kind == GunSpec.Kind.Rocket ? (at > .3f ? .07f : .045f) * S : .035f * S;
+                    float d = InHead(G(new Vector3(0, 0, at)), round, out var way);
+                    if (d > deep) { deep = d; off = Vector3.ProjectOnPlane(way, dir).normalized * d; }
+                }
+                Deep = deep;
+                if (deep < .001f || turn == 4) break;
+                grip += off * 1.15f;
+            }
+        rig.t.SetPositionAndRotation(G(Vector3.zero), Quaternion.LookRotation(dir, z));
+        rig.Move(g);
+        Muzzle = G(p.muzzle);
+        Port = G(new Vector3(.03f, .036f, -.02f));
+        Tail = G(new Vector3(0, 0, .4f));
+        Ahead = dir; Side = x;
+        hands.Grab(1, G(p.grip), dir - z * p.rake, z + dir * p.rake, onGrip[which], right - Vector3.up * .8f - dir * .3f, hold);
+        Miss[1] = Vector3.Distance(hands.Point(1, onGrip[which].seat), G(p.grip));
+
+        // the other hand: in front, or busy with the refill, the magazine or the next warhead
+        float s = GunRig.Into(g), busy;
+        Vector3 fore, foreWay, foreThumb, load, loadWay, loadThumb;
+        switch (p.kind)
+        {
+            case GunSpec.Kind.Bullet:
+                busy = s < 0 ? 0 : Ik.Smooth(Mathf.Clamp01(s / .12f)) * (1 - Ik.Smooth(Mathf.Clamp01((s - .87f) / .25f)));
+                // under the wood, palm up; the magazine from the left
+                fore = new Vector3(0, .008f, -.165f); foreWay = x; foreThumb = dir;
+                load = new Vector3(0, -.10f, -.055f) + GunRig.MagAt(p, s);
+                loadThumb = z * .88f - dir * .47f; loadWay = (dir * .88f + z * .47f) * .6f + x * .7f;
+                break;
+            case GunSpec.Kind.Rocket:
+                float seat = GunRig.SeatAt * g.reloadLen / 60f;
+                busy = s < 0 ? 0 : Ik.Smooth(Mathf.Clamp01((s - .15f) / .35f)) * (1 - Ik.Smooth(Mathf.Clamp01((s - seat - GunRig.SeatTime - .05f) / .3f)));
+                fore = new Vector3(0, -.1f, -.265f); foreWay = dir * .8f - z * .1f + x * .55f; foreThumb = z;
+                GunRig.RoundAt(g, s, out var off);
+                load = new Vector3(0, 0, -.70f) + off; loadWay = x; loadThumb = dir;
+                break;
+            default:
+                busy = reload;
+                float tip = Mathf.Sin(g.ReloadShare * Mathf.PI * 5) * .012f * reload;
+                fore = new Vector3(0, -.062f, -.1f); foreWay = dir * .8f - z * .1f + x * .55f; foreThumb = z;
+                load = new Vector3(0, .17f + tip, .05f); loadWay = z * .95f + x * .15f; loadThumb = -dir;
+                break;
+        }
+        var left = Hands.Mix(onFore[which], onLoad[which], busy);
+        float held = hold * (1 - Ik.Smooth(lob));
+        Vector3 mid = Vector3.Lerp(G(fore), G(load), busy);
+        hands.Grab(0, mid, Vector3.Slerp(foreWay.normalized, loadWay.normalized, busy), Vector3.Slerp(foreThumb.normalized, loadThumb.normalized, busy), left, -Vector3.up - right * .4f, held);
+        hands.Close(0, left, held);
+        Miss[0] = Vector3.Distance(hands.Point(0, left.seat), mid);
     }
 }

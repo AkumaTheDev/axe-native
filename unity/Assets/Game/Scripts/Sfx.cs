@@ -1,75 +1,166 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// Every sound is made here, none are files. The marker's pop and refill are 00's (apps/web/src/gunsfx.ts, gun 2).
+// The guns' sounds, made here the way 00 makes them (apps/web/src/gunsfx.ts, and the thuds of fx/shots.ts): a crack, a body and a
+// falling thump, with the browser's own filters worked out sample by sample. None are files.
 public static class Sfx
 {
     const int Rate = 44100;
-    // all of these are off until they are made properly; only the jetpack is heard (Jet.cs)
-    public const bool On = false;
-    static AudioClip pop, click, splat, chop, whoosh, crash, thud, step;
-    static AudioSource near;
+    // 00's settings as they come: the whole at .8
+    const float Master = .8f;
+    // the axe, his steps and falling trees stay silent until they are made properly
+    public const bool Rest = false;
 
-    static AudioClip Make(string name, float length, System.Func<float, int, float> at)
+    class Gun
     {
-        var d = new float[(int)(Rate * length)];
-        for (int i = 0; i < d.Length; i++) d[i] = Mathf.Clamp(at(i / (float)Rate, i), -1, 1);
+        public float volume, near, crack, thump, body;
+        public float[] reload;
+        public AudioClip[] fire;
+        public AudioClip load;
+    }
+    static readonly Gun[] guns =
+    {
+        new Gun { volume = .5f, near = 10, crack = .04f, thump = 260, body = .07f, reload = new[] { 0, .12f, .24f, .36f, .48f } },
+        new Gun { volume = .85f, near = 20, crack = .09f, thump = 110, body = .16f, reload = new[] { 0, .32f, .55f } },
+        new Gun { volume = 1, near = 30, crack = .12f, thump = 55, body = .7f, reload = new[] { .7f, .95f, 1.3f } },
+    };
+    static readonly Gun fist = new Gun { volume = .9f, near = 8, crack = .025f, thump = 75, body = .11f };
+    static AudioClip[] boom, thuds;
+    static AudioSource[] speakers;
+    static int next;
+    static float[] noise;
+
+    // ---- a browser's sound, drawn into samples
+    enum Pass { Low, High, Band }
+    // noise through a filter from 'at' on, dying away over 'len'
+    static void Burst(float[] d, float at, float len, float gain, Pass type, float hz, float rate = 1)
+    {
+        if (noise == null) { noise = new float[Rate / 2]; for (int i = 0; i < noise.Length; i++) noise[i] = Random.value * 2 - 1; }
+        float w = 2 * Mathf.PI * hz / Rate, cos = Mathf.Cos(w), sin = Mathf.Sin(w);
+        // its Q is 1: decibels for low and high, plain for band
+        float a = type == Pass.Band ? sin / 2 : sin / (2 * Mathf.Pow(10, 1 / 20f)), a0 = 1 + a, b0, b1, b2;
+        if (type == Pass.Low) { b0 = b2 = (1 - cos) / 2; b1 = 1 - cos; } else if (type == Pass.High) { b0 = b2 = (1 + cos) / 2; b1 = -1 - cos; } else { b0 = a; b1 = 0; b2 = -a; }
+        b0 /= a0; b1 /= a0; b2 /= a0;
+        float a1 = -2 * cos / a0, a2 = (1 - a) / a0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, from = Random.value * .2f * Rate, last = Mathf.Min(noise.Length - 2, from + (len + .05f) * Rate);
+        int start = (int)(at * Rate);
+        for (int i = 0; start + i < d.Length; i++)
+        {
+            float t = i / (float)Rate, p = from + i * rate;
+            if (t > len) break;
+            int k = (int)p;
+            float x = p < last ? Mathf.Lerp(noise[k], noise[k + 1], p - k) : 0, y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            d[start + i] += y * gain * Mathf.Pow(.0001f / gain, t / len);
+        }
+    }
+    // a sine that falls from one pitch to another
+    static void Tone(float[] d, float from, float to, float glide, float gain, float len)
+    {
+        float phase = 0;
+        for (int i = 0; i < d.Length && i < len * Rate; i++)
+        {
+            float t = i / (float)Rate;
+            phase += from * Mathf.Pow(to / from, Mathf.Min(1, t / glide)) / Rate;
+            phase -= (int)phase;
+            d[i] += Mathf.Sin(phase * 6.2831853f) * gain * Mathf.Pow(.0001f / gain, t / len);
+        }
+    }
+    static AudioClip Clip(string name, float[] d, float volume)
+    {
+        // a loud one runs into the ceiling, as it does in the browser
+        for (int i = 0; i < d.Length; i++) d[i] = Mathf.Clamp(d[i] * volume, -1, 1);
         var c = AudioClip.Create(name, d.Length, 1, Rate, false);
         c.SetData(d, 0);
         return c;
     }
-    static float Noise => Random.value * 2 - 1;
-    // a small state-variable filter: low, band and high parts of a noise
-    class Filter
-    {
-        readonly float f, q;
-        public float Low, Band, High;
-        public Filter(float hz, float q = 1) { f = 2 * Mathf.Sin(Mathf.PI * Mathf.Min(hz, Rate / 6f) / Rate); this.q = q; }
-        public void In(float x) { Low += f * Band; High = x - Low - q * Band; Band += f * High; }
-    }
-    static float Fall(float t, float len) => t >= len ? 0 : Mathf.Pow(.0001f, t / len);
+    static float[] Room(float seconds) => new float[(int)(Rate * seconds)];
 
-    static void Ready()
+    static AudioClip Fire(Gun g, string name)
     {
-        if (pop) return;
-        var h = new Filter(1800); var l = new Filter(1400); var b = new Filter(2400, .7f);
-        float phase = 0;
-        pop = Make("pop", .12f, (t, i) =>
+        var d = Room(Mathf.Max(g.crack, g.body) + .03f);
+        Burst(d, 0, g.crack, 1, Pass.High, 1800);
+        Burst(d, 0, g.body, .7f, Pass.Low, 1400);
+        Tone(d, g.thump * 2, g.thump * .5f, g.body, .9f, g.body);
+        return Clip(name, d, g.volume * Master);
+    }
+    static AudioClip Reload(Gun g, string name)
+    {
+        var d = Room(g.reload[g.reload.Length - 1] + .06f);
+        foreach (float at in g.reload) Burst(d, at, .035f, .9f, Pass.Band, 2400);
+        return Clip(name, d, g.volume * Master);
+    }
+    static AudioClip Boom(float fall)
+    {
+        var d = Room(1.85f);
+        Burst(d, 0, .18f, 1, Pass.Low, Mathf.Max(500, 6000 * fall));
+        Burst(d, 0, 1.8f, .9f, Pass.Low, 380, .5f);
+        Burst(d, .05f, 1.08f, .5f, Pass.Band, 900, .7f);
+        Tone(d, 42 * 2.2f, 21, .9f, 1, 1.1f);
+        return Clip("boom", d, Master);
+    }
+
+    // where a round lands: what it struck
+    public enum Surface { Dust, Stone, Wood, Glass, Metal }
+    static AudioClip Thud(Surface s)
+    {
+        float dur = s == Surface.Metal ? .16f : s == Surface.Glass ? .12f : s == Surface.Wood ? .1f : .14f, lp = 0;
+        var d = Room(dur);
+        for (int i = 0; i < d.Length; i++)
         {
-            h.In(Noise); l.In(Noise);
-            phase += 520 * Mathf.Pow(.25f, Mathf.Min(1, t / .07f)) / Rate;
-            return .5f * (h.High * Fall(t, .04f) + l.Low * .7f * Fall(t, .07f) + Mathf.Sin(phase * 6.2832f) * .9f * Fall(t, .07f));
-        });
-        click = Make("click", .05f, (t, i) => { b.In(Noise); return b.Band * .55f * Fall(t, .035f); });
-        var s = new Filter(900, .8f); var s2 = new Filter(320);
-        splat = Make("splat", .16f, (t, i) => { s.In(Noise); s2.In(Noise); return s.Band * .8f * Fall(t, .07f) + s2.Low * 1.6f * Fall(t, .15f) * Mathf.Min(1, t * 200); });
-        var c1 = new Filter(1500); var c2 = new Filter(420);
-        chop = Make("chop", .3f, (t, i) => { c1.In(Noise); c2.In(Noise); return c1.Band * .55f * Fall(t, .05f) + c2.Low * 1.5f * Fall(t, .16f) + Mathf.Sin(t * 6.283f * (150 - 160 * t)) * .7f * Fall(t, .22f); });
-        var w = new Filter(700, .6f);
-        whoosh = Make("whoosh", .24f, (t, i) => { w.In(Noise); return w.Band * .5f * Mathf.Pow(Mathf.Sin(t / .24f * Mathf.PI), 2); });
-        var k1 = new Filter(260); var k2 = new Filter(2200);
-        crash = Make("crash", 1.6f, (t, i) => { k1.In(Noise); k2.In(Noise); return k1.Low * 2.4f * Fall(t, 1.5f) + k2.Band * .35f * Fall(t, .8f) * (.6f + .4f * Mathf.Sin(t * 90)) + Mathf.Sin(t * 6.283f * 48) * .8f * Fall(t, .7f); });
-        var g1 = new Filter(300);
-        thud = Make("thud", .3f, (t, i) => { g1.In(Noise); return g1.Low * 2.2f * Fall(t, .2f) + Mathf.Sin(t * 6.283f * 70) * .7f * Fall(t, .25f); });
-        var f1 = new Filter(1100, .9f); var f2 = new Filter(240);
-        step = Make("step", .14f, (t, i) => { f1.In(Noise); f2.In(Noise); return f1.Band * .22f * Fall(t, .11f) + f2.Low * .9f * Fall(t, .08f); });
-        near = new GameObject("Sound").AddComponent<AudioSource>();
+            float t = i / (float)Rate, w = Random.value * 2 - 1;
+            float Sin(float hz) => Mathf.Sin(6.2831853f * hz * t);
+            if (s == Surface.Glass) { d[i] = (Sin(3600) * .4f + Sin(5150) * .25f + lp * .45f) * Mathf.Exp(-t * 34); lp += (w - lp) * .65f; }
+            else if (s == Surface.Metal) { d[i] = (Sin(2350) * .5f + Sin(3170) * .3f + lp * .2f) * Mathf.Exp(-t * 30); lp += (w - lp) * .5f; }
+            else if (s == Surface.Wood) { lp += (w - lp) * .22f; d[i] = (lp * 1.8f + Sin(420) * .4f) * Mathf.Exp(-t * 48); }
+            else { lp += (w - lp) * .3f; d[i] = lp * 1.6f * Mathf.Exp(-t * 26); }
+        }
+        return Clip("thud", d, (s == Surface.Glass || s == Surface.Metal ? .5f : .55f) * Master);
     }
 
-    static void Play(AudioClip c, float volume, float jitter = .05f)
+    public static void Warm()
     {
-        if (!On) return;
-        near.pitch = 1 + (Random.value * 2 - 1) * jitter;
-        near.PlayOneShot(c, volume);
+        if (speakers != null && speakers[0]) return;
+        for (int g = 0; g < guns.Length; g++)
+        {
+            guns[g].fire = new AudioClip[3];
+            for (int i = 0; i < 3; i++) guns[g].fire[i] = Fire(guns[g], "gun" + g);
+            guns[g].load = Reload(guns[g], "reload" + g);
+        }
+        fist.fire = new[] { Fire(fist, "fist"), Fire(fist, "fist") };
+        // near, further and far off: the highs are gone from a far one
+        boom = new[] { Boom(1), Boom(.4f), Boom(.15f) };
+        thuds = System.Array.ConvertAll((Surface[])System.Enum.GetValues(typeof(Surface)), Thud);
+        var o = new GameObject("Sound");
+        speakers = new AudioSource[16];
+        for (int i = 0; i < speakers.Length; i++) { speakers[i] = o.AddComponent<AudioSource>(); speakers[i].playOnAwake = false; speakers[i].dopplerLevel = 0; }
     }
-    static float Far(Vector3 at, float reference) { var cam = Camera.main; float d = cam ? Vector3.Distance(cam.transform.position, at) : 0; return d <= reference ? 1 : reference / d; }
 
-    public static void Pop() { Ready(); Play(pop, .9f); }
-    public static void Click() { Ready(); Play(click, .9f); }
-    public static void Splat(Vector3 at) { Ready(); Play(splat, .5f * Far(at, 4), .14f); }
-    public static void Chop() { Ready(); Play(chop, 1, .07f); }
-    public static void Whoosh() { Ready(); Play(whoosh, .5f); }
-    public static void Crash(Vector3 at) { Ready(); Play(crash, Far(at, 10)); }
-    public static void Thud(float v) { Ready(); Play(thud, v, .1f); }
-    public static void Step(float v) { Ready(); Play(step, v, .15f); }
-    public static void Warm() => Ready();
+    static void Play(AudioClip c, float volume, float jitter, float after = 0)
+    {
+        if (!c || volume < .004f) return;
+        // the first that is silent, or the one that has played longest
+        AudioSource s = null;
+        for (int i = 0; i < speakers.Length && !s; i++) { var x = speakers[(next + i) % speakers.Length]; if (!x.isPlaying) s = x; }
+        if (!s) s = speakers[next];
+        next = (System.Array.IndexOf(speakers, s) + 1) % speakers.Length;
+        s.clip = c;
+        s.volume = volume;
+        s.pitch = 1 + (Random.value * 2 - 1) * jitter;
+        if (after > .01f) s.PlayDelayed(after); else s.Play();
+    }
+    static float Away(Vector3 at) { var cam = Camera.main; return cam ? Vector3.Distance(cam.transform.position, at) : 0; }
+    static float Fall(float d, float near) => d <= near ? 1 : near / d;
+
+    // gun: its place in GunSpec.All
+    public static void Shot(int gun) { Warm(); Play(guns[gun].fire[Random.Range(0, 3)], 1, .05f); }
+    public static void Load(int gun) { Warm(); Play(guns[gun].load, 1, 0); }
+    public static void Smack() { Warm(); Play(fist.fire[Random.Range(0, 2)], 1, .05f); }
+    public static void Hit(Surface s, Vector3 at) { Warm(); Play(thuds[(int)s], Fall(Away(at), 5), .08f); }
+    // seen first and heard after: sound takes its time
+    public static void Boom(Vector3 at)
+    {
+        Warm();
+        float d = Away(at), fall = Fall(d, 45);
+        Play(boom[d < 40 ? 0 : d < 110 ? 1 : 2], fall, .03f, d / 343);
+    }
 }

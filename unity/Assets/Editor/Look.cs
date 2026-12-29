@@ -54,7 +54,7 @@ public static partial class Build
         {
             if (him.flight.thrust) him.jet.Bits(speed, Tick);
             who.bombs.Tick(Tick);
-            foreach (var ps in new[] { him.jet.smoke, him.jet.sparks, who.bombs.sparks }) ps.Simulate(Tick, false, false, false);
+            foreach (var ps in new[] { him.jet.smoke, him.jet.sparks, who.bombs.sparks, who.shots.fire, who.shots.smoke, who.shots.dust, who.shots.chips, who.shots.grit, who.shots.embers }) ps.Simulate(Tick, false, false, false);
         }
     }
 
@@ -178,9 +178,8 @@ public static partial class Build
 
     static void Weapon(bool gun)
     {
-        him.armed = gun;
+        him.Take(gun ? 0 : -1);
         him.axe.GetComponent<Renderer>().enabled = !gun;
-        foreach (var r in him.gun.GetComponentsInChildren<Renderer>()) r.enabled = gun;
     }
 
     static void Look()
@@ -331,6 +330,8 @@ public static partial class Build
         Debug.Log("AXE paint landed " + hits + " of 21");
         Need(hits > 17, "paint does not land");
         Shot("22-paint", mid + side * 1.5f + Vector3.up * .15f, mid - Vector3.up * .15f, 50);
+
+        Guns();
 
         // jump and jetpack
         Weapon(false);
