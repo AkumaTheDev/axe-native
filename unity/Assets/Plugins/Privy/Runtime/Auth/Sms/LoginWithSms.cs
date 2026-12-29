@@ -1,3 +1,4 @@
+using Privy.Auth.Models;
 using System;
 using System.Threading.Tasks;
 using Privy.Core;

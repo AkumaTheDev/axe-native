@@ -1,3 +1,4 @@
+using Privy.Auth.Models;
 using System.Threading.Tasks;
 
 namespace Privy.Auth.Sms
