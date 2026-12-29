@@ -99,6 +99,13 @@ public class GunRig
         return up > 0;
     }
 
+    // the magazine or warhead stays with the hand that has it, while it is out of the gun
+    public void Carry(Vector3 by)
+    {
+        if (mag && (mag.position - t.TransformPoint(magAt)).magnitude > .03f) mag.position += by;
+        if (round && (round.position - t.TransformPoint(roundAt)).magnitude > spec.slide * spec.size * 1.05f) round.position += by;
+    }
+
     // 00's -z is the way it points, Unity's is +z
     static Vector3 Turned(Vector3 v) => new Vector3(v.x, v.y, -v.z);
 

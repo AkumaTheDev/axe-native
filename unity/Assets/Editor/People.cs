@@ -22,7 +22,11 @@ public static partial class Build
         if (!p.skin) throw new Exception("person " + k + " has no bones");
         p.skin.updateWhenOffscreen = true;
         p.skin.quality = SkinQuality.Bone4;
-        var b = p.skin.bounds;
+        var stands = new Mesh();
+        p.skin.BakeMesh(stands, true);
+        var b = new Bounds(p.skin.transform.TransformPoint(stands.vertices[0]), Vector3.zero);
+        foreach (var v in stands.vertices) b.Encapsulate(p.skin.transform.TransformPoint(v));
+        UnityEngine.Object.DestroyImmediate(stands);
         Debug.Log($"AXE person {k}: {b.size}, feet at {b.min.y:0.000}, {p.skin.sharedMesh.vertexCount} points, {p.skin.bones.Length} bones, facing {toes}");
         if (b.size.y < 1.3f || b.size.y > 1.7f || Mathf.Abs(b.min.y) > .03f) throw new Exception("person " + k + " is the wrong size");
         // what others bump into, and what a shot meets
@@ -208,7 +212,67 @@ public static partial class Build
             Need(!p.Down && Mathf.Abs(at.z - Staff.Post) < .1f, $"{p.name} is not back at the desk: {at}, down {p.Down}");
         }
         Look("97-back");
+        ShotDead(staff, Run);
         Physics.simulationMode = mode;
+    }
+
+    // shot, they bleed, go limp all over, and get up again; shot more, or in the head, they stay down
+    static void ShotDead(Staff staff, Action<int, Action<int>> run)
+    {
+        var desk = staff.desk;
+        var blood = who.GetComponent<Blood>();
+        Vector3 W(float x, float y, float z) => desk.TransformPoint(new Vector3(x, y, z));
+        Stand(W(6.3f, 0, 11.2f), desk.eulerAngles.y);
+        run(5, null);
+        void At(int k, float high)
+        {
+            var p = staff.people[k];
+            Vector3 to = (p.Down ? p.Middle : p.At + Vector3.up * high), from = W(4.4f, 1.2f, 10.6f);
+            bool lands = Physics.Raycast(from, to - from, out var h, 9, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            Person.Ray(from, (to - from).normalized, 9, ref lands, ref h);
+            Need(lands && Person.Of(h.collider) == p, $"a shot at {p.name} meets {(lands ? h.collider.name : "nothing")}");
+            if (lands) who.shots.Round(from, h.point, true, h);
+        }
+        void See(string name, int k) { Vector3 a = desk.InverseTransformPoint(staff.people[k].Middle); Shot(name, W(a.x + 1.3f, 1.65f, a.z + 1.25f), W(a.x, .45f, a.z + .1f), 62, 1280, 592); }
+        void Wait(int steps, Action<int> each = null) => run(steps, i => { Loose(1, Vector3.zero); each?.Invoke(i); });
+        var one = staff.people[1];
+        At(1, .75f);
+        Need(one.Down && !one.Dead, "one round does not knock him down, or kills him");
+        Wait(3); See("98-shot-0", 1); Shot("98-shot-front", W(3.0f, 1.5f, 11.0f), W(3.75f, .8f, 13.4f), 55, 1280, 592);
+        Wait(6); See("98-shot-1", 1);
+        Wait(16); See("98-shot-2", 1);
+        Wait(60); See("98-shot-3", 1);
+        int before = blood.Stains;
+        Need(before >= 3, "his blood lands nowhere: " + before);
+        // the rest of a burst while he lies
+        for (int i = 0; i < 5; i++) { At(1, .5f); Wait(6); }
+        Need(one.Dead, "six rounds do not kill");
+        float fastest = 0;
+        Wait(100, i => { if (i > 30) fastest = Mathf.Max(fastest, one.Fastest); });
+        See("99-dead-1", 1);
+        // another, in the head
+        var two = staff.people[0];
+        At(0, 1.2f);
+        Need(two.Dead, "a round in the head does not kill");
+        Wait(4); See("99-head-0", 0);
+        Wait(14); See("99-head-1", 0);
+        Wait(240, i => { if (i > 60) fastest = Mathf.Max(fastest, Mathf.Max(one.Fastest, two.Fastest)); });
+        See("99-pool-1", 1); See("99-pool-2", 0);
+        Debug.Log($"AXE shot: {blood.Stains} stains, hips {one.Middle.y - one.At.y:0.00} and {two.Middle.y - two.At.y:0.00} m up, the fastest limb of the dead {fastest:0.0} m/s");
+        Need(fastest < 6, "the dead throw their limbs about");
+        Need(one.Middle.y - one.At.y < .4f && two.Middle.y - two.At.y < .4f, "the dead do not lie on the floor");
+        while (one.Dissolved < .5f && one.Dead) Wait(5);
+        See("99-fades", 1);
+        Wait(900);
+        Need(staff.people.All(p => !p.Down && p.Dissolved == 0), "the dead do not come back");
+        Shot("99-after", W(3.75f, 1.45f, 10.2f), W(3.75f, .95f, 13), 55, 1280, 592);
+        Shot("99-floor", W(3.2f, 1.7f, 14.5f), W(3.4f, 0, 13.2f), 65, 1280, 592);
+        // a rocket among them
+        who.shots.Burst(W(3.75f, .1f, 14.0f), Vector3.up, null);
+        Wait(20);
+        Shot("99-rocket", W(5.6f, 1.7f, 11.4f), W(3.75f, .7f, 13.6f), 60, 1280, 592);
+        Need(staff.people.All(p => p.Down), "a rocket leaves them standing");
+        Wait(1200);
     }
 
     // how far the lowest point of the shoes is over the floor

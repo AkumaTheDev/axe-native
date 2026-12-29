@@ -12,6 +12,9 @@ public class DollActs
     readonly float len, settleBeat, rate, writhe;
     public Phase phase = Phase.Air;
     public bool Resting { get; private set; }
+    // shot dead: the muscles let go over a second but never quite all the way, or the limbs whip about (dead's behaviors.ts); a shot in the head: at once
+    public bool dead, inHead;
+    int slack;
     int ticks, still;
     float gp, clearF = 99, clearB = 99;
     bool mirror, hot;
@@ -46,6 +49,13 @@ public class DollActs
         ticks++;
         Resting = false;
         d.Leash();
+        if (dead)
+        {
+            float ramp = Mathf.Clamp01(1 - slack++ / 55f) * (inHead ? .5f : 1), core = Mathf.Max(ramp, .3f), arms = Mathf.Max(ramp, .1f);
+            d.Apply(mirror ? Sprawl.Mirror() : Sprawl, core * .4f, arms * .35f, core * .3f);
+            Resting = true;
+            return false;
+        }
         var pelvis = B("pelvis");
         Vector3 v = pelvis.linearVelocity, pos = pelvis.position;
         float speed = v.magnitude;

@@ -45,6 +45,8 @@ public class Marker : MonoBehaviour
         Vector3 to = lands ? hit.point : from + way * g.spec.range, path = to - muzzle;
         // something between the barrel and the crosshair's target takes the shot instead
         if (Physics.Raycast(muzzle, path.normalized, out var block, path.magnitude - .05f, World, QueryTriggerInteraction.Ignore)) { hit = block; lands = true; to = hit.point; path = to - muzzle; }
+        Person.Ray(muzzle, path.normalized, path.magnitude, ref lands, ref hit);
+        if (lands) { to = hit.point; path = to - muzzle; }
         Vector3 dir = path.normalized;
         Sfx.Shot(body.which);
         switch (g.spec.kind)

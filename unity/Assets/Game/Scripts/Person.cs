@@ -53,13 +53,21 @@ public class Person : MonoBehaviour
         feet = new Feet(model, blobs, Rest);
         wear = new Wear(model, Rest);
         doll = new Doll(model, Rest);
+        foreach (var q in doll.parts.Values) limbs[q.shape] = this;
         moves = new Moves(wear.lengths);
         Floor(floor);
         moves.Place(transform.position, transform.eulerAngles.y);
-        face = transform.eulerAngles.y;
+        face = homeYaw = transform.eulerAngles.y;
+        homeAt = transform.position;
         if (!all.Contains(this)) all.Add(this);
     }
-    void OnDestroy() { all.Remove(this); }
+    void OnDestroy()
+    {
+        all.Remove(this);
+        if (doll == null) return;
+        foreach (var q in doll.parts.Values) limbs.Remove(q.shape);
+        doll.End();
+    }
 
     // the floor all round here is level
     void Floor(float y)
@@ -202,49 +210,125 @@ public class Person : MonoBehaviour
         Ik.Turn(head, q * Quaternion.Euler(up * .65f, side * .65f, 0) * un);
     }
 
-    // ---- knocked over, as the player is (Body.cs), and up again by himself
-    float blend;
+    // ---- knocked over, as the player is (Body.cs), and up again by himself; or shot dead, as 00's and dead's are
+    public const float Whole = 100, Lies = 12, Fades = 1.6f, Away = 4;
+    float blend, hp = Whole, gone, wasGone;
     int ticks;
-    public void Fall(Vector3 jolt)
+    bool pooled;
+    Vector3 homeAt;
+    float homeYaw;
+    public bool Dead { get; private set; }
+    public float Dissolved => gone;
+    // where the middle of him is, and the speed of his quickest limb while he lies
+    public Vector3 Middle => Down ? doll.Pelvis.position : At + Vector3.up * .7f;
+    public float Fastest { get { float f = 0; if (Down) foreach (var p in doll.parts.Values) f = Mathf.Max(f, p.body.linearVelocity.magnitude); return f; } }
+    static readonly Dictionary<Collider, Person> limbs = new Dictionary<Collider, Person>();
+
+    void Drop(Vector3 speed)
     {
-        if (!Ready || Down) return;
-        doll.Start(moves.Across + jolt);
-        Vector3 across = new Vector3(jolt.x, 0, jolt.z);
-        float hard = across.magnitude;
-        if (hard > 1e-3f)
-        {
-            foreach (string n in new[] { "thighL", "thighR", "shinL", "shinR" }) doll.parts[n].body.linearVelocity += across * .6f + Vector3.up * (.25f * hard);
-            foreach (string n in new[] { "torso", "head" }) doll.parts[n].body.linearVelocity -= across * (.6f * 17.6f / 30.3f);
-        }
+        doll.Start(speed);
         doll.parts["pelvis"].body.constraints = RigidbodyConstraints.FreezeAll;
         acts = new DollActs(doll);
         blend = 1;
         ticks = 0;
         box = null;
-        grip = push = wave = waved = 0;
+        grip = push = wave = waved = sting = 0;
         route.Clear();
         foreach (var c in solid) c.enabled = false;
     }
+    public void Fall(Vector3 jolt)
+    {
+        if (!Ready || Down) return;
+        Drop(moves.Across + jolt);
+        Vector3 across = new Vector3(jolt.x, 0, jolt.z);
+        float hard = across.magnitude;
+        if (hard < 1e-3f) return;
+        foreach (string n in new[] { "thighL", "thighR", "shinL", "shinR" }) doll.parts[n].body.linearVelocity += across * .6f + Vector3.up * (.25f * hard);
+        foreach (string n in new[] { "torso", "head" }) doll.parts[n].body.linearVelocity -= across * (.6f * 17.6f / 30.3f);
+    }
+
+    // a round, a blade or a blast in the flesh: it bleeds, the whole body goes limp and is thrown along the shot, the part struck most of all
+    const float Throw = 2;
+    public void Wound(Collider part, Vector3 at, Vector3 dir, float harm, float scale = 1)
+    {
+        if (!Ready || gone > .3f) return;
+        dir.Normalize();
+        if (Blood.Main) Blood.Main.Wound(at, dir, scale);
+        bool skull = part && (part == solid[1] || part == doll.parts["head"].shape);
+        if (!Down) Drop(moves.Across + dir * Throw);
+        Doll.Part near = null;
+        float least = 99;
+        foreach (var p in doll.parts.Values) { float d = p.shape == part ? -1 : (p.body.position - at).sqrMagnitude; if (d < least) { least = d; near = p; } }
+        near.body.linearVelocity += Vector3.ClampMagnitude(dir * (6 / Mathf.Max(near.body.mass, 1.5f)), 3);
+        // in the head it is over at once
+        hp -= skull && harm > 0 ? Whole : harm;
+        if (hp > 0 || Dead) return;
+        Dead = true;
+        pooled = false;
+        acts.dead = true;
+        acts.inHead = skull;
+        ticks = 1;
+    }
+
     void FixedUpdate() { Lie(); }
     // sixty times a second while down
     public void Lie()
     {
-        if (!Down) return;
+        if (!Down) { if (gone > 0) Fade(gone - Time.fixedDeltaTime / .8f); return; }
         if (++ticks > 1) doll.parts["pelvis"].body.constraints = RigidbodyConstraints.None;
-        if (!acts.Step(ticks > 150) && ticks < 900) return;
-        acts = null;
+        bool up = acts.Step(ticks > 150);
+        if (Dead)
+        {
+            float t = ticks / 60f;
+            if (!pooled && t > 1.1f) { pooled = true; if (Blood.Main) Blood.Main.Pool(doll.Pelvis.position); }
+            Fade((t - Lies) / Fades);
+            if (t < Lies + Fades + Away) return;
+            // another day, back at his place
+            Rise(homeAt, homeYaw);
+            Dead = false;
+            return;
+        }
+        if (!up && ticks < 900) return;
         Vector3 f = (doll.parts["footL"].body.position + doll.parts["footR"].body.position) / 2, fwd = doll.Pelvis.forward;
+        f.y = homeAt.y;
+        Rise(f, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
+    }
+    void Rise(Vector3 at, float yaw)
+    {
+        acts = null;
         doll.Stop();
-        f.y = transform.parent ? transform.parent.position.y : f.y;
-        moves.Place(f, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
+        hp = Whole;
+        if (Dead) blend = 0;
+        moves.Place(at, yaw);
         transform.SetPositionAndRotation(moves.At, Quaternion.Euler(0, moves.Yaw, 0));
         face = moves.Yaw;
         There = true;
         foreach (var c in solid) c.enabled = true;
     }
+    MaterialPropertyBlock dots;
+    void Fade(float to)
+    {
+        gone = Mathf.Clamp01(to);
+        if (gone == wasGone) return;
+        wasGone = gone;
+        dots ??= new MaterialPropertyBlock();
+        dots.SetFloat("_Gone", gone);
+        skin.SetPropertyBlock(dots);
+        skin.enabled = gone < 1;
+    }
 
     // ---- what hits people
-    public static Person Of(Collider c) => c ? c.GetComponentInParent<Person>() : null;
+    public static Person Of(Collider c) => !c ? null : limbs.TryGetValue(c, out var p) ? p : c.GetComponentInParent<Person>();
+    // those who lie about are not solid to anything but the floor: a shot finds them here, before what it would have met
+    public static void Ray(Vector3 from, Vector3 way, float far, ref bool lands, ref RaycastHit hit)
+    {
+        var ray = new Ray(from, way);
+        foreach (var p in all)
+        {
+            if (!p || !p.Down || p.gone > .3f) continue;
+            foreach (var q in p.doll.parts.Values) if (q.shape.Raycast(ray, out var h, far)) { hit = h; lands = true; far = h.distance; }
+        }
+    }
     public static bool Hit(Collider c, Vector3 jolt)
     {
         var p = Of(c);
@@ -261,7 +345,7 @@ public class Person : MonoBehaviour
             Vector3 to = p.At - from;
             if (Mathf.Abs(to.y) > .6f) continue;
             to.y = 0;
-            if (to.magnitude < 1.15f && Vector3.Angle(to, ahead) < 42) p.Fall(to.normalized * 3 + Vector3.up * .6f);
+            if (to.magnitude < 1.15f && Vector3.Angle(to, ahead) < 42) p.Wound(null, p.At + Vector3.up * .72f - to.normalized * .15f, to.normalized + Vector3.up * .1f, 50, 1.3f);
         }
     }
     // a paintball only stings
@@ -273,9 +357,13 @@ public class Person : MonoBehaviour
         foreach (var p in all)
         {
             if (!p || !p.Ready) continue;
-            Vector3 to = p.At + Vector3.up * .7f - at;
+            Vector3 to = p.Middle - at;
             float far = to.magnitude, close = 1 - far / reach;
-            if (close > .1f) p.Fall((to / Mathf.Max(far, .1f) + Vector3.up * .5f) * (speed * close));
+            if (close < .1f) continue;
+            // 00's rocket: 150 of harm at its middle, less further off, and the whole body flies
+            Vector3 way = to / Mathf.Max(far, .1f);
+            p.Wound(null, p.Middle - way * .12f, way, 150 * close, 1.5f);
+            foreach (var q in p.doll.parts.Values) q.body.linearVelocity += (way + Vector3.up * .5f) * (speed * close);
         }
     }
 }

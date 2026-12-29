@@ -30,6 +30,7 @@ public class Doll
         neckTurn = Rot("neck");
         len = At("upper_leg.L").y / .928f;
         var holder = new GameObject("Doll").transform;
+        all_ = holder.gameObject;
         float m3 = len * len * len;
 
         Part Add(string name, string bone, Part parent, Vector3 joint, Vector3 centre, Quaternion turn, float kg, System.Func<GameObject, Collider> shape, Vector2 x, float y, float z)
@@ -110,6 +111,9 @@ public class Doll
 
     void Freeze() { Live = false; foreach (var p in all) { p.body.isKinematic = true; p.shape.enabled = false; } }
     public void Stop() => Freeze();
+    GameObject all_;
+    // with whoever it belonged to
+    public void End() { if (all_) Object.Destroy(all_); }
 
     // takes over from the drawn pose, moving at v
     public void Start(Vector3 v)

@@ -81,7 +81,8 @@ public class Staff : MonoBehaviour
     void Home(Person p, int i)
     {
         Vector3 at = L(p.At);
-        if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(posts[i], 0, Lane), W(posts[i], 0, Post));
+        if (new Vector2(at.x - posts[i], at.z - Post).magnitude < .3f) p.Go(Out, W(posts[i], 0, Post));
+        else if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(posts[i], 0, Lane), W(posts[i], 0, Post));
         else p.Go(Out, W(posts[i], 0, Lane), W(posts[i], 0, Post));
     }
 

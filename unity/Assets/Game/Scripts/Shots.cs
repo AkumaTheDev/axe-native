@@ -106,7 +106,14 @@ public class Shots : MonoBehaviour
         l.r.SetPosition(1, to);
         Glow(l);
         if (!lands || !hit.collider) return;
-        if (Person.Hit(hit.collider, way * 2.6f + Vector3.up * .5f)) return;
+        var who = Person.Of(hit.collider);
+        if (who)
+        {
+            // 00's rifle: 18 a round, from 35 m on less, to 65 % at 120 m
+            who.Wound(hit.collider, hit.point, way, 18 * Mathf.Lerp(1, .65f, (Vector3.Distance(from, to) - 35) / 85));
+            Sfx.Hit(Sfx.Surface.Dust, hit.point);
+            return;
+        }
         bool loose = Loose.Shot(hit.collider, hit.point, way, 2.2f);
         var kind = loose ? Sfx.Surface.Wood : What(hit.collider);
         Impact(hit.point, -way, hit.normal, kind);

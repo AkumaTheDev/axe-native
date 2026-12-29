@@ -128,7 +128,9 @@ public static partial class Build
             case "hair": m = New("Hair"); m.mainTexture = Must("hair"); break;
             case "eyes": case "mouth": m = New("Face"); m.mainTexture = Must(key); break;
             case "body": m = new Material(Shader.Find("Standard")) { mainTexture = Must("body") }; m.SetFloat("_Glossiness", .3f); break;
-            case "person_1": case "person_2": case "person_3": m = new Material(Shader.Find("Standard")) { mainTexture = Must(key + "_diff") }; m.SetFloat("_Glossiness", .22f); break;
+            case "person_1": case "person_2": case "person_3": m = New("Person"); m.mainTexture = Must(key + "_diff"); break;
+            case "stain": m = New("Blood"); break;
+            case "drops": m = New("Drops"); break;
             case "gun": m = New("Gun"); m.SetTexture("_Noise", Noise()); break;
             case "flash": m = New("Flash"); break;
             case "tracer": m = New("Flash"); m.SetFloat("_Line", 1); m.SetFloat("_Power", 2.2f); break;

@@ -242,6 +242,8 @@ public class Arms
     }
 
     // root: which way he faces; look: where the crosshair looks; pose weights come from the gun
+    readonly float[] stretch = { 9, 9, 9 };
+    Vector3 near;
     public void Aim(float dt, bool armed, Transform root, Vector3 look, GunSim g, GunRig rig, int which)
     {
         hold += ((armed ? 1 : 0) - hold) * Ik.Ease(.07f, dt);
@@ -292,6 +294,17 @@ public class Arms
                 if (deep < .001f || turn == 4) break;
                 grip += off * 1.15f;
             }
+        // his arms are short: when the other hand would not reach its place on a long gun, the gun comes nearer to it
+        if (p.kind != GunSpec.Kind.Paint)
+        {
+            float q = GunRig.Into(g);
+            Vector3 home = p.kind == GunSpec.Kind.Bullet ? new Vector3(0, .008f, -.165f) : new Vector3(0, -.1f, -.265f), s0 = hands.Shoulder(0).position;
+            if (q > .1f && p.kind == GunSpec.Kind.Bullet) home = new Vector3(0, -.10f, -.055f);
+            Vector3 gap = s0 - G(home);
+            float over = gap.magnitude - stretch[which];
+            if (over > 0) near = Vector3.Lerp(near, gap.normalized * Mathf.Min(over, .16f), Ik.Ease(.05f, dt)); else near = Vector3.Lerp(near, Vector3.zero, Ik.Ease(.12f, dt));
+            grip += near;
+        }
         rig.t.SetPositionAndRotation(G(Vector3.zero), Quaternion.LookRotation(dir, z));
         rig.Move(g);
         Muzzle = G(p.muzzle);
@@ -332,6 +345,10 @@ public class Arms
         Vector3 mid = Vector3.Lerp(G(fore), G(load), busy);
         hands.Grab(0, mid, Vector3.Slerp(foreWay.normalized, loadWay.normalized, busy), Vector3.Slerp(foreThumb.normalized, loadThumb.normalized, busy), left, -Vector3.up - right * .4f, held);
         hands.Close(0, left, held);
-        Miss[0] = Vector3.Distance(hands.Point(0, left.seat), mid);
+        Vector3 palm = hands.Point(0, left.seat);
+        Miss[0] = Vector3.Distance(palm, mid);
+        // a hand at full stretch shows how far it reaches; what it carries to his belt and back stays in it
+        if (held > .98f && Miss[0] > .003f && busy < .02f) stretch[which] = Mathf.Min(stretch[which], Vector3.Distance(hands.Shoulder(0).position, palm) - .004f);
+        if (busy > .5f && s >= 0) rig.Carry(palm - mid);
     }
 }
