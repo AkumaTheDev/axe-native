@@ -56,7 +56,7 @@ public static partial class Build
                         float g = him.feet.SoleGap(k);
                         // rocks and trunks he runs against say nothing about the hill
                         Vector3 toe = Ik.Find(him.model, k == 0 ? "toes.L" : "toes.R").position;
-                        if (g > .9f || shoved || Physics.CheckSphere(toe, .16f, 1 << 0, QueryTriggerInteraction.Ignore) && Physics.OverlapSphere(toe, .16f, Feet.World, QueryTriggerInteraction.Ignore).Any(c => c.name != "Ground")) continue;
+                        if (g > .9f || shoved || him.moves.Holds || Physics.OverlapSphere(toe, .3f, Feet.World, QueryTriggerInteraction.Ignore).Any(c => c.name != "Ground")) continue;
                         shoe = Mathf.Max(shoe, -g);
                         if (him.moves.Planted(k) && !shoved) { high = Mathf.Max(high, g); sum += Mathf.Abs(g); n++; }
                     }
