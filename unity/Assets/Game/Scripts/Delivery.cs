@@ -16,7 +16,7 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; public float desk; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -72,6 +72,8 @@ public class Delivery : MonoBehaviour
     public void Give(Crate c)
     {
         c.hands = false;
+        // taken from there it may catch on the edge for a while
+        c.desk = 4;
         c.body.detectCollisions = true;
         c.body.isKinematic = false;
         c.body.linearVelocity = c.body.angularVelocity = Vector3.zero;
@@ -130,7 +132,18 @@ public class Delivery : MonoBehaviour
                 b.speed -= way * Mathf.Min(0, Vector3.Dot(b.speed - M.Across, way));
                 hit = true;
             }
-            if (Stopped(c, ref b) || hit) M.Box(b);
+            hit |= Stopped(c, ref b);
+            if (c.desk > 0)
+            {
+                c.desk -= Mathf.Min(Time.deltaTime > 0 ? Time.deltaTime : 1f / 60, .05f);
+                // it lies on the desk and slides after him: 00 is told of no more than its hands would bear, or it lets go
+                Vector3 spot = M.Place(Moves.Pelvis) + Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward * (.8f * Body.Leg) + Vector3.up * (.15f * Body.Leg), late = b.at - spot;
+                if (late.magnitude > .6f) c.desk = 0;
+                var told = b;
+                told.at = spot + Vector3.ClampMagnitude(late, .2f);
+                if (hit) M.Box(told);
+            }
+            else if (hit) M.Box(b);
             c.t.SetPositionAndRotation(b.at, b.turn * Quaternion.Inverse(c.lie));
         }
         else if (stage != Moves.Carry.Reach)

@@ -16,6 +16,8 @@ Shader "Axe/Person"
             float2 p = floor(i.screenPos.xy / max(i.screenPos.w, 1e-4) * _ScreenParams.xy);
             clip(frac(52.9829189 * frac(dot(p, float2(.06711056, .00583715)))) * .998 + .001 - _Gone);
             o.Albedo = tex2D(_MainTex, i.uv_MainTex).rgb;
+            // white cloth stays white indoors
+            o.Emission = o.Albedo * .14;
             o.Smoothness = .22;
         }
         ENDCG

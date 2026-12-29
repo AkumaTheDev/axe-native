@@ -29,6 +29,8 @@ Shader "Axe/Blood"
         {
             half a = tex2D(_MainTex, i.cell).a * i.kind.y;
             clip(a - .02);
+            // floors here are brighter than white: what little shows through a stain would wash it out
+            a = 1 - pow(1 - a, 3);
             half3 c = lerp(half3(.431, .078, .063), half3(.2, .071, .039), i.kind.x);
             #ifndef UNITY_COLORSPACE_GAMMA
             c = GammaToLinearSpace(c);

@@ -196,7 +196,7 @@ public static partial class Build
         for (int i = 0; i < 70; i++) { Turn(1, 0, _ => { }); staff.Tick(beat); staff.Show(beat); }
         Look("95-taken");
         face = to + 180;
-        for (int i = 0; i < 90; i++) { Turn(1, .7f, _ => { }); staff.Tick(beat); staff.Show(beat); if (him.moves.Carrying == Moves.Carry.Hold) held++; }
+        for (int i = 0; i < 90; i++) { if (i == 15) Shot("95-turn", W(2.6f, 1.6f, 10.9f), W(4.1f, .8f, 12), 58, 1280, 592); Turn(1, .7f, _ => { }); staff.Tick(beat); staff.Show(beat); if (him.moves.Carrying == Moves.Carry.Hold) held++; }
         Look("95-away");
         Need(him.moves.Carrying == Moves.Carry.Hold && held > 80, $"he loses the box he was handed ({him.moves.Carrying}, held {held} steps)");
         d.Drop();
@@ -238,7 +238,8 @@ public static partial class Build
         var one = staff.people[1];
         At(1, .75f);
         Need(one.Down && !one.Dead, "one round does not knock him down, or kills him");
-        Wait(3); See("98-shot-0", 1); Shot("98-shot-front", W(3.0f, 1.5f, 11.0f), W(3.75f, .8f, 13.4f), 55, 1280, 592);
+        Wait(3); { Vector3 a = desk.InverseTransformPoint(one.Middle); Shot("98-splash", W(a.x - .75f, 1.35f, a.z + 1.0f), W(a.x, .75f, a.z), 60, 1280, 592); }
+        See("98-shot-0", 1); Shot("98-shot-front", W(3.0f, 1.5f, 11.0f), W(3.75f, .8f, 13.4f), 55, 1280, 592);
         Wait(6); See("98-shot-1", 1);
         Wait(16); See("98-shot-2", 1);
         Wait(60); See("98-shot-3", 1);

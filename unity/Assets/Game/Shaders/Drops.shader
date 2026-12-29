@@ -26,7 +26,7 @@ Shader "Axe/Drops"
                 #ifndef UNITY_COLORSPACE_GAMMA
                 c = GammaToLinearSpace(c);
                 #endif
-                o.c = half4(c * min(1.1, ShadeSH9(half4(0, 1, 0, 1)) + _LightColor0.rgb * .45), v.color.a);
+                o.c = half4(c * min(1.5, .35 + ShadeSH9(half4(0, 1, 0, 1)) + _LightColor0.rgb * .45), v.color.a);
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -34,6 +34,7 @@ Shader "Axe/Drops"
             {
                 half a = pow(saturate(1 - length(i.uv)), 1.4 * .5) * i.c.a;
                 clip(a - .02);
+                a = i.c.a > .3 ? 1 - pow(1 - a, 3) : a;
                 half4 c = half4(i.c.rgb, a);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 return c;

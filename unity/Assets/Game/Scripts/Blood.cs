@@ -95,9 +95,9 @@ public class Blood : MonoBehaviour
         dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
         Vector3 a = Vector3.Cross(dir, Mathf.Abs(dir.y) < .99f ? Vector3.up : Vector3.right).normalized, b = Vector3.Cross(dir, a);
         Vector3 Any(float k) => new Vector3(Random.value - .5f, Random.value - .5f, Random.value - .5f) * k;
-        for (int i = 0; i < Mathf.RoundToInt(10 * scale); i++) Spit(drops, at, -dir * Random.Range(1.5f, 3.5f) + Any(2.2f) + Vector3.up * .3f, Random.Range(.3f, .6f), Random.Range(.02f, .05f), .88f);
+        for (int i = 0; i < Mathf.RoundToInt(10 * scale); i++) Spit(drops, at, -dir * Random.Range(1.5f, 3.5f) + Any(2.2f) + Vector3.up * .3f, Random.Range(.3f, .6f), Random.Range(.028f, .07f), .88f);
         for (int i = 0; i < Mathf.RoundToInt(18 * scale); i++)
-            Spit(drops, at, (dir + a * ((Random.value - .5f) * .9f) + b * ((Random.value - .5f) * .9f)) * Random.Range(3.5f, 8) + Vector3.up * .3f, Random.Range(.3f, .6f), Random.Range(.02f, .05f), .88f);
+            Spit(drops, at, (dir + a * ((Random.value - .5f) * .9f) + b * ((Random.value - .5f) * .9f)) * Random.Range(3.5f, 8) + Vector3.up * .3f, Random.Range(.3f, .6f), Random.Range(.028f, .07f), .88f);
         for (int i = 0; i < 3; i++) Spit(mist, at + Any(.12f), new Vector3(dir.x * .7f, .25f, dir.z * .7f) + Any(.3f), Random.Range(.6f, .8f), Random.Range(.16f, .24f), .13f);
 
         // the wall behind

@@ -155,6 +155,8 @@ public class Person : MonoBehaviour
         if (!Down)
         {
             wear.Put(moves);
+            // 00's arms hang clear of a wider body than theirs
+            for (int i = 0; i < 2; i++) Ik.Turn(arm[i], transform.forward, i == 0 ? 13 : -13);
             feet.Plant(moves, dt);
             feet.Shade();
             Vector3 right = transform.right;

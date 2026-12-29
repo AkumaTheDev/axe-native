@@ -104,18 +104,18 @@ public static partial class Build
                 Vector3 ground = t.position + t.rotation * new Vector3(1.2f, 0, 11);
                 Need(Physics.Raycast(ground + Vector3.up * 5, Vector3.down, out hit, 20, Feet.World), "no ground before him");
                 who.shots.Launch(arms.Muzzle, hit.point, true, hit, arms.Tail);
-                for (int i = 0; i < 6; i++) { who.shots.Tick(beat); Loose(1, Vector3.zero); }
+                for (int i = 0; i < 6; i++) Loose(1, Vector3.zero);
                 Shot("86-rocket-go", t.position + t.rotation * new Vector3(5.2f, 1.6f, 3.4f), t.position + t.rotation * new Vector3(.3f, .9f, 3.4f), 60, 1280, 592);
                 int n2 = 0;
-                while (who.shots.Flying > 0 && n2++ < 200) { who.shots.Tick(beat); Loose(1, Vector3.zero); }
+                while (who.shots.Flying > 0 && n2++ < 200) Loose(1, Vector3.zero);
                 Need(who.shots.Flying == 0 && n2 > 2, "the rocket does not arrive");
                 for (int s = 0; s < 4; s++)
                 {
                     int more = new[] { 3, 8, 20, 60 }[s];
-                    for (int i = 0; i < more; i++) { who.shots.Tick(beat); Loose(1, Vector3.zero); }
+                    for (int i = 0; i < more; i++) Loose(1, Vector3.zero);
                     Shot($"87-burst-{s}", t.position + t.rotation * new Vector3(1.4f, 1.6f, -3), hit.point + Vector3.up, 55, 1280, 592);
                 }
-                for (int i = 0; i < 240; i++) { who.shots.Tick(beat); Loose(1, Vector3.zero); }
+                for (int i = 0; i < 240; i++) Loose(1, Vector3.zero);
                 Shot("88-scorch", hit.point + new Vector3(1.5f, 2.2f, -3), hit.point, 50, 960, 592);
             }
             // the reload, all the way

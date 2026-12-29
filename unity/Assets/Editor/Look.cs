@@ -57,6 +57,7 @@ public static partial class Build
             var bl = who.GetComponent<Blood>();
             bl.Ready();
             bl.Tick(Tick);
+            who.shots.Tick(Tick);
             foreach (var ps in new[] { him.jet.smoke, him.jet.sparks, who.bombs.sparks, who.shots.fire, who.shots.smoke, who.shots.dust, who.shots.chips, who.shots.grit, who.shots.embers, bl.drops, bl.mist }) ps.Simulate(Tick, false, false, false);
         }
     }
