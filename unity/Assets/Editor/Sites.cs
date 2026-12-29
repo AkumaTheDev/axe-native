@@ -300,11 +300,15 @@ public static partial class Build
                 g.GetComponent<MeshRenderer>().sharedMaterial = f.GetComponent<Renderer>().sharedMaterial;
                 g.GetComponent<MeshRenderer>().shadowCastingMode = f.GetComponent<Renderer>().shadowCastingMode;
                 count += pick.Count / 3;
-                if (f.name.Contains("glass"))
+                if (f.name.Contains("aluminium"))
                 {
                     // the leaf is solid when it stands still
+                    var size = new Bounds(v[pick[0]] - hinge[d], Vector3.zero);
+                    foreach (int i in pick) size.Encapsulate(v[i] - hinge[d]);
                     var pane = door.leaf[d].gameObject.AddComponent<BoxCollider>();
-                    pane.center = one.bounds.center; pane.size = Vector3.Max(one.bounds.size, Vector3.one * .06f);
+                    pane.center = size.center; pane.size = size.size;
+                    Debug.Log($"AXE door {d} is {size.size.x:0.00} x {size.size.y:0.00} x {size.size.z:0.00}");
+                    if (Mathf.Min(size.size.x, size.size.z) > .1f || Mathf.Max(size.size.x, size.size.z) > 1.1f) throw new Exception("a door is not as big as it should be");
                 }
                 Debug.Log($"AXE door {d} {f.name}: {pick.Count / 3} triangles, {one.bounds.min} to {one.bounds.max}");
             }

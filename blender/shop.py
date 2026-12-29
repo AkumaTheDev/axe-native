@@ -35,11 +35,11 @@ for g in d['shell']:
         if q.y>17: q.y=17;g['v'][i]=tuple(Ui@q)
 put('shell',FIT)
 outside=shop_out.build();put(outside,shop_out.fit(-10.12))
-# the sign: letters thinned out, a hand's breadth clear of the canopy
+# the sign is its neon alone (the thick black letters over it filled their own holes from below); the house numbers thinned out
 for g in json.load(open(S+'sign.json')):
     if g['tex']=='black':
-        q=bpy.data.meshes.new('l');q.from_pydata([U@Vector(p) for p in g['v']],[],[g['idx'][a:a+3] for a in range(0,len(g['idx']),3)]);x=bpy.data.objects.new('l',q);sc.collection.objects.link(x);bpy.context.view_layer.objects.active=x;x.select_set(True)
-        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.remove_doubles(threshold=.0004);bpy.ops.object.mode_set(mode='OBJECT');z=x.modifiers.new('d','DECIMATE');z.ratio=.22;bpy.ops.object.modifier_apply(modifier='d')
+        q=bpy.data.meshes.new('l');Y=[U@Vector(p) for p in g['v']];q.from_pydata(Y,[],[t for t in (g['idx'][a:a+3] for a in range(0,len(g['idx']),3)) if all(Y[i].x<-5.6 or Y[i].z>5.02 for i in t)]);x=bpy.data.objects.new('l',q);sc.collection.objects.link(x);bpy.context.view_layer.objects.active=x;x.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.delete_loose();bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.remove_doubles(threshold=.0004);bpy.ops.object.mode_set(mode='OBJECT');z=x.modifiers.new('d','DECIMATE');z.ratio=.22;bpy.ops.object.modifier_apply(modifier='d')
         P=[(x.data.vertices[i].co.copy(),f.normal.copy()) for f in x.data.polygons for i in f.vertices];print('P letters',len(g['idx'])//3,'to',len(P)//3);bpy.data.objects.remove(x);g=dict(tex='out_black',uv=[(.5,.5)]*len(P),idx=list(range(len(P))))
     else:
         P=[(U@Vector(p),Vector()) for p in g['v']];g=dict(tex='out_neon',uv=g['uv'],idx=g['idx'])
@@ -47,8 +47,10 @@ for g in json.load(open(S+'sign.json')):
             t=g['idx'][a:a+3];n=(P[t[1]][0]-P[t[0]][0]).cross(P[t[2]][0]-P[t[0]][0])
             for i in t: P[i][1].__iadd__(n)
     # the big one over the canopy's edge, the small one and the numbers a little off their walls
+    if not P: continue
+    if g['tex']=='out_black': P=[(Vector((-5.855+(p.x+5.69)*.5,p.y,p.z)) if p.x<-5.6 else Vector((p.x,-5.555+(p.y+5.39)*.6,p.z)),n) for p,n in P]
     g['v']=[];g['n']=[]
-    for p,n in P: off=Vector((-.14,0,0)) if p.x<-5.6 else Vector((0,-.14,0)) if p.z>5.02 else Vector((-.05,-.05,0)) if p.z>3.5 and p.z<5.02 and p.x>-5.5 and p.x<-2.6 else Vector((-.06,-.06,0)) if p.z<3.5 else Vector((0,0,0));g['v'].append(tuple(p+off));g['n'].append(tuple(n.normalized() if n.length else (0,0,1)))
+    for p,n in P: off=Vector() if g['tex']=='out_black' else Vector((-.05,-.05,0)) if p.z>3.5 and p.z<5.02 and p.x>-5.5 and p.x<-2.6 else Vector((-.06,-.06,0)) if p.z<3.5 else Vector((0,0,0));g['v'].append(tuple(p+off));g['n'].append(tuple(n.normalized() if n.length else (0,0,1)))
     put([g],shop_out.fit(-10.12))
 # the doors hang on posts of their own: as they came, they stood free of the pillars and swung through them
 for at,second,long in(((-.35,.72),False,1.048),((.70,-.38),True,1.032)): put(shop_out.leaf(d['door'],at,second,long),shop_out.fit(-10.12))
@@ -132,5 +134,7 @@ A=[p for g in d['fridge'] for p in g['v']];lo,hi=[[f(p[i] for p in A) for i in r
 for k,p,q in d['place']:
     if k!='fridge': continue
     X=FIT@Matrix.Translation(p)@Quaternion((q[3],*q[:3])).inverted().to_matrix().to_4x4();o0=len(V);V+=[X@Vector([(lo,hi)[i>>a&1][a] for a in range(3)]) for i in range(8)];F+=[[o0+i for i in t] for t in((0,2,1),(1,2,3),(4,5,6),(5,7,6),(0,1,4),(1,5,4),(2,6,3),(3,6,7),(0,4,2),(2,4,6),(1,3,5),(3,7,5))]
-for b in d['solid']: o0=len(V);V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3]
+# (without the post that stood unseen in the middle of the doorway)
+post=lambda p:.5<p.x<.73 and .47<p.y<.72
+for b in d['solid']: o0=len(V);Y=[U@Vector(p) for p in b['V']];V+=[FIT@Vector(p) for p in b['V']];F+=[[o0+x for x in t] for t in b['tri'] if len(set(t))==3 and not all(post(Y[x]) for x in t)]
 q=bpy.data.meshes.new('shop_solid');q.from_pydata(V,[],F);q.validate();x=bpy.data.objects.new('shop_solid',q);sc.collection.objects.link(x);fbx('shop_solid',[x]);print('P solid',len(q.polygons),[round(i,2) for i in x.dimensions],'pieces',len(obs))

@@ -81,7 +81,7 @@ def build():
         n=[p[2],q[2],q[2],p[2]];o.quad('out_blue',[(*p[:2],A),(*q[:2],A),(*q[:2],B),(*p[:2],B)],smooth=n);g=o.q['out_blue'];L=math.dist(p[:2],q[:2])
         g['uv'][-4:]=[((run+(L if e else 0))/PANEL,1-z/PANEL) for e,z in((0,A),(1,A),(1,B),(0,B))];run+=L
     rim=[p[:2] for p in arc]
-    for p,q in zip(rim,rim[1:]): o.quad('out_white',[(.80,.70,A),(*q,A),(*p,A)]);o.quad('out_roof',[(.80,.70,B),(*p,B),(*q,B)])
+    o.quad('out_white',[(.80,.70,A)]+[(*p,A) for p in rim[::-1]]);o.quad('out_roof',[(.80,.70,B)]+[(*p,B) for p in rim])
     # parapet cap and roof
     e,i=moved(LINE,.10),moved(LINE,-.42);C=TOP+.13;n=len(LINE)
     for j in range(n):
