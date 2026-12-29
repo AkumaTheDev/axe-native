@@ -64,6 +64,8 @@ public class Wardrobe : MonoBehaviour
 
     void Dress()
     {
+        // whatever was never chosen is his own
+        for (int i = 0; i < Slots; i++) Worn((Slot)i);
         bool mine = Worn(Slot.Skin).key == "", plain = mine && Worn(Slot.Top).key == "" && Worn(Slot.Legs).key == "" && Worn(Slot.Hat).key == "";
         foreach (var p in pieces) if (p.on) p.on.enabled = false;
         first.enabled = plain;
