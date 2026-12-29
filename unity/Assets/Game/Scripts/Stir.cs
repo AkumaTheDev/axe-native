@@ -197,7 +197,7 @@ public class Stir
         float up_ = h.y - Land.H(h.x, h.z);
         Brush(h, v, .42f, Mathf.Clamp01((1.25f - up_) / .5f) * .6f, body.Down ? .8f : .04f, dt);
         Part(Vector3.Lerp(h, head.position, .4f), v, .56f, dt);
-        if (!body.Down && body.flight.thrust && up_ < 4) Blow(h, 2.4f, 46 * Mathf.Clamp01(1.25f - up_ / 4), dt);
+        if (!body.Down && body.flight.thrust && up_ < 4) Blow(h, 2.4f, 80 * Mathf.Clamp01(1.25f - up_ / 4), dt);
         // the axe on its way down cuts through what grows there
         Vector3 a = body.arms.AxeHead, av = Speed(3, a, dt);
         if (!body.armed && !body.bare && !body.Down && (av - v).sqrMagnitude > 6) Brush(a, av, .26f, Mathf.Clamp01(1.8f - (a.y - Land.H(a.x, a.z)) / .5f), .1f, dt);

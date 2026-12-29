@@ -20,6 +20,11 @@ void StirLow(inout float3 w, float3 root, float2 at, float give)
     w.xz += p * (h * sin(a));
     w.y -= h * (1 - cos(a));
 }
+// only pushed along, by up to so many metres
+void StirAside(inout float3 w, float far)
+{
+    w.xz += tex2Dlod(_StirLow, float4(w.xz * _StirAt.z, 0, 0)).xy * (StirHolds(w.xz) * far);
+}
 // a bough is moved by so many metres, about the height at which he goes through
 void StirHigh(inout float3 w, float give)
 {

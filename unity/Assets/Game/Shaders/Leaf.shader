@@ -37,7 +37,7 @@ Shader "Axe/Leaf"
             float up = saturate((w.y - mul(unity_ObjectToWorld, float4(0,0,0,1)).y) * .8);
             w.xz += float2(sin(_Time.y * 1.7 + w.x * 1.3 + w.z), cos(_Time.y * 1.3 + w.z * 1.7)) * _Wind * up;
             float3 root = mul(unity_ObjectToWorld, float4(0,0,0,1)).xyz;
-            StirLow(w, root, lerp(root.xz, w.xz, .85), 1);
+            StirLow(w, root, lerp(root.xz, w.xz, .65), 1);
             v.vertex.xyz = mul(unity_WorldToObject, float4(w, 1)).xyz;
         }
         void surf (Input i, inout SurfaceOutput o)

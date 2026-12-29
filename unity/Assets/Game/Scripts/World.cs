@@ -466,7 +466,7 @@ public class World : MonoBehaviour
         if (Camera.main) Draw(Camera.main);
     }
     // near here, the plant of these kinds with the most of them round it, and no trunk, rock or wall in the way
-    public bool Thick(Vector3 at, int kind, int many, out Vector3 found)
+    public bool Thick(Vector3 at, int kind, int many, System.Predicate<Vector3> good, out Vector3 found)
     {
         int most = 0;
         found = at;
@@ -487,7 +487,7 @@ public class World : MonoBehaviour
             if (plots.Count > 0 || stop.Exists(t => (t - q).sqrMagnitude < 9)) continue;
             int n = 0;
             foreach (var o in all) if ((o - p).sqrMagnitude < .8f) n++;
-            if (n > most) { most = n; found = p; }
+            if (n > most && good(p)) { most = n; found = p; }
         }
         return most > 0;
     }
