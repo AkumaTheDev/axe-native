@@ -224,14 +224,17 @@ public static partial class Build
                 float stick = clip == "stand" ? 0 : clip == "walk" ? .56f : 1;
                 Play(40, stick, clip == "sprint");
                 var was = new Vector3?[2];
+                var trees = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None);
                 for (int k = 0; k < 60; k++)
                 {
                     Play(1, stick, clip == "sprint");
                     if (k % 2 == 0) face = Mathf.Max(face, InFace());
+                    // running flat into a tree, his shoe tips touch its roots: that says nothing about the ground
+                    bool trunk = trees.Any(x => Vector3.ProjectOnPlane(x.transform.position - him.transform.position, Vector3.up).magnitude < x.thick + .75f);
                     for (int i = 0; i < 2; i++)
                     {
                         // against a trunk or a rock he is pushed aside, feet and all
-                        if (!him.moves.Planted(i) || shoved) { was[i] = null; continue; }
+                        if (!him.moves.Planted(i) || shoved || trunk) { was[i] = null; continue; }
                         // a foot that stands: how far it is off the real ground, and whether it slides
                         float g = him.feet.SoleGap(i) * 1000;
                         Vector3 ball = him.arms == null ? Vector3.zero : Ik.Find(him.model, i == 0 ? "toes.L" : "toes.R").position;

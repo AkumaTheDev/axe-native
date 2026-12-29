@@ -464,7 +464,7 @@ public class World : MonoBehaviour
         bool indoors = false;
         foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5) indoors = true;
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
-        float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0075f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
+        float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0056f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
         RenderSettings.fogDensity = fog;
         Shader.SetGlobalFloat(High, Mathf.SmoothStep(0, 1, (up - 7) / 14));
         cam.farClipPlane = 300;
