@@ -69,12 +69,16 @@ public static partial class Build
         if (Vector3.Angle(along, should) > 1) throw new Exception("the desk's axes are mirrored");
         var s = root.gameObject.AddComponent<Staff>();
         s.desk = desk;
-        s.posts = new[] { 2.55f, 3.75f, 4.95f };
+        s.posts = new[] { 2.86f, 3.71f, 4.56f };
+        var chairs = root.Cast<Transform>().Where(t => t.name == "Chair").ToArray();
+        if (chairs.Length != 2) throw new Exception("the office chairs are missing");
+        s.chairs = new[] { chairs[0], null, chairs[1] };
+        s.laptops = new[] { root.Find("Loose/Laptop0"), null, root.Find("Loose/Laptop1") };
         s.people = new Person[3];
         for (int k = 0; k < 3; k++)
         {
             var p = s.people[k] = Someone(k + 1, root);
-            p.transform.localPosition = desk.localPosition + desk.localRotation * new Vector3(s.posts[k], 0, Staff.Post);
+            p.transform.localPosition = desk.localPosition + desk.localRotation * new Vector3(s.posts[k], 0, s.chairs[k] ? Staff.Sit : Staff.Post);
             p.transform.localRotation = desk.localRotation * Quaternion.Euler(0, 180, 0);
         }
         // the pile they take from
@@ -132,6 +136,9 @@ public static partial class Build
         // a look at the three of them from the door's side, and at each
         Stand(W(3.75f, 0, 9.4f), to);
         Run(20);
+        Seated(staff, n => Run(n));
+        Stand(W(3.75f, 0, 9.4f), to);
+        Run(20);
         Debug.Log($"AXE before being served: an order {(d.On ? "is" : "is not")} open, he holds {(d.Held == null ? "nothing" : "a box")}");
         Need(staff.people.All(p => p.Ready && !p.Down), "the staff are not there");
         foreach (var p in staff.people)
@@ -140,7 +147,7 @@ public static partial class Build
             Need(Mathf.Abs(at.y) < .03f && Mathf.Abs(at.z - Staff.Post) < .1f, $"{p.name} is not at the desk but at {at}");
             float low = Low(p);
             Debug.Log($"AXE {p.name} at {at}, shoes {low * 1000:0} mm off the floor");
-            Need(Mathf.Abs(low) < .02f, p.name + "'s shoes are not on the floor");
+            if (!p.Sits) Need(Mathf.Abs(low) < .02f, p.name + "'s shoes are not on the floor");
         }
         Shot("90-staff", W(3.75f, 1.45f, 9.0f), W(3.75f, .95f, 13), 50, 1280, 592);
         Run(25);
@@ -244,6 +251,7 @@ public static partial class Build
         }
         Look("97-back");
         ShotDead(staff, Run);
+        Afterwards(staff, n => Run(n));
         Physics.simulationMode = mode;
     }
 

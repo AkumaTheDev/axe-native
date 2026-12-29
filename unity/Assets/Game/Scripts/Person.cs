@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Anyone who is not the player: walks with 00's own movement, looks about, waves, carries a box, and is knocked over and gets up
 // again as he is. What a person does with it all is told from outside (Staff.cs); everybody met in the streets later is one too.
-public class Person : MonoBehaviour
+public partial class Person : MonoBehaviour
 {
     public Transform model;
     public SkinnedMeshRenderer skin;
@@ -157,28 +157,32 @@ public class Person : MonoBehaviour
             wear.Put(moves);
             // 00's arms hang clear of a wider body than theirs
             for (int i = 0; i < 2; i++) Ik.Turn(arm[i], transform.forward, i == 0 ? 13 : -13);
-            feet.Plant(moves, dt);
-            feet.Shade();
             Vector3 right = transform.right;
-            // he leans to what his arms do not reach
-            float want = 0;
-            if (box && grip > 0)
+            if (chair) AtDesk(dt);
+            else
             {
-                // where each wrist must be, from the shoulder it hangs on
-                Vector3 hip = spine.position;
-                for (; want < 46; want += 2)
+                feet.Plant(moves, dt);
+                feet.Shade();
+                // he leans to what his arms do not reach
+                float want = 0;
+                if (box && grip > 0)
                 {
-                    bool far = false;
-                    for (int i = 0; i < 2; i++)
+                    // where each wrist must be, from the shoulder it hangs on
+                    Vector3 hip = spine.position;
+                    for (; want < 46; want += 2)
                     {
-                        Vector3 at = Hold(i, out var fingers, out var back) - Quaternion.LookRotation(fingers, back) * palm[i];
-                        far |= (at - hip - Quaternion.AngleAxis(want, right) * (arm[i].position - hip)).magnitude > armLong * .97f;
+                        bool far = false;
+                        for (int i = 0; i < 2; i++)
+                        {
+                            Vector3 at = Hold(i, out var fingers, out var back) - Quaternion.LookRotation(fingers, back) * palm[i];
+                            far |= (at - hip - Quaternion.AngleAxis(want, right) * (arm[i].position - hip)).magnitude > armLong * .97f;
+                        }
+                        if (!far) break;
                     }
-                    if (!far) break;
                 }
+                lean = Mathf.Lerp(lean, want * Ik.Smooth(grip), Ik.Ease(.09f, dt));
+                if (lean > .1f) Ik.Turn(spine, right, lean);
             }
-            lean = Mathf.Lerp(lean, want * Ik.Smooth(grip), Ik.Ease(.09f, dt));
-            if (lean > .1f) Ik.Turn(spine, right, lean);
             sting = Mathf.MoveTowards(sting, 0, dt / .5f);
             if (sting > 0) Ik.Turn(chest, stung, 16 * Ik.Smooth(Mathf.Min(sting * 1.3f, (1 - sting) * 6)));
             Gaze(dt);
@@ -243,6 +247,8 @@ public class Person : MonoBehaviour
         acts = new DollActs(doll);
         blend = 1;
         ticks = 0;
+        chair = null;
+        lean = 0;
         box = null;
         grip = push = wave = waved = sting = 0;
         route.Clear();

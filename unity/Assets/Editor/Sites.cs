@@ -474,6 +474,7 @@ public static partial class Build
             piece.sheet = sheet.ToArray(); piece.start = start.ToArray(); piece.count = count.ToArray();
             all.Add(piece);
         }
+        Laptops(root, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle, on, loose, all, feet.v, feet.uv, feet.t);
         Object.DestroyImmediate(o);
         MeshFilter Sheet(string name, Mesh m, Material mat)
         {
@@ -547,7 +548,10 @@ public static partial class Build
         Leaves(root, o, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle);
         Things(root, middle, square);
         var s = root.gameObject.AddComponent<Site>();
-        s.layers = Layers("shop_layers", fronts, -.45f);
+        var brief = new List<Collider>();
+        var chairs = Chairs(root, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle, brief);
+        s.layers = Layers("shop_layers", fronts.Concat(chairs).ToArray(), -.45f);
+        foreach (var gone in brief) Object.DestroyImmediate(gone);
         s.shop = true;
 
         // the room as it stands in the forest, photographed all round for what is polished

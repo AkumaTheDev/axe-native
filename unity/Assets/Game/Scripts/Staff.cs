@@ -8,6 +8,9 @@ public class Staff : MonoBehaviour
     public Transform desk;
     public Person[] people;
     public float[] posts;
+    // who has a chair sits in it at a laptop; the others stand, and serve
+    public Transform[] chairs, laptops;
+    public const float Sit = 13.21f, Beside = .43f;
     public const float Top = .75f, Post = 13.15f, Lane = 13.8f, PileX = 5.35f, PileZ = 14.42f, Front = 12.07f;
     const float Pick = PileZ - .43f, Gap = 6.3f, Handed = 12.27f, First = 12.72f, Leave = 11.65f;
     const float Awake = 45;
@@ -49,6 +52,14 @@ public class Staff : MonoBehaviour
             var p = people[i];
             if (p.Down) { lay[i] = true; continue; }
             if (lay[i]) { lay[i] = false; Home(p, i); }
+            if (chairs[i] && !p.Sits && p.There)
+            {
+                Vector3 to = L(p.At) - L(chairs[i].position);
+                to.y = 0;
+                if (to.magnitude < .12f) p.Sit(chairs[i], laptops[i], true);
+                else if (Mathf.Abs(to.x - Beside) < .08f && Mathf.Abs(to.z) < .08f) p.Sit(chairs[i], laptops[i], false);
+                else Home(p, i);
+            }
             Watch(p, i, him, dt);
             // he does not walk into the customer who came round the desk
             Vector3 d = him - p.At;
@@ -58,7 +69,7 @@ public class Staff : MonoBehaviour
         // somebody comes up to the desk
         if (waved > 25 && at.z > 8.6f && at.z < Front && at.x > .5f && at.x < 7 && job == Job.None && !player.body.Down)
         {
-            var p = Closest(at.x);
+            var p = Greets(at.x);
             if (p && p.There) { p.Wave(); waved = 0; }
         }
         Serve(at, dt);
@@ -70,7 +81,8 @@ public class Staff : MonoBehaviour
         foreach (var p in people) p.Pose(dt);
     }
 
-    Person Closest(float x)
+    // whoever is nearest waves, sitting or standing
+    Person Greets(float x)
     {
         Person best = null;
         float least = 99;
@@ -78,9 +90,25 @@ public class Staff : MonoBehaviour
         return best;
     }
 
+    Person Closest(float x)
+    {
+        Person best = null;
+        float least = 99;
+        foreach (var p in people) if (p.Ready && !p.Down && !p.Sits && !chairs[System.Array.IndexOf(people, p)]) { float d = Mathf.Abs(L(p.At).x - x); if (d < least) { least = d; best = p; } }
+        return best;
+    }
+
     void Home(Person p, int i)
     {
         Vector3 at = L(p.At);
+        if (chairs[i])
+        {
+            // round behind the chair to its side
+            float x = posts[i] + Beside;
+            if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(x, 0, Lane), W(x, 0, Sit));
+            else p.Go(Out, W(Mathf.Abs(at.x - posts[i]) < .4f ? x : at.x, 0, at.z), W(x, 0, Lane), W(x, 0, Sit));
+            return;
+        }
         if (new Vector2(at.x - posts[i], at.z - Post).magnitude < .3f) p.Go(Out, W(posts[i], 0, Post));
         else if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(posts[i], 0, Lane), W(posts[i], 0, Post));
         else p.Go(Out, W(posts[i], 0, Lane), W(posts[i], 0, Post));
@@ -89,6 +117,8 @@ public class Staff : MonoBehaviour
     void Watch(Person p, int i, Vector3 him, float dt)
     {
         if (p == server && job is Job.Fetch or Job.Take) { p.look = p == server ? crate.t.position : null; return; }
+        // at work he looks up for who comes close
+        if (p.Sits && p.AtWork && p.Typing > .5f && (player.body.Down || (him - p.At).magnitude > 2.6f)) { p.look = p.Screen; return; }
         if (!player.body.Down && (him - p.At).magnitude < 5.5f) { p.look = him + Vector3.up * 1.15f; return; }
         if ((glanceIn[i] -= dt) < 0) { glanceIn[i] = Random.Range(2.5f, 7f); glance[i] = Random.value < .4f ? 0 : Random.Range(-45f, 45f); }
         p.look = p.At + Quaternion.Euler(0, p.Yaw + glance[i], 0) * Vector3.forward * 4 + Vector3.up * 1.05f;
@@ -117,7 +147,7 @@ public class Staff : MonoBehaviour
                 if (best == null || !who || !who.There) return;
                 crate = best;
                 server = who;
-                spotX = Mathf.Clamp(at.x, 2.9f, 4.65f);
+                spotX = Mathf.Clamp(at.x, 3.4f, 4.0f);
                 atPile = L(crate.t.position).x;
                 who.Go(In, W(L(who.At).x, 0, Lane), W(atPile, 0, Pick));
                 Next(Job.Fetch);
