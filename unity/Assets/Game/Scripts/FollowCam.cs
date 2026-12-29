@@ -15,7 +15,7 @@ public class FollowCam : MonoBehaviour
     // where the crosshair's ray starts and goes
     public Vector3 Pivot { get; private set; }
     public Vector3 Look => Quaternion.Euler(Pitch, Yaw, 0) * Vector3.forward;
-    float shake, near = 3.4f, side, ads, kickPitch;
+    float shake, near = 3.4f, side, ads, kickPitch, round;
     Vector3 focus;
     Camera lens;
 
@@ -23,6 +23,16 @@ public class FollowCam : MonoBehaviour
     public void Shake(float amount) { shake = Mathf.Max(shake, amount); }
     public void Kick(float up, float across) { kickPitch += up * Mathf.Rad2Deg; Yaw += across * Mathf.Rad2Deg; }
     static float To(float v, bool on, float time) => Mathf.MoveTowards(v, on ? 1 : 0, Time.deltaTime / time);
+
+    // round to his face, for the wardrobe
+    public void Front() => round = Mathf.DeltaAngle(Yaw, target.eulerAngles.y + 180);
+    public void Round(float dt, bool finger)
+    {
+        if (finger) round = 0;
+        float left = Mathf.MoveTowards(round, 0, Mathf.Max(20, Mathf.Abs(round) * 5) * dt);
+        Yaw += round - left;
+        round = left;
+    }
 
     // turning happens before anything aims
     public void Turn(bool armed, bool aiming)
@@ -33,6 +43,7 @@ public class FollowCam : MonoBehaviour
         lens.fieldOfView = 2 * Mathf.Atan(now) * Mathf.Rad2Deg;
         // 00 turns .005 rad for each screen point, slower through a narrower lens
         Vector2 look = hud.Look * (Mathf.Lerp(.42f, .2865f, side) * now / half);
+        Round(Time.deltaTime, look != Vector2.zero);
         Yaw += look.x;
         float kick = Mathf.Min(kickPitch, 40 * Time.deltaTime);
         kickPitch -= kick;

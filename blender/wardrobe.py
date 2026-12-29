@@ -125,6 +125,53 @@ class Made: name='tracksuit'
 cache['tracksuit']=strip
 got['top_track']=suit(lambda t:(np.abs(t[:,0]).max()<.40 and t[:,2].min()>.545 and t[:,2].max()<.925) ,lambda p:.014+.010*np.clip((.66-p[2])/.12,0,1)*(abs(p[0])<.2),Made,[(0,.385,.05),(0,-.385,.05),(2,.555,.06)])
 got['legs_track']=suit(lambda t:(t[:,2].max()<.665 and t[:,2].min()>.055 and np.abs(t[:,0]).max()<.2),lambda p:.011+.012*np.clip((.22-p[2])/.16,0,1),Made,[(2,.078,.05)])
+# ---- the legs of the bodies are drawn in where every pair of trousers covers them, so that they do not come through the hem of his shorts
+for k,P in got.items():
+    if not k.startswith('body'): continue
+    z=P.v[:,2];x=P.v[:,0];leg=(z>.262)&(z<.50)&(np.abs(x)<.17);mid=np.where(x<0,-.083,.083);less=np.clip((z-.262)/.03,0,1)*.32
+    P.v=P.v.copy();P.v[leg,0]=(mid+(x-mid)*(1-less))[leg];P.v[leg,1]=(-.038+(P.v[:,1]+.038)*(1-less))[leg]
+
+# ---- hair under a hat: whatever would come through it is pressed to its inside
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import bmesh
+def finer(P):
+    'every triangle in four, for hair too coarse to be pressed'
+    Q=Piece();Q.v=list(P.v);Q.w=list(P.w);Q.f=[];Q.uv=[];Q.n=[];Q.src=[];mids={}
+    def mid(a,b):
+        k=(min(a,b),max(a,b))
+        if k not in mids:
+            mids[k]=len(Q.v);Q.v.append((P.v[a]+P.v[b])/2);w=defaultdict(float)
+            for s in(a,b):
+                for n,x in P.w[s].items(): w[n]+=x/2
+            Q.w.append(w)
+        return mids[k]
+    for f,u,n,s in zip(P.f,P.uv,P.n,P.src):
+        a,b,c=f;d,e,g=mid(a,b),mid(b,c),mid(c,a);ud,ue,ug=(u[0]+u[1])/2,(u[1]+u[2])/2,(u[2]+u[0])/2;nd,ne,ng=n[0]+n[1],n[1]+n[2],n[2]+n[0]
+        for t,uu,nn in(((a,d,g),(u[0],ud,ug),(n[0],nd,ng)),((d,b,e),(ud,u[1],ue),(nd,n[1],ne)),((g,e,c),(ug,ue,u[2]),(ng,ne,n[2])),((d,e,g),(ud,ue,ug),(nd,ne,ng))): Q.f.append(t);Q.uv.append(uu);Q.n.append(nn);Q.src.append(s)
+    Q.v=np.array(Q.v);Q.f=np.array(Q.f);Q.uv=np.array(Q.uv);Q.n=np.array(Q.n);return Q
+def shell(points):
+    'the hull of a hat without its peak, and its lower edge'
+    p=points[points[:,1]<.235];bm=bmesh.new()
+    for q in p: bm.verts.new(q)
+    r=bmesh.ops.convex_hull(bm,input=bm.verts);bm.normal_update();t=BVHTree.FromBMesh(bm);bm.free();return t,float(p[:,2].min())
+ownhat=np.unique(HV[(HU[:,0]<.69)]);ownhat=ownhat[H[ownhat,2]>1.235]
+hats={'cap':shell(H[ownhat]),'hodl':shell(got['hat_hodl'].v)}
+for h in('hair_short','hair_bob','hair_rainbow'):
+    base=finer(finer(got[h])) if h=='hair_short' else got[h]
+    for k,(tree,low) in hats.items():
+        Q=Piece();Q.__dict__.update(base.__dict__);Q.part=None;v=base.v.copy();n=0
+        for i,p in enumerate(v):
+            if p[2]<low+.004: continue
+            # from the middle of the head outwards, level with the point as long as that is below the crown
+            c=Vector((0,-.05,min(max(p[2],low+.02),1.38)));d=Vector(p)-c;far=d.length
+            if far<1e-4: continue
+            hit=tree.ray_cast(c,d.normalized())
+            if hit[0] is None: continue
+            most=max(.05,hit[3]-.016)
+            if far>most: v[i]=np.array(c+d.normalized()*most);n+=1
+        Q.v=v;got[h+'_'+k]=Q;print('W UNDER',h,k,'edge',round(low,3),'pressed',n,'of',len(v))
+
 # ---- one picture for everything but the skins
 cells={};SIZE={'hair_rainbow':512,'top_slm':512,'legs_jeans':512,'hat_hodl':512}
 def cell(k,s,uv):

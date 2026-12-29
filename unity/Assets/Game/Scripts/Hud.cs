@@ -142,7 +142,7 @@ public class Hud : MonoBehaviour
         }
         if (Pressed("update")) updater.Tap();
         if (Pressed("account")) { wardrobe.Close(); account.Tap(); }
-        if (Pressed("closet")) wardrobe.Tap();
+        if (Pressed("closet")) { wardrobe.Tap(); if (wardrobe.Open) player.cam.Front(); }
         foreach (string v in pressed) if (v.Length == 8 && v.StartsWith("closet")) wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1);
         if (Pressed("leave")) account.Leave();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }

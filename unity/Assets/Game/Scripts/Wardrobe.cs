@@ -15,6 +15,9 @@ public class Wardrobe : MonoBehaviour
         // key "" is his own; "none" is nothing at all
         public string key, says;
         public SkinnedMeshRenderer on;
+        // hair: the same pressed under his own cap, and under the HODL cap
+        public SkinnedMeshRenderer cap, hodl;
+        public SkinnedMeshRenderer Shown(string hat) => slot != Slot.Hair || !on ? on : hat == "" ? cap : hat == "hodl" ? hodl : on;
         public Material look;
         // which zones of a body it covers
         public int[] covers;
@@ -67,7 +70,7 @@ public class Wardrobe : MonoBehaviour
         // whatever was never chosen is his own
         for (int i = 0; i < Slots; i++) Worn((Slot)i);
         bool mine = Worn(Slot.Skin).key == "", plain = mine && Worn(Slot.Top).key == "" && Worn(Slot.Legs).key == "" && Worn(Slot.Hat).key == "";
-        foreach (var p in pieces) if (p.on) p.on.enabled = false;
+        foreach (var p in pieces) foreach (var r in new[] { p.on, p.cap, p.hodl }) if (r) r.enabled = false;
         first.enabled = plain;
         hair.enabled = Worn(Slot.Hair).key == "";
         own.enabled = !plain;
@@ -78,6 +81,8 @@ public class Wardrobe : MonoBehaviour
         {
             var show = new HashSet<int> { Shoes };
             if (mine) foreach (int z in BodyZones) if (!covered.Contains(z)) show.Add(z);
+            // his own legs end in his shoes: that last piece belongs to the shin
+            if (mine && !covered.Contains(Shin)) show.Add(Foot);
             if (Worn(Slot.Top).key == "") show.Add(Shirt);
             if (Worn(Slot.Legs).key == "") show.Add(Shorts);
             if (Worn(Slot.Hat).key == "") show.Add(Hat);
@@ -85,10 +90,11 @@ public class Wardrobe : MonoBehaviour
         }
         foreach (var p in worn)
         {
-            if (!p.on) continue;
-            p.on.enabled = true;
-            p.on.sharedMaterial = p.look;
-            if (p.slot == Slot.Skin) Cut(p.on, BodyZones, new HashSet<int>(BodyZones.Where(z => !covered.Contains(z))));
+            var r = p.Shown(Worn(Slot.Hat).key);
+            if (!r) continue;
+            r.enabled = true;
+            r.sharedMaterial = p.look;
+            if (p.slot == Slot.Skin) Cut(r, BodyZones, new HashSet<int>(BodyZones.Where(z => !covered.Contains(z))));
         }
     }
 

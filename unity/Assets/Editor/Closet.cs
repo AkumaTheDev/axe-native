@@ -51,7 +51,7 @@ public static partial class Build
         void Add(Wardrobe.Slot slot, string key, string says, string mesh = null, string look = "wear_sheet", params int[] covers)
         {
             var on = mesh == null ? null : hung[mesh];
-            all.Add(new Wardrobe.Piece { slot = slot, key = key, says = says, on = on, look = on ? Mat(look) : null, covers = covers });
+            all.Add(new Wardrobe.Piece { slot = slot, key = key, says = says, on = on, look = on ? Mat(look) : null, covers = covers, cap = slot == Wardrobe.Slot.Hair && on ? hung[mesh + "_cap"] : null, hodl = slot == Wardrobe.Slot.Hair && on ? hung[mesh + "_hodl"] : null });
         }
         const int T = Wardrobe.Trunk, U = Wardrobe.UpperSleeve, L = Wardrobe.LowerSleeve, H = Wardrobe.Thigh, K = Wardrobe.Knee, S = Wardrobe.Shin;
         Add(Wardrobe.Slot.Skin, "", "Original");
@@ -103,7 +103,8 @@ public static partial class Build
         {
             Off();
             Need(w.Put(p.slot, p.key) && w.Worn(p.slot) == p, "he cannot wear " + p.says);
-            if (p.on) Need(p.on.enabled && p.on.sharedMaterial == p.look && p.on.sharedMaterial.mainTexture, p.says + " is not seen on him");
+            var seen = p.Shown(w.Worn(Wardrobe.Slot.Hat).key);
+            if (p.on) Need(seen && seen.enabled && seen.sharedMaterial == p.look && seen.sharedMaterial.mainTexture, p.says + " is not seen on him");
             if (p.on) Both(p.slot.ToString().ToLower() + "-" + p.key);
         }
         // the arrows go round the whole row and come back
@@ -120,6 +121,14 @@ public static partial class Build
         void Set(string name, params (Wardrobe.Slot s, string key)[] what) { Off(); foreach (var (s, key) in what) Need(w.Put(s, key), "nothing is called " + key); Both(name); }
         Set("set-tracksuit", (Wardrobe.Slot.Top, "track"), (Wardrobe.Slot.Legs, "track"), (Wardrobe.Slot.Hat, "none"), (Wardrobe.Slot.Hair, "short"));
         Set("set-puffer", (Wardrobe.Slot.Skin, "panda"), (Wardrobe.Slot.Top, "puffer"), (Wardrobe.Slot.Legs, "dark"), (Wardrobe.Slot.Hat, "none"), (Wardrobe.Slot.Hair, "none"), (Wardrobe.Slot.Eyes, "scanner"));
+        Set("set-hodl", (Wardrobe.Slot.Skin, "wolf"), (Wardrobe.Slot.Top, "slm"), (Wardrobe.Slot.Legs, "jeans"), (Wardrobe.Slot.Hat, "hodl"), (Wardrobe.Slot.Eyes, "blue"), (Wardrobe.Slot.Mouth, "candle"));
+        foreach (string hair in new[] { "short", "bob", "rainbow" })
+            foreach (string hat in new[] { "hodl", "none" }) Set("hair-" + hair + "-" + hat, (Wardrobe.Slot.Hair, hair), (Wardrobe.Slot.Hat, hat));
+        // opening it brings the camera round to his face, and a finger on the picture takes over
+        var view = eye.GetComponent<FollowCam>();
+        view.Front();
+        for (int i = 0; i < 200; i++) view.Round(.02f, false);
+        Need(Mathf.Abs(Mathf.DeltaAngle(view.Yaw, him.transform.eulerAngles.y + 180)) < 1, "the camera does not come round to his face: " + view.Yaw);
         Set("set-hodl", (Wardrobe.Slot.Skin, "wolf"), (Wardrobe.Slot.Top, "slm"), (Wardrobe.Slot.Legs, "jeans"), (Wardrobe.Slot.Hat, "hodl"), (Wardrobe.Slot.Eyes, "blue"), (Wardrobe.Slot.Mouth, "candle"));
         // in a run, where a piece on the wrong bones would tear
         Play(24, 1, true);
