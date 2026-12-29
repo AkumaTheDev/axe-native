@@ -17,7 +17,9 @@ public static partial class Build
     static bool shoved;
     // what would make a build not worth releasing
     static readonly List<string> wrong = new List<string>();
-    static void Need(bool good, string what) { if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
+    // how many times something was checked: as many on the way to an app as with all the pictures
+    static int needs;
+    static void Need(bool good, string what) { needs++; if (good) return; wrong.Add(what); Debug.LogError("AXE WRONG " + what); }
 
     // some steps of the real movement with everything on top, as in the game: the stick ahead by this much, and the buttons
     static float beat = Tick;
@@ -74,6 +76,9 @@ public static partial class Build
     // Everything that grows is handed to one camera for one picture; the editor would pile it up, so each picture has a camera of its own.
     static string heaviest;
     static int most;
+    static bool few;
+    static readonly HashSet<string> Always = new HashSet<string> { "01-play", "31-account-out", "31-account-wallets", "44-inside", "62-hall", "91-person-1", "99-rocket" };
+    static bool Wanted(string name) => !few || Always.Contains(name);
     static Texture2D Photo(int w, int h, Action after = null)
     {
         var cam = UnityEngine.Object.Instantiate(eye);
@@ -99,6 +104,8 @@ public static partial class Build
         eye.fieldOfView = 52;
         eye.transform.position = him.transform.position + him.transform.rotation * new Vector3(0, 1.6f, -3.4f);
         eye.transform.LookAt(him.transform.position + Vector3.up * 1.05f);
+        // (without a picture the buttons are still drawn, in case that goes wrong)
+        if (!Wanted(name)) { var blank = RenderTexture.GetTemporary(w, h); RenderTexture.active = blank; who.hud.Paint(w, h, dpi, held, thumb, stick); RenderTexture.active = null; RenderTexture.ReleaseTemporary(blank); return; }
         File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Photo(w, h, () => who.hud.Paint(w, h, dpi, held, thumb, stick)).EncodeToJPG(92));
     }
 
@@ -151,6 +158,7 @@ public static partial class Build
 
     static void Shot(string name, Vector3 from, Vector3 at, float fov = 40, int w = 960, int h = 444)
     {
+        if (!Wanted(name)) return;
         // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
         var frozen = new List<GameObject>();
         var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).ToArray();
@@ -276,10 +284,12 @@ public static partial class Build
 
         Stand(0, 0, 0);
         Play(40);
-        // the parts do not need each other, so that several copies of Unity can share them out (ci/once.sh hands them over in PARTS), and so that
-        // one can be looked at while it is being made ("look guns desk" in ci/stage). An app is only released after all of them.
-        string asked = Environment.GetEnvironmentVariable("PARTS");
-        var parts = (string.IsNullOrEmpty(asked) ? File.ReadAllText("../ci/stage") : "- " + asked).Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
+        // the parts do not need each other, so that one can be looked at while it is being made ("look guns desk" in ci/stage). An app is only
+        // released after the checks of all of them. A picture takes the cloud machine over a second and there are hundreds, so on the way to an app
+        // only a few are taken; "look all" takes every one, and follows each release.
+        string stage = File.ReadAllText("../ci/stage").Trim();
+        few = stage == "app";
+        var parts = stage == "look all" ? new string[0] : stage.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
         if (parts.Contains("time")) { Slow(); return; }
         foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
         foreach (var part in Parts)
@@ -291,7 +301,7 @@ public static partial class Build
         }
         Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
         Debug.Log("AXE " + heaviest);
-        Debug.Log("AXE pictures done");
+        Debug.Log($"AXE checked {needs} times, {Directory.GetFiles(shots).Length} pictures");
     }
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>

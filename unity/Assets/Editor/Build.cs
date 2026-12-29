@@ -30,7 +30,7 @@ public static partial class Build
             MakeScene();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) throw new Exception("no graphics, no check pictures");
             Look();
-            // first only the pictures and checks are looked at; the app follows once they are right (ci/stage)
+            // "look ..." in ci/stage: only the checks and their pictures; "app": the app follows if all is right
             if (File.ReadAllText("../ci/stage").Trim() != "app") { Debug.Log("AXE looked, not building the app yet"); EditorApplication.Exit(3); return; }
             if (wrong.Count > 0) throw new Exception("not released: " + string.Join("; ", wrong));
             App();
@@ -40,47 +40,6 @@ public static partial class Build
             Debug.LogException(e);
             EditorApplication.Exit(1);
         }
-    }
-
-    // One copy of Unity makes the app while others go through the checks (ci/once.sh). Each makes the scene for itself, and Sum shows they are the same.
-    public static void Make() => Alone(App);
-    public static void Check() => Alone(() =>
-    {
-        if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) throw new Exception("no graphics, no check pictures");
-        Look();
-        if (wrong.Count > 0) throw new Exception("not released: " + string.Join("; ", wrong));
-    });
-
-    static void Alone(Action job)
-    {
-        try
-        {
-            AssetDatabase.Refresh();
-            Library();
-            Directory.CreateDirectory(Out);
-            Settings();
-            MakeScene();
-            Sum();
-            job();
-        }
-        catch (Exception e)
-        {
-            Debug.LogException(e);
-            EditorApplication.Exit(1);
-        }
-    }
-
-    // a number for the whole scene: what is in it, where, and how fine
-    static void Sum()
-    {
-        var all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Select(t =>
-        {
-            Vector3 p = t.position * 1000, a = t.rotation * Vector3.forward * 1000, s = t.lossyScale * 1000;
-            var m = t.GetComponent<MeshFilter>();
-            return $"{t.name} {p.x:0} {p.y:0} {p.z:0} {a.x:0} {a.y:0} {a.z:0} {s.x:0} {s.y:0} {s.z:0} {(m && m.sharedMesh ? m.sharedMesh.vertexCount : 0)} {t.GetComponents<Component>().Length}";
-        }).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-        using var md5 = System.Security.Cryptography.MD5.Create();
-        Debug.Log($"AXE sum {all.Length} {BitConverter.ToString(md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", all)))).Replace("-", "")}");
     }
 
     // Unity's own build servers call this first, then build the app themselves
