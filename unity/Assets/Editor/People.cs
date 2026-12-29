@@ -17,6 +17,7 @@ public static partial class Build
         if (toes.z < 0) m.transform.rotation = Quaternion.Euler(0, 180, 0) * m.transform.rotation;
         if (m.TryGetComponent(out Animator anim)) UnityEngine.Object.DestroyImmediate(anim);
         var p = o.AddComponent<Person>();
+        o.AddComponent<Lids>().shut = Tex("person_" + k + "_shut");
         p.model = m.transform;
         p.skin = m.GetComponentInChildren<SkinnedMeshRenderer>();
         if (!p.skin) throw new Exception("person " + k + " has no bones");
@@ -156,6 +157,17 @@ public static partial class Build
         {
             Vector3 a = desk.InverseTransformPoint(staff.people[k].At);
             Shot($"91-person-{k + 1}", W(a.x + .5f, 1.25f, a.z - 1.9f), W(a.x, .85f, a.z), 42, 740, 592);
+            var lids = staff.people[k].GetComponent<Lids>();
+            lids.Set(true);
+            Shot($"91-person-{k + 1}-shut", W(a.x + .5f, 1.25f, a.z - 1.9f), W(a.x, .85f, a.z), 42, 740, 592);
+            lids.Set(false);
+            // half a minute by the clock: how often, how long, and open at the end of each
+            int blinks = 0, dark = 0;
+            bool was = false;
+            for (int i = 0; i < 1800; i++) { lids.Tick(1f / 60); if (lids.Shut && !was) blinks++; if (lids.Shut) dark++; was = lids.Shut; }
+            Debug.Log($"AXE {staff.people[k].name} blinks {blinks} times in 30 s, {dark / 60f / Mathf.Max(blinks, 1):0.00} s each");
+            Need(blinks >= 4 && blinks <= 13 && dark < blinks * 12, staff.people[k].name + " does not blink as the player does");
+            lids.Set(false);
             Shot($"91-person-{k + 1}-back", W(a.x + .7f, 1.3f, a.z + 1.35f), W(a.x, .75f, a.z), 60, 740, 592);
         }
         // what they cost: all three, one step of time
