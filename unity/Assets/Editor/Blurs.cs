@@ -104,7 +104,7 @@ public static partial class Build
         QualitySettings.lodBias = .02f;
         Color32[] Out(string name)
         {
-            eye.transform.position = at + new Vector3(31, 3, -45); eye.transform.LookAt(at + Vector3.up * 6.5f); eye.fieldOfView = 17;
+            eye.transform.position = at + new Vector3(31, 19, -45); eye.transform.LookAt(at + Vector3.up * 6.5f); eye.fieldOfView = 17;
             var t = Photo(500, 700);
             File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), t.EncodeToJPG(92));
             var c = t.GetPixels32();

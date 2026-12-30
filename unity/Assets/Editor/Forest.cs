@@ -128,11 +128,15 @@ public static partial class Build
     // it may stand, so that a tree coming nearer neither turns nor changes its light
     static Greens.Kind[] Pictures()
     {
-        const int S = 512, W = 320, Side = 4096;
+        // Free: so many rows at the top of each stay empty and unseen, or the foot of the one over it would show above the tip
+        const int S = 512, W = 320, Side = 4096, Free = 16;
         var sheet = new Color32[Side * Side];
         var all = new Greens.Kind[16];
         bool fog = RenderSettings.fog;
         RenderSettings.fog = false;
+        // where they stand no shadows are drawn any more, on the real trees either
+        var shadows = QualitySettings.shadows;
+        QualitySettings.shadows = ShadowQuality.Disable;
         var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
         cam.orthographic = true;
         cam.clearFlags = CameraClearFlags.SolidColor;
@@ -150,7 +154,7 @@ public static partial class Build
             var rs = o.GetComponentsInChildren<Renderer>();
             var b = rs[0].bounds;
             foreach (var r in rs) b.Encapsulate(r.bounds);
-            float tall = b.max.y + .1f, wide = Mathf.Max(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
+            float tall = (b.max.y + .1f) / (1 - (float)Free / S), wide = Mathf.Max(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
             Color[] Take(int w, int h, float halfW, float halfH, Vector3 from, Quaternion turn)
             {
                 cam.transform.SetPositionAndRotation(from, turn);
@@ -187,11 +191,11 @@ public static partial class Build
             }
             void Lay(Color[] c, int w, int x) { for (int j = 0; j < S; j++) for (int i = 0; i < w; i++) sheet[(y0 + j) * Side + x0 + x + i] = c[j * w + i]; }
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var nor = new List<Vector3>(); var tri = new List<int>();
-            void Quad(Vector3 mid, Vector3 across, Vector3 up, Vector3 face, float u0, float u1)
+            void Quad(Vector3 mid, Vector3 across, Vector3 up, Vector3 face, float u0, float u1, int top)
             {
                 int i = v.Count;
                 v.AddRange(new[] { mid - across - up, mid + across - up, mid - across + up, mid + across + up });
-                float a = (x0 + u0) / Side, b = (x0 + u1) / Side, c = (float)y0 / Side, d = (float)(y0 + S) / Side;
+                float a = (x0 + u0) / Side, b = (x0 + u1) / Side, c = (float)y0 / Side, d = (float)(y0 + top) / Side;
                 uv.AddRange(new[] { new Vector2(a, c), new Vector2(b, c), new Vector2(a, d), new Vector2(b, d) });
                 for (int q = 0; q < 4; q++) nor.Add(face);
                 tri.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
@@ -200,10 +204,11 @@ public static partial class Build
             {
                 Quaternion q = Quaternion.Euler(0, s * 90, 0);
                 Lay(Take(W, S, wide, tall / 2, new Vector3(0, tall / 2, 0) - q * Vector3.forward * 30, q), W, s * W);
-                Quad(new Vector3(0, tall / 2, 0), q * Vector3.right * wide, Vector3.up * tall / 2, q * Vector3.back, s * W, (s + 1) * W);
+                float seen = tall * (S - Free) / S / 2;
+                Quad(new Vector3(0, seen, 0), q * Vector3.right * wide, Vector3.up * seen, q * Vector3.back, s * W, (s + 1) * W, S - Free);
             }
             Lay(Take(S, S, wide, wide, new Vector3(0, tall + 20, 0), Quaternion.Euler(90, 0, 0)), S, 4 * W);
-            Quad(new Vector3(0, tall * .42f, 0), Vector3.right * wide, Vector3.forward * wide, Vector3.up, 4 * W, 4 * W + S);
+            Quad(new Vector3(0, tall * .42f, 0), Vector3.right * wide, Vector3.forward * wide, Vector3.up, 4 * W, 4 * W + S, S);
             Object.DestroyImmediate(o);
             var m = new Mesh { name = "picture" + n16 };
             m.SetVertices(v); m.SetUVs(0, uv); m.SetNormals(nor); m.SetTriangles(tri, 0);
@@ -213,6 +218,7 @@ public static partial class Build
         }
         Object.DestroyImmediate(cam.gameObject);
         RenderSettings.fog = fog;
+        QualitySettings.shadows = shadows;
         var tex = new Texture2D(Side, Side, TextureFormat.RGBA32, false);
         tex.SetPixels32(sheet);
         System.IO.File.WriteAllBytes(Out + "pictures_diff.png", tex.EncodeToPNG());

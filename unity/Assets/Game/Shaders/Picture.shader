@@ -1,4 +1,5 @@
-// A far tree: four pictures of it, one for each side, standing crosswise and one lying flat for when he flies over. The light is already in them.
+// A far tree: four pictures of it, one from each side, of which the one that fits is seen, turned to the camera; and one lying flat for when he flies
+// over. The light is already in them.
 Shader "Axe/Picture"
 {
     Properties { _MainTex ("Pictures", 2D) = "white" {} _Cutoff ("Cutoff", Float) = .4 }
@@ -24,11 +25,22 @@ Shader "Axe/Picture"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 float3 root = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz, n = normalize(mul((float3x3)unity_ObjectToWorld, v.normal)), to = normalize(_WorldSpaceCameraPos - root - float3(0, 5, 0));
-                // a picture seen on its edge fades out
-                o.face = saturate(abs(dot(n, to)) * 4 - .35);
+                float3 at = mul(unity_ObjectToWorld, v.vertex).xyz;
+                if (n.y > .5) o.face = saturate(abs(to.y) * 4 - .35);
+                else
+                {
+                    // the side he sees most of; halfway to the next one both are there for a moment
+                    float2 h = normalize(to.xz + float2(.00001, 0));
+                    o.face = saturate((dot(n.xz, h) - .7071) * 9 + 1) * saturate(length(to.xz) * 4 - .35);
+                    float3 off = at - root;
+                    float across = dot(off, cross(n, float3(0, 1, 0)));
+                    at = root + float3(0, off.y, 0) + cross(float3(h.x, 0, h.y), float3(0, 1, 0)) * across;
+                    // (one not seen is not drawn)
+                    if (o.face <= 0) at = root;
+                }
+                o.pos = mul(UNITY_MATRIX_VP, float4(at, 1));
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
