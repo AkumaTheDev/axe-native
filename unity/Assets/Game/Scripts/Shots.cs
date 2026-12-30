@@ -159,6 +159,8 @@ public class Shots : MonoBehaviour
     static void Bit(ParticleSystem p, Vector3 at, Vector3 vel, float size, Color c) =>
         p.Emit(new ParticleSystem.EmitParams { position = at, velocity = vel, startSize = size * Random.Range(.5f, 1.3f), startLifetime = Random.Range(.4f, .9f), startColor = c, rotation3D = Random.insideUnitSphere * 360 }, 1);
 
+    public void Dust(Vector3 at, Vector3 vel, float size, float life) => Puff(dust, at, vel, size, life, new Color(.46f, .40f, .31f, .55f));
+
     // a hole, a crack or a scorch, lying on what it struck and going with it when that moves
     void Scar(RaycastHit hit, Material mat, float size, float life)
     {
@@ -272,6 +274,7 @@ public class Shots : MonoBehaviour
         Sfx.Boom(at);
         if (World.Main) World.Main.stir.Blast(at, Reach);
         Loose.Blast(at, Reach * .8f);
+        Glass.Blast(at, Reach);
         Person.Blast(at, Reach, Throw);
         int n = Physics.OverlapSphereNonAlloc(at, Reach, near, Feet.World, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)

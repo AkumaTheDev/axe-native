@@ -108,6 +108,7 @@ public static partial class Build
         s.ware = true;
         s.layers = Layers("ware_layers", new[] { plain, box }, -.3f);
         Object.DestroyImmediate(plain.gameObject);
+        Glaze(root, s, 11);
 
         // the hall as it stands in the forest, photographed all round for what is polished
         var spot = Find(Land.Place.Warehouse, Land.Yards);

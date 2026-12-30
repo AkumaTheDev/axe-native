@@ -187,6 +187,18 @@ public class Loose : MonoBehaviour
         return any;
     }
 
+    // something heavy sweeps through here
+    public static void Crush(Vector3 from, Vector3 to, float round, Vector3 speed)
+    {
+        int n = Physics.OverlapCapsuleNonAlloc(from, to, round, near, Mask);
+        for (int i = 0; i < n; i++)
+        {
+            var t = Of(near[i]);
+            if (!t || t.body.linearVelocity.sqrMagnitude > speed.sqrMagnitude * .3f) continue;
+            Push(t, t.body.worldCenterOfMass, Vector3.ClampMagnitude(speed * .6f + Vector3.up, 6));
+        }
+    }
+
     public static void Blast(Vector3 at, float reach)
     {
         // all of the trays first, so that what stands behind is there to be hit

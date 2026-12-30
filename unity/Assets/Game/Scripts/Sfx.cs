@@ -115,6 +115,87 @@ public static class Sfx
         return Clip("thud", d, (s == Surface.Glass || s == Surface.Metal ? .5f : .55f) * Master);
     }
 
+    // glass: the snap as a crack runs, the crash of a pane coming down, one piece breaking on the floor
+    static AudioClip Snap()
+    {
+        var d = Room(.42f);
+        Burst(d, 0, .05f, .9f, Pass.High, 3200);
+        Burst(d, .004f, .11f, .5f, Pass.Band, 5200);
+        for (int i = 0; i < 7; i++) Ring(d, Random.Range(.01f, .22f), Random.Range(3200, 8800f), .16f, Random.Range(.03f, .10f));
+        return Clip("snap", d, .8f * Master);
+    }
+    static AudioClip Crash(float long_, int rings, float low)
+    {
+        var d = Room(long_);
+        Burst(d, 0, .16f, low, Pass.Band, 2600);
+        Burst(d, 0, long_ * .7f, low * .6f, Pass.High, 5200);
+        for (int i = 0; i < rings; i++) { float at = Random.value * Random.value * long_ * .8f; Ring(d, at, Random.Range(2300, 9500f), .22f * (1 - at / long_), Random.Range(.02f, .13f)); }
+        return Clip("crash", d, .75f * Master);
+    }
+    // one small thing ringing from 'at' on
+    static void Ring(float[] d, float at, float hz, float gain, float len)
+    {
+        int s = (int)(at * Rate);
+        for (int i = 0; s + i < d.Length && i < len * 5 * Rate; i++) { float t = i / (float)Rate; d[s + i] += (Mathf.Sin(6.2831853f * hz * t) + .4f * Mathf.Sin(6.2831853f * hz * 1.53f * t)) * gain * Mathf.Exp(-t / len * 1.6f); }
+    }
+    // wood: the axe going in, fibres giving way one after another, a tree coming down
+    static AudioClip Chop()
+    {
+        var d = Room(.34f);
+        Tone(d, 210, 92, .05f, .9f, .16f);
+        Burst(d, 0, .035f, .9f, Pass.Band, 2100);
+        Burst(d, 0, .12f, .7f, Pass.Low, 700);
+        for (int i = 0; i < 4; i++) Burst(d, .03f + Random.value * .12f, .02f, .3f, Pass.Band, Random.Range(1500, 4000f));
+        return Clip("chop", d, .85f * Master);
+    }
+    static AudioClip Creak()
+    {
+        var d = Room(2.6f);
+        // it gives in jerks that come quicker and louder
+        for (float t = .02f, gap = .19f; t < 2.45f; t += gap * Random.Range(.5f, 1.4f), gap = Mathf.Max(.016f, gap * .93f))
+        {
+            float k = .10f + .45f * t / 2.5f;
+            Burst(d, t, Random.Range(.012f, .04f), k, Pass.Band, Random.Range(500, 2600f));
+            if (Random.value < .3f) Ring(d, t, Random.Range(240, 620f), k * .4f, .05f);
+        }
+        return Clip("creak", d, .8f * Master);
+    }
+    static AudioClip Break()
+    {
+        var d = Room(.8f);
+        Burst(d, 0, .05f, 1, Pass.Band, 1500);
+        Tone(d, 150, 60, .1f, .8f, .3f);
+        for (int i = 0; i < 16; i++) Burst(d, Random.value * Random.value * .6f, Random.Range(.012f, .04f), Random.Range(.2f, .6f), Pass.Band, Random.Range(700, 3800f));
+        return Clip("break", d, .9f * Master);
+    }
+    static AudioClip Fell()
+    {
+        var d = Room(1.9f);
+        Tone(d, 74, 31, .3f, 1, .8f);
+        Burst(d, 0, .5f, 1, Pass.Low, 300);
+        Burst(d, 0, 1.5f, .5f, Pass.High, 2600, .8f);
+        for (int i = 0; i < 26; i++) Burst(d, Random.value * Random.value * 1.4f, Random.Range(.01f, .035f), Random.Range(.1f, .4f), Pass.Band, Random.Range(900, 4500f));
+        return Clip("fell", d, Master);
+    }
+    // a thing spinning through the air: once round is once louder
+    static AudioClip Whirl()
+    {
+        var d = Room(.62f);
+        for (int i = 0; i < 3; i++) Burst(d, i * .19f, .17f, .5f - i * .1f, Pass.Band, 620 - i * 60, .8f);
+        return Clip("whirl", d, .7f * Master);
+    }
+
+    static AudioClip snap, crash, tinkle, chop, creak, breaks, fell, whirl;
+    static float lastCrash = -9, lastTinkle = -9;
+    public static void Crack(Vector3 at, float k) { Warm(); Play(snap, k * Fall(Away(at), 9), .1f); }
+    public static void Shatter(Vector3 at, float k) { Warm(); if (Time.time - lastCrash < .05f && Application.isPlaying) return; lastCrash = Time.time; Play(crash, k * Fall(Away(at), 12), .1f); }
+    public static void Tinkle(Vector3 at, float k) { Warm(); if (Time.time - lastTinkle < .03f && Application.isPlaying) return; lastTinkle = Time.time; Play(tinkle, k * Fall(Away(at), 7), .22f); }
+    public static void Chopped(Vector3 at) { Warm(); Play(chop, Fall(Away(at), 7), .08f); }
+    public static void Creaks(Vector3 at) { Warm(); Play(creak, Fall(Away(at), 12), .06f); }
+    public static void Breaks(Vector3 at, float k = 1) { Warm(); Play(breaks, k * Fall(Away(at), 16), .1f); }
+    public static void Falls(Vector3 at, float k = 1) { Warm(); Play(fell, k * Fall(Away(at), 18), .07f); }
+    public static void Whirls() { Warm(); Play(whirl, .8f, .05f); }
+
     public static void Warm()
     {
         if (speakers != null && speakers[0]) return;
@@ -127,6 +208,7 @@ public static class Sfx
         fist.fire = new[] { Fire(fist, "fist"), Fire(fist, "fist") };
         // near, further and far off: the highs are gone from a far one
         boom = new[] { Boom(1), Boom(.4f), Boom(.15f) };
+        snap = Snap(); crash = Crash(1.1f, 46, .8f); tinkle = Crash(.45f, 12, .3f); chop = Chop(); creak = Creak(); breaks = Break(); fell = Fell(); whirl = Whirl();
         thuds = System.Array.ConvertAll((Surface[])System.Enum.GetValues(typeof(Surface)), Thud);
         var o = new GameObject("Sound");
         speakers = new AudioSource[16];
@@ -141,6 +223,7 @@ public static class Sfx
         foreach (var c in fist.fire) yield return c;
         foreach (var c in boom) yield return c;
         foreach (var c in thuds) yield return c;
+        foreach (var c in new[] { snap, crash, tinkle, chop, creak, breaks, fell, whirl }) yield return c;
     }
 
     static void Play(AudioClip c, float volume, float jitter, float after = 0)

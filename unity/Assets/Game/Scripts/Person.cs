@@ -64,6 +64,7 @@ public partial class Person : MonoBehaviour
     void OnDestroy()
     {
         all.Remove(this);
+        Flesh.Forget(skin);
         if (doll == null) return;
         foreach (var q in doll.parts.Values) limbs.Remove(q.shape);
         doll.End();
@@ -185,6 +186,7 @@ public partial class Person : MonoBehaviour
             }
             sting = Mathf.MoveTowards(sting, 0, dt / .5f);
             if (sting > 0) Ik.Turn(chest, stung, 16 * Ik.Smooth(Mathf.Min(sting * 1.3f, (1 - sting) * 6)));
+            Mend(dt);
             Gaze(dt);
             Miss = 0;
             wave = Mathf.Max(0, wave - dt);
@@ -266,20 +268,69 @@ public partial class Person : MonoBehaviour
     }
 
     // a round, a blade or a blast in the flesh: it bleeds, the whole body goes limp and is thrown along the shot, the part struck most of all
-    const float Throw = 2;
+    const float Throw = 2, Heavy = 45, Topples = 33;
+    float shaken, hurt;
+    int legs;
+    // hit but still on his feet: he bends round where it went in and is turned by it, and comes up again
+    float reel;
+    Vector3 reelAxis;
+    float reelTwist;
+    bool reelHead;
+    public float Reeling => reel;
+    public float Health => hp;
+    void Reel(Vector3 at, Vector3 dir, bool skull)
+    {
+        reel = 1;
+        Vector3 way = new Vector3(dir.x, 0, dir.z).normalized;
+        reelAxis = Vector3.Cross(Vector3.up, way);
+        reelTwist = Mathf.Clamp(Vector3.Dot(Vector3.Cross(at - Middle, way), Vector3.up) * 260, -34, 34);
+        reelHead = skull;
+        wave = 0;
+    }
+    void Mend(float dt)
+    {
+        shaken = Mathf.MoveTowards(shaken, 0, 16 * dt);
+        hurt += dt;
+        // left alone it heals
+        if (hurt > 8 && !Dead) { hp = Mathf.MoveTowards(hp, Whole, 6 * dt); legs = 0; }
+        if (reel <= 0) return;
+        reel = Mathf.MoveTowards(reel, 0, dt / .75f);
+        float k = Ik.Smooth(Mathf.Min(1, (1 - reel) * 9)) * Ik.Smooth(Mathf.Min(1, reel * 1.5f));
+        Ik.Turn(spine, reelAxis, (reelHead ? 10 : 15) * k);
+        Ik.Turn(chest, reelAxis, (reelHead ? 8 : -9) * k);
+        Ik.Turn(chest, Vector3.up, reelTwist * k);
+        Ik.Turn(head, reelAxis, (reelHead ? 34 : 16) * k);
+        // an arm comes up to it
+        for (int i = 0; i < 2; i++) Ik.Turn(arm[i], reelAxis, -18 * k);
+    }
     public void Wound(Collider part, Vector3 at, Vector3 dir, float harm, float scale = 1)
     {
         if (!Ready || gone > .3f) return;
         dir.Normalize();
         if (Blood.Main) Blood.Main.Wound(at, dir, scale);
         bool skull = part && (part == solid[1] || part == doll.parts["head"].shape);
-        if (!Down) Drop(moves.Across + dir * Throw);
+        // where it went in: the head is the worst place, an arm or a leg the least
+        string limb = "";
+        if (part && !skull) foreach (var p in doll.parts.Values) if (p.shape == part) limb = p.name;
+        bool leg = limb.StartsWith("thigh") || limb.StartsWith("shin") || limb.StartsWith("foot") || !Down && at.y < At.y + .52f;
+        if (harm < Heavy) harm *= skull ? 2.4f : leg || limb.StartsWith("arm") || limb.StartsWith("fore") ? .7f : 1;
+        shaken += harm;
+        hurt = 0;
+        // one round makes him reel; it takes more, or a leg shot away, to bring him down
+        if (!Down)
+        {
+            if (hp - harm > 0 && shaken < Topples && !(leg && ++legs > 1)) { hp -= harm; Reel(at, dir, skull); return; }
+            Drop(moves.Across + dir * Throw);
+        }
         Doll.Part near = null;
         float least = 99;
         foreach (var p in doll.parts.Values) { float d = p.shape == part ? -1 : (p.body.position - at).sqrMagnitude; if (d < least) { least = d; near = p; } }
-        near.body.linearVelocity += Vector3.ClampMagnitude(dir * (6 / Mathf.Max(near.body.mass, 1.5f)), 3);
-        // in the head it is over at once
-        hp -= skull && harm > 0 ? Whole : harm;
+        // each round throws the limb it goes into, turns it, and shakes the rest of him
+        near.body.linearVelocity += Vector3.ClampMagnitude(dir * (9 / Mathf.Max(near.body.mass, 1.5f)), 4.2f);
+        near.body.angularVelocity += Vector3.ClampMagnitude(Vector3.Cross(at - near.body.worldCenterOfMass, dir) * 60, 9);
+        doll.parts["torso"].body.linearVelocity += dir * .35f;
+        ticks = Mathf.Min(ticks, 60);
+        hp -= harm;
         if (hp > 0 || Dead) return;
         Dead = true;
         pooled = false;
@@ -315,8 +366,9 @@ public partial class Person : MonoBehaviour
     {
         acts = null;
         doll.Stop();
-        hp = Whole;
-        if (Dead) blend = 0;
+        // knocked down is not healed
+        shaken = 0; legs = 0; reel = 0;
+        if (Dead) { hp = Whole; blend = 0; Flesh.Wash(skin); }
         moves.Place(at, yaw);
         transform.SetPositionAndRotation(moves.At, Quaternion.Euler(0, moves.Yaw, 0));
         face = moves.Yaw;
@@ -333,6 +385,7 @@ public partial class Person : MonoBehaviour
         dots.SetFloat("_Gone", gone);
         skin.SetPropertyBlock(dots);
         skin.enabled = gone < 1;
+        Flesh.Hide_(skin, gone > .25f);
     }
 
     // ---- what hits people

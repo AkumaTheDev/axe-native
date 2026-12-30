@@ -61,6 +61,8 @@ public static partial class Build
             bl.Ready();
             bl.Tick(Tick);
             who.shots.Tick(Tick);
+            if (Litter.Main) Litter.Main.Tick(Tick);
+            if (Glass.Main) Glass.Main.Tick(Tick);
             foreach (var ps in new[] { him.jet.smoke, him.jet.sparks, who.bombs.sparks, who.shots.fire, who.shots.smoke, who.shots.dust, who.shots.chips, who.shots.grit, who.shots.embers, bl.drops, bl.mist }) ps.Simulate(Tick, false, false, false);
         }
     }
@@ -169,7 +171,7 @@ public static partial class Build
     {
         // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
         var frozen = new List<GameObject>();
-        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s => s.enabled).Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).Concat(who.tiger ? new[] { who.tiger.skin } : new SkinnedMeshRenderer[0]).ToArray();
+        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s => s.enabled).Concat(Person.all.Where(p => p && p.skin.enabled).SelectMany(p => p.GetComponentsInChildren<SkinnedMeshRenderer>())).Concat(who.tiger ? who.tiger.GetComponentsInChildren<SkinnedMeshRenderer>() : new SkinnedMeshRenderer[0]).ToArray();
         foreach (var skin in skins)
         {
             var pose = new Mesh();
@@ -335,7 +337,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["coins"] = Found, ["rush"] = Rushes,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["coins"] = Found, ["rush"] = Rushes, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 
     static void First()

@@ -6,8 +6,20 @@ public class Site : MonoBehaviour
 {
     // made by the editor (Sites.cs): for each layer: ceiling or not, how many across x and z, the corner, the heights
     public TextAsset layers;
+    // the same with no glass in its windows: used once he has broken one large enough to go through
+    public TextAsset broken;
+    [System.NonSerialized] public int spare;
+    int also = -1;
+    public void Open()
+    {
+        if (!broken) return;
+        layers = broken; broken = null;
+        sheets = null; told = 0; read = 1;
+        also = id; id = spare;
+    }
     public float step = .1f;
     public bool shop, ware;
+    public void Forget(Moves m) { m.Drop(id); if (also >= 0) m.Drop(also); }
     // the foot of each ladder, and (x, z) the way out of it, y how high its top rung is
     public Vector3[] ladderFoot = new Vector3[0], ladderOut = new Vector3[0];
     public float[] rung = new float[0], first = new float[0];
@@ -26,7 +38,7 @@ public class Site : MonoBehaviour
             System.Buffer.BlockCopy(b, 0, sheets, 0, sheets.Length * 4);
             return true;
         }
-        if (told >= (int)sheets[0]) { sheets = null; layers = null; return false; }
+        if (told >= (int)sheets[0]) { sheets = null; layers = null; if (also >= 0) { m.Drop(also); also = -1; } return false; }
         told++;
         var f = sheets;
         int p = read, turn = Mathf.RoundToInt(transform.eulerAngles.y / 90) & 3;

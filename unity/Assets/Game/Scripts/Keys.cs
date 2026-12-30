@@ -49,6 +49,14 @@ public partial class Hud
         return At(y1, y2);
     }
 
+    // Axe's charge: a pink glow round the square, 6 css px wide at first, 22 when full, and then beating between 18 and 28 three times a second
+    float Glow()
+    {
+        var b = player.boom;
+        if (!b || !player.body.spark || b.phase != Boomerang.Phase.Draws) return 0;
+        return b.Full ? 23 + Mathf.Sin((settled ? 0 : Time.unscaledTime) * 6 * Mathf.PI) * 5 : 6 + b.Charged * 16;
+    }
+
     void Pad(Frame f)
     {
         m.Pane(f.corner.x * f.css, f.corner.y * f.css, 1, 1, f.pad * f.css);
@@ -59,7 +67,7 @@ public partial class Hud
         foreach (var c in cells)
         {
             bool held = Held(c.verb) || c.verb == "aim" && Aim;
-            if (c.shape >= 0) { m.Key(c.shape, c.at.x, c.at.y, c.neon, Along(c.verb, held, .18f), held, c.shape == 3 && empty ? 1 + Bezier(beat, .42f, 0, .58f, 1) : 0); continue; }
+            if (c.shape >= 0) { m.charge = c.shape == 2 ? Glow() : 0; m.Key(c.shape, c.at.x, c.at.y, c.neon, Along(c.verb, held, .18f), held, c.shape == 3 && empty ? 1 + Bezier(beat, .42f, 0, .58f, 1) : 0); continue; }
             Color tone = held ? Marks.Ink : Marks.Dim;
             float w = held ? 2.4f : 1.5f, r = c.r, x = c.at.x, y = c.at.y;
             m.Ring(x, y, r * .78f, tone, w);
@@ -75,6 +83,7 @@ public partial class Hud
         Vector2 at = Arms(f);
         m.Pane(at.x * f.css, at.y * f.css, 1, 1, f.pad * f.css * Mathf.Lerp(1, .94f, Along("weapon", Held("weapon"), .14f)));
         int k = player.Weapon;
+        m.charge = 0;
         m.Key(4, 0, 0, new Color(1, 1, 1, player.Laden ? .4f : 1), 0, false, 0, new Rect(k % 4 / 4f, k < 4 ? .5f : 0, .25f, .5f));
     }
 

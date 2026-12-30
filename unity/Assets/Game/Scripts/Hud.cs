@@ -197,6 +197,7 @@ public partial class Hud : MonoBehaviour
         if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
+        else if (player.body.spark && !player.Down && (player.boom.phase == Boomerang.Phase.Draws || player.boom.phase == Boomerang.Phase.Throws)) Cross(f, null);
         if (updater.Label != "") Row(f, Offer(f), updater.Label, updater.Share, Held("update"));
         if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
         if (account.Open) Wallets(f);
@@ -372,7 +373,7 @@ public partial class Hud : MonoBehaviour
     {
         float k = Mathf.Max(1, Mathf.Round(f.hud * f.css)), cx = Mathf.Round(f.w * f.css / 2), cy = Mathf.Round(f.h * f.css / 2);
         m.Pane(cx, cy, 1, 1, k);
-        float s = Mathf.Min(60, Mathf.Round((6 + g.Spread(player.body.flight.across.magnitude) * 700) / 2) * 2);
+        float s = Mathf.Min(60, Mathf.Round((g == null ? 8 : 6 + g.Spread(player.body.flight.across.magnitude) * 700) / 2) * 2);
         for (int pass = 0; pass < 2; pass++)
         {
             float p = pass == 0 ? 1 : 0, t = 1 + 2 * p, arm = 5 + p;

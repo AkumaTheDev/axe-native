@@ -7,7 +7,11 @@ public class Arms
     readonly Hands hands;
     readonly Transform[] spine = new Transform[3];
     readonly Transform neck, head, axe, offArm;
-    readonly Hands.Hold onAxe, onBall;
+    readonly Hands.Hold onAxe, onBall, onSpark;
+    // the particle axe lies in the same fist, its handle the same way
+    readonly Vector3 sparkAt;
+    readonly Quaternion sparkTurn;
+    Transform spark;
     // for each gun: the firing hand, the other hand in front, and what that one takes to reload
     readonly Hands.Hold[] onGrip = new Hands.Hold[3], onFore = new Hands.Hold[3], onLoad = new Hands.Hold[3];
     readonly Hands.Hold[] fist = new Hands.Hold[2];
@@ -77,6 +81,13 @@ public class Arms
         axeHandle = inv * World(way).normalized;
         axeEdge = inv * World(edge).normalized;
         Debug.Log($"AXE handle {half * 2000:0} x {thick * 2000:0} mm, moved {shift * 1000} mm into the palm, edge {edge * 1000}, finger gaps {Gaps(onAxe)} mm");
+
+        const float Thick = Boomerang.Height * .051f;
+        Vector3 bar = hands.Map(1).Seat(Thick), up_ = World(way).normalized, out_ = Vector3.ProjectOnPlane(World(edge), up_).normalized;
+        onSpark = hands.Take(1, new[] { HandMap.Bar.Of(bar, way, X, Thick, Thick, Thick, .3f, .6f) });
+        sparkAt = axe.InverseTransformPoint(hands.Point(1, bar) - up_ * .095f);
+        sparkTurn = Quaternion.Inverse(axe.rotation) * Quaternion.LookRotation(Vector3.Cross(out_, up_), up_);
+        Debug.Log($"AXE the axe is {(top - butt) * 1000:0} mm long, the particle axe {Boomerang.Height * 1000:0}; finger gaps {Gaps(onSpark)} mm");
 
         // each gun's grip and trigger, what the other hand holds, and what it reloads with (sizes from blender/gun.py and guns.py)
         Hands.Hold Take(int side, float half, float thick, float round, float up, float down, float size, params HandMap.Bar[] trigger) =>
@@ -186,7 +197,7 @@ public class Arms
     public Vector3 Elbow(int side) => hands.Elbow(side);
 
     // the axe rides in the fist; the animation knows nothing of the palm
-    public void Fist(bool armed, bool bare = false, float guard = 0, int gun = 0)
+    public void Fist(bool armed, bool bare = false, float guard = 0, int gun = 0, bool dots = false, bool gone = false)
     {
         axe.localPosition = axeAt;
         axe.localRotation = axeTurn;
@@ -198,8 +209,33 @@ public class Arms
             hands.Close(1, fist[1], w);
             return;
         }
-        hands.Close(1, onAxe, (1 - hold) * (1 - Ik.Smooth(free)));
+        hands.Close(1, dots ? onSpark : onAxe, (1 - hold) * (1 - Ik.Smooth(free)) * (gone ? .4f : 1));
         if (armed && hold > 0) hands.Close(1, onGrip[gun], hold);
+    }
+
+    public void Take(Transform t)
+    {
+        spark = t;
+        t.SetParent(axe, false);
+        t.localPosition = sparkAt; t.localRotation = sparkTurn;
+        Vector3 s = axe.lossyScale;
+        t.localScale = new Vector3(1 / s.x, 1 / s.y, 1 / s.z);
+    }
+    public Vector3 SparkHand => hands.Point(1, onSpark.seat);
+    public Vector3 SparkMiddle => spark.TransformPoint(Boomerang.Points().bounds.center);
+    // the throw is the overhead chop, let go of on the way down; then the hand goes out to what comes back
+    public void Throw(Boomerang b, Transform root, Quaternion chestTurn)
+    {
+        float w = Ik.Smooth(b.Shows);
+        if (w > 0) Cut(b.Swung * 3, true, w, root, chestTurn, -14);
+        w = Ik.Smooth(b.Reaches);
+        if (w <= 0) return;
+        Vector3 to = b.flying.position - hands.Shoulder(1).position;
+        // never across his face
+        Vector3 own = Quaternion.Inverse(root.rotation) * to.normalized;
+        own.x = Mathf.Max(own.x, .25f); own.z = Mathf.Max(own.z, .1f); own.y = Mathf.Clamp(own.y, -.5f, .6f);
+        to = root.rotation * own.normalized;
+        hands.Grab(1, hands.Shoulder(1).position + to * (hands.ArmLength(1) * .9f), (to + Vector3.up * .5f).normalized, (Vector3.up - root.right * .3f).normalized, onSpark, Vector3.down + root.right * .3f, w);
     }
 
     // the middle of its head
@@ -236,7 +272,11 @@ public class Arms
         if (!s.On) return;
         s.Now(out float at, out float w);
         if (w <= 0) return;
-        Swing.Place(at, s.chop, hands.ArmLength(1), down, out var hand, out var handle, out var edge, out var elbow);
+        Cut(at, s.chop, w, root, chestTurn, down);
+    }
+    void Cut(float at, bool chop, float w, Transform root, Quaternion chestTurn, float down)
+    {
+        Swing.Place(at, chop, hands.ArmLength(1), down, out var hand, out var handle, out var edge, out var elbow);
         // the cut goes the way his chest is turned, level with the ground
         Vector3 front = Vector3.ProjectOnPlane(chestTurn * Vector3.forward, Vector3.up);
         Quaternion chest = front.sqrMagnitude > .01f ? Quaternion.LookRotation(front) : root.rotation;

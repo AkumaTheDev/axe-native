@@ -24,7 +24,7 @@ public class Feet
     // each unit of slope by this much beforehand, so that they do not bob with every step
     const float Near = .2f, Reach = .985f, Most = .24f, Before = .25f, Brisk = 2.2f;
     // what he stands on and runs into; the things on the shop's tables give way instead (Loose.cs)
-    public const int World = ~(1 << 2 | Loose.Mask);
+    public const int World = ~(1 << 2 | Loose.Mask | 1 << Glass.Shards);
 
     public Feet(Transform model, Transform[] blobs, System.Func<Transform, Matrix4x4> rest)
     {

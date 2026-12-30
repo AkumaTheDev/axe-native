@@ -12,6 +12,7 @@ public partial class Player : MonoBehaviour
     public Marker marker;
     public Shots shots;
     public Bombs bombs;
+    public Boomerang boom;
     public Delivery boxes;
     public World world;
     // a fall from this high (m) takes him off his feet; any less he lands on them, as 00 does
@@ -28,10 +29,12 @@ public partial class Player : MonoBehaviour
     public bool GunOut => body.armed && !Laden;
     // nothing in his hands: fire punches
     public bool Bare => body.bare && !Laden;
-    enum Holds { Axe, Marker, Rifle, Rocket, Fists }
+    enum Holds { Axe, Marker, Rifle, Rocket, Fists, Spark }
+    // the way the weapon button goes round: the thrown axe comes right after the axe
+    static readonly Holds[] Round_ = { Holds.Axe, Holds.Spark, Holds.Marker, Holds.Rifle, Holds.Rocket, Holds.Fists };
     Holds holds;
     // which of them he has in his hands, for the button that uses it
-    public int Weapon => Rides ? 5 : (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
+    public int Weapon => Rides ? 5 : body.spark ? 6 : (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -50,7 +53,8 @@ public partial class Player : MonoBehaviour
         holds = what;
         body.bare = what == Holds.Fists;
         axe.enabled = what == Holds.Axe;
-        body.Take(what == Holds.Axe || what == Holds.Fists ? -1 : what - Holds.Marker);
+        body.Take(what >= Holds.Marker && what <= Holds.Rocket ? what - Holds.Marker : -1);
+        boom.Hold(what == Holds.Spark);
     }
 
     // something hit him, or he fell from high up
@@ -87,7 +91,8 @@ public partial class Player : MonoBehaviour
         cooldown -= Time.deltaTime;
         bool down = body.Down;
         boxes.Tick(Time.deltaTime);
-        cam.Turn(GunOut && !down, hud.Aim);
+        cam.Turn((GunOut || boom.phase == Boomerang.Phase.Draws || boom.phase == Boomerang.Phase.Throws) && !down, hud.Aim);
+        if (body.spark) boom.Tick(hud.Held("square"), !down && !Laden && !Rides && !body.moves.Holds && body.moves.ThrowStage == 0, Mathf.Min(Time.deltaTime, 1f / 20));
         body.look = cam.Look;
         if (down)
         {
@@ -99,14 +104,14 @@ public partial class Player : MonoBehaviour
         }
         if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;
-        bool free = !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
+        bool free = !s.Busy && !boom.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
         // the triangle: a box in reach is taken, one in his hands is put down, and he gets on what he can ride
         if (hud.Pressed("triangle") && free && !boxes.Use()) GetOn();
-        // the weapon button: the axe, the paint marker, the rifle, the bazooka, his bare fists
-        else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None) Hold((Holds)(((int)holds + 1) % 5));
+        // the weapon button: the axe, the one he throws, the paint marker, the rifle, the bazooka, his bare fists
+        else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None) Hold(Round_[(System.Array.IndexOf(Round_, holds) + 1) % Round_.Length]);
         Move();
         if (body.Down || Rides) return;
-        if (Bare) Fists.Land(body, this, Time.deltaTime); else Swinging(s);
+        if (Bare) Fists.Land(body, this, Time.deltaTime); else if (!body.spark) Swinging(s);
         if (GunOut) marker.Run(hud.Held("square") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("circle"), body.flight.across.magnitude);
     }
 
@@ -120,15 +125,16 @@ public partial class Player : MonoBehaviour
         Vector2 stick = hud.Stick;
         bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("square") || g.sinceShot < GunSim.HoldTicks);
         // boxing he squares up to where he looks
+        bool drawn = body.spark && (boom.phase == Boomerang.Phase.Draws || boom.phase == Boomerang.Phase.Throws);
         bool boxing = Bare && !m.Holds && (hud.Held("square") || m.Guard > .5f);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing || boxing, hud.Held("cross"), !GunOut && !Bare && !Laden && !m.Holds && hud.Held("square"), 0);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing || boxing || drawn, hud.Held("cross"), !GunOut && !Bare && !body.spark && !Laden && !m.Holds && hud.Held("square"), 0);
         if (Bare) m.Fists(boxing && hud.Held("square"));
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {
             Vector3 to = target.transform.position - transform.position;
             to.y = 0;
-            float off = to.magnitude - (BladeReach + target.thick);
+            float off = to.magnitude - (BladeReach + target.Face(transform.position));
             float want = body.swing.stage == Swing.Stage.Follow ? 0 : Mathf.Clamp(off * 9, -2.4f, 2.4f);
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
@@ -158,10 +164,13 @@ public partial class Player : MonoBehaviour
     }
 
     // what the look is on, for a throw
-    Vector3 Aimed()
+    // (a check says it itself)
+    [System.NonSerialized] public Vector3? aimAt;
+    public Vector3 Aimed()
     {
+        if (aimAt is Vector3 told) return told;
         Vector3 from = cam.Pivot, way = cam.Look;
-        return from + way * (Physics.Raycast(from, way, out var h, Bombs.Far, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.distance : Bombs.Far);
+        return from + way * (Glass.Ray(from, way, Bombs.Far, out var h) ? h.distance : Bombs.Far);
     }
 
     // What he may not pass: whatever he stands in puts him aside, and nothing upright may lie between where he was and where he is,
@@ -237,6 +246,7 @@ public partial class Player : MonoBehaviour
     // how far in front of him the blade lands (measured from 00's sweep on his arm and this axe)
     const float BladeReach = .84f;
 
+    Vector3 headWas;
     void Swinging(Swing s)
     {
         bool hit = s.Read(body.moves, out bool began);
@@ -251,15 +261,14 @@ public partial class Player : MonoBehaviour
         }
         body.down = down;
         Loose.Cut(s, body.arms.AxeHead, transform.forward, Time.deltaTime);
+        // and any window its head goes through
+        Vector3 now = body.arms.AxeHead;
+        if (s.stage == Swing.Stage.Strike && Time.deltaTime > 0) Glass.Strike(transform.position + Vector3.up * .75f + Vector3.ProjectOnPlane(headWas - transform.position, Vector3.up) * .3f, now, 1, (now - headWas) / Time.deltaTime);
+        headWas = now;
         if (hit && !target) Person.Cut(transform.position, transform.forward);
         if (!hit || !target) return;
         s.bit = true;
         body.moves.Bite();
-        Vector3 out_ = transform.position - target.transform.position;
-        out_.y = 0;
-        chips.transform.position = target.transform.position + Vector3.up * target.cut + out_.normalized * target.thick;
-        chips.transform.rotation = Quaternion.LookRotation(out_.normalized + Vector3.up * .8f);
-        chips.Emit(22);
         cam.Shake(.05f);
         target.Hit(transform.position);
     }

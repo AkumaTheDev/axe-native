@@ -267,7 +267,7 @@ public static partial class Build
         Physics.simulationMode = mode;
     }
 
-    // shot, they bleed, go limp all over, and get up again; shot more, or in the head, they stay down
+    // shot once they reel and stay on their feet; shot more they bleed, go limp all over and are thrown about by each further round
     static void ShotDead(Staff staff, Action<int, Action<int>> run)
     {
         var desk = staff.desk;
@@ -280,7 +280,7 @@ public static partial class Build
         {
             var p = staff.people[k];
             Vector3 to = (p.Down ? p.Middle : p.At + Vector3.up * high), from = W(4.4f, 1.2f, 10.6f);
-            bool lands = Physics.Raycast(from, to - from, out var h, 9, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            bool lands = Glass.Ray(from, (to - from).normalized, 9, out var h);
             Person.Ray(from, (to - from).normalized, 9, ref lands, ref h);
             Need(lands && Person.Of(h.collider) == p, $"a shot at {p.name} meets {(lands ? h.collider.name : "nothing")}");
             if (lands) who.shots.Round(from, h.point, true, h);
@@ -289,7 +289,13 @@ public static partial class Build
         void Wait(int steps, Action<int> each = null) => run(steps, i => { Loose(1, Vector3.zero); each?.Invoke(i); });
         var one = staff.people[1];
         At(1, .75f);
-        Need(one.Down && !one.Dead, "one round does not knock him down, or kills him");
+        Need(!one.Down && !one.Dead && one.Health < 90, $"one round knocks him down, or does nothing ({one.Health:0})");
+        float bent = 0;
+        Wait(8, i => bent = Mathf.Max(bent, one.Reeling)); See("98-reels", 1);
+        Need(bent > .5f, "a round in the chest does not make him reel");
+        int fired = 1;
+        while (!one.Down && fired < 9) { At(1, .75f); fired++; if (!one.Down) Wait(6); }
+        Need(one.Down && !one.Dead && fired is > 1 and < 5, $"he goes down after {fired} rounds, {(one.Dead ? "dead" : "alive")}");
         Wait(3); { Vector3 a = desk.InverseTransformPoint(one.Middle); Shot("98-splash", W(a.x - .75f, 1.35f, a.z + 1.0f), W(a.x, .75f, a.z), 60, 1280, 592); }
         See("98-shot-0", 1); Shot("98-shot-front", W(3.0f, 1.5f, 11.0f), W(3.75f, .8f, 13.4f), 55, 1280, 592);
         Wait(6); See("98-shot-1", 1);
@@ -298,15 +304,19 @@ public static partial class Build
         int before = blood.Stains;
         Need(before >= 3, "his blood lands nowhere: " + before);
         // the rest of a burst while he lies
-        for (int i = 0; i < 5; i++) { At(1, .5f); Wait(6); }
-        Need(one.Dead, "six rounds do not kill");
+        while (!one.Dead && fired < 14) { At(1, .5f); fired++; Wait(4); if (fired == 4) See("98-shot-lying", 1); Wait(4); }
+        Debug.Log($"AXE {one.name} dies of {fired} rounds");
+        Need(one.Dead && fired is > 3 and < 10, $"it takes {fired} rounds to kill");
         float fastest = 0;
         Wait(100, i => { if (i > 30) fastest = Mathf.Max(fastest, one.Fastest); });
         See("99-dead-1", 1);
         // another, in the head
         var two = staff.people[0];
         At(0, 1.2f);
-        Need(two.Dead, "a round in the head does not kill");
+        Need(!two.Dead, "one round in the head kills already");
+        for (fired = 1; !two.Dead && fired < 6; fired++) { Wait(5); At(0, two.Down ? 1 : 1.2f); }
+        Debug.Log($"AXE {two.name} dies of {fired} rounds in the head");
+        Need(two.Dead && fired < 5, $"it takes {fired} rounds in the head to kill");
         Wait(4); See("99-head-0", 0);
         Wait(14); See("99-head-1", 0);
         Wait(240, i => { if (i > 60) fastest = Mathf.Max(fastest, Mathf.Max(one.Fastest, two.Fastest)); });

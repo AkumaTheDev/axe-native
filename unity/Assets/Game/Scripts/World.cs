@@ -93,7 +93,7 @@ public partial class World : MonoBehaviour
         foreach (long k in gone) far.Remove(k);
         gone.Clear();
         foreach (var s in sites) if (!s.Value || (s.Value.transform.position - at).magnitude > 150) gone.Add(s.Key);
-        foreach (long k in gone) { if (sites[k]) { moves?.Drop(sites[k].id); Gone(sites[k].gameObject); } sites.Remove(k); }
+        foreach (long k in gone) { if (sites[k]) { if (moves != null) sites[k].Forget(moves); Gone(sites[k].gameObject); } sites.Remove(k); }
     }
     static void Gone(Object o) { if (!o) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
@@ -124,6 +124,7 @@ public partial class World : MonoBehaviour
         var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Shop || s.place == Land.Place.Warehouse ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
+        site.spare = ids++;
     }
 
     // ---- a square of ground and all that grows on it
@@ -506,6 +507,7 @@ public partial class World : MonoBehaviour
         cam.farClipPlane = 300;
         GeometryUtility.CalculateFrustumPlanes(cam, view);
         greens.Begin(cam);
+        if (Litter.Main) Litter.Main.Draw(cam);
         foreach (var s in squares.Values)
         {
             float d = Mathf.Sqrt(s.box.SqrDistance(eye));

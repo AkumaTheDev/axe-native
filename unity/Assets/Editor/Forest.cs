@@ -39,6 +39,9 @@ public static partial class Build
         Solid(low); Solid(high, "bark");
         var chop = o.AddComponent<ChopTree>();
         chop.top = top;
+        chop.wood = Mat("wood");
+        // the notch is worked out in the models' own metres
+        foreach (var f in o.GetComponentsInChildren<MeshFilter>()) for (int i = 0; i < 16; i++) if (Mathf.Abs(f.transform.localToWorldMatrix[i] - Matrix4x4.identity[i]) > 1e-3f) throw new System.Exception($"{f.name} does not lie as it is drawn:\n{f.transform.localToWorldMatrix}");
         // how thick the trunk is at the notch
         float widest = 0;
         foreach (var f in high.GetComponentsInChildren<MeshFilter>())

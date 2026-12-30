@@ -132,7 +132,9 @@ public static partial class Build
             case "beacon": m = New("Beacon"); break;
             case "rush": m = New("Rush"); m.enableInstancing = true; break;
             case "coin": m = New("Coin"); m.mainTexture = Must("coin_diff"); m.SetTexture("_BumpMap", Must("coin_nor")); m.enableInstancing = true; break;
-            case "wood": m = new Material(Shader.Find("Standard")) { color = new Color(.62f, .43f, .25f) }; m.SetFloat("_Glossiness", .15f); break;
+            case "wood": m = New("Wood"); m.SetTexture("_Noise", Noise()); break;
+            case "chip": m = New("Wood"); m.SetTexture("_Noise", Noise()); m.SetFloat("_Chip", 1); break;
+            case "needle": m = new Material(Shader.Find("Standard")) { color = new Color(.17f, .24f, .08f) }; m.SetFloat("_Glossiness", .2f); break;
             case "hair": m = New("Hair"); m.mainTexture = Must("hair"); break;
             case "eyes": case "mouth": m = New("Face"); m.mainTexture = Must(key); break;
             case "body": m = new Material(Shader.Find("Standard")) { mainTexture = Must("body") }; m.SetFloat("_Glossiness", .3f); break;
@@ -160,6 +162,11 @@ public static partial class Build
             case "hole": m = New("Scar"); m.SetTexture("_Noise", Noise()); break;
             case "scorch": m = New("Scar"); m.SetFloat("_Kind", 1); m.SetTexture("_Noise", Noise()); break;
             case "crack": m = New("Scar"); m.SetFloat("_Kind", 2); m.SetTexture("_Noise", Noise()); break;
+            case "cracked": m = New("Cracked"); m.SetTexture("_Noise", Noise()); break;
+            case "crackedge": m = New("Crack"); break;
+            case "dice": m = New("Dice"); break;
+            case "bits": m = New("Bits"); break;
+            case "dots": m = New("Spark"); break;
             case "brass": m = new Material(Shader.Find("Standard")) { color = new Color(.79f, .60f, .27f) }; m.SetFloat("_Metallic", .85f); m.SetFloat("_Glossiness", .62f); break;
             case "grit": m = new Material(Shader.Find("Standard")) { color = new Color(.34f, .29f, .22f) }; m.SetFloat("_Glossiness", .1f); break;
             case "wet": m = New("Wet"); m.mainTexture = Must("splat"); m.color = PaintColour; break;
@@ -195,7 +202,7 @@ public static partial class Build
                 break;
             default:
                 bool leaf = key == "fern_02" || key == "shrub_sorrel_01" || key == "grass_medium_01";
-                m = New(leaf ? "Leaf" : "Prop");
+                m = New(leaf ? "Leaf" : key == "bark" ? "Bark" : "Prop");
                 m.mainTexture = Must(key + "_diff");
                 m.SetTexture("_BumpMap", Must(key + "_nor"));
                 if (!leaf) m.SetTexture("_RoughTex", Must(key + "_rough"));

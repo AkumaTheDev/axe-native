@@ -16,7 +16,8 @@ public class Body : MonoBehaviour
     public Jet jet;
     public SkinnedMeshRenderer skin;
     public Transform[] blobs;
-    [System.NonSerialized] public bool armed, bare;
+    [System.NonSerialized] public bool armed, bare, spark;
+    public Boomerang boom;
     public World world;
     // the box in his hands
     [System.NonSerialized] public Delivery.Crate load;
@@ -155,7 +156,7 @@ public class Body : MonoBehaviour
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
-        arms.Fist(armed, bare || mount, mount ? 0 : moves.Guard, which);
+        arms.Fist(armed, bare || mount, mount ? 0 : moves.Guard, which, spark, spark && boom.Away);
         if (!Down && !mount) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
@@ -177,7 +178,8 @@ public class Body : MonoBehaviour
         feet.Shade();
         arms.Aim(dt, armed && !holds, transform, look, sim, rigs[which], which);
         arms.Stow(holds, dt);
-        if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
+        if (spark) { if (!holds) arms.Throw(boom, transform, moves.Turn(Moves.Torso)); }
+        else if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
         arms.Lob(moves.ThrowStage, dt);
         if (bare && load == null) arms.Clear(moves.Guard);
         if (load != null) arms.Press(load, moves.Yaw, moves.OnBox, feet.Drop);

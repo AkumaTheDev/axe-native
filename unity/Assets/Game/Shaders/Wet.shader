@@ -5,6 +5,7 @@ Shader "Axe/Wet"
     {
         _MainTex ("Splats", 2D) = "black" {}
         _Color ("Paint", Color) = (1,.04,.3,1)
+        [HideInInspector] _Own ("", 2D) = "white" {}
     }
     SubShader
     {
@@ -17,9 +18,11 @@ Shader "Axe/Wet"
         #pragma target 3.0
         sampler2D _MainTex;
         half4 _Color;
-        struct Input { float2 uv_MainTex; };
+        struct Input { float2 uv_MainTex; float2 uv2_Own; };
         void surf (Input i, inout SurfaceOutputStandard o)
         {
+            // on skin the sheet is as large as its triangles: past the picture's edge there is no paint
+            clip(min(min(i.uv2_Own.x, 1 - i.uv2_Own.x), min(i.uv2_Own.y, 1 - i.uv2_Own.y)) + 1e-4);
             half4 t = tex2D(_MainTex, i.uv_MainTex);
             half a = saturate((t.a - .5) / max(fwidth(t.a), .0001) + .5);
             clip(a - .05);

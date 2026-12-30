@@ -45,7 +45,7 @@ public static partial class Build
 
     static void Hero(Camera cam)
     {
-        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Shots), typeof(Blood), typeof(Paint), typeof(Updater), typeof(Account), typeof(Wardrobe), typeof(Bombs), typeof(Delivery)) { layer = 2 };
+        var p = new GameObject("Player", typeof(CapsuleCollider), typeof(Player), typeof(Hud), typeof(Body), typeof(Marker), typeof(Shots), typeof(Blood), typeof(Glass), typeof(Litter), typeof(Paint), typeof(Updater), typeof(Account), typeof(Wardrobe), typeof(Bombs), typeof(Delivery)) { layer = 2 };
         p.transform.position = At(0, 0) + Vector3.up * .05f;
         // what trunks and big rocks meet; anything lower than its bottom he steps onto
         var mover = p.GetComponent<CapsuleCollider>();
@@ -138,11 +138,17 @@ public static partial class Build
         sh.fire = Bits("Fire", null, "burn", -.12f);
         sh.smoke = Bits("Gun smoke", null, "smoke", -.03f);
         sh.dust = Bits("Dust", null, "smoke", .05f);
-        sh.chips = Bits("Splinters", "Cube.fbx", "wood", 1);
+        sh.chips = Bits("Splinters", "Cube.fbx", "chip", 1);
         sh.grit = Bits("Grit", "Cube.fbx", "grit", 1);
         sh.embers = Bits("Fragments", null, "ember", 1);
         var bl = p.GetComponent<Blood>();
         bl.stain = Mat("stain"); bl.drop = Mat("drops");
+        var gl = p.GetComponent<Glass>();
+        gl.sheet = Mat("cracked"); gl.edge = Mat("crackedge"); gl.dice = Mat("dice");
+        var lit = p.GetComponent<Litter>();
+        lit.glass = Mat("bits"); lit.wood = Mat("chip"); lit.bark = Mat("bark"); lit.leaf = Mat("needle");
+        body.boom = pl.boom = p.gameObject.AddComponent<Boomerang>();
+        pl.boom.player = pl; pl.boom.dots = Mat("dots");
         pl.bombs = p.GetComponent<Bombs>();
         pl.bombs.player = pl;
         pl.bombs.plasma = Mat("plasma");
@@ -163,7 +169,7 @@ public static partial class Build
         pl.boxes.player = pl;
         pl.boxes.carton = box;
         pl.boxes.glow = Mat("beacon");
-        pl.chips = Bits("Chips", "Cube.fbx", "wood", 1.2f);
+        pl.chips = Bits("Chips", "Cube.fbx", "chip", 1.2f);
         Layer(p, 2);
         MakeTiger(pl);
     }

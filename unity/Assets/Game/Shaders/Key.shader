@@ -19,7 +19,8 @@ Shader "Axe/Key"
             sampler2D _Glow, _Icon, _AxeFrost;
             float4 _Neon, _Cell;
             // Px: css px in one of the screen's; On: how far the colour has come; Held; Empty: the red pulse of an empty magazine (0 none, else 1 to 2)
-            float _Shape, _Px, _On, _Held, _Empty;
+            // Charge: how wide the glow of a throw being charged is (css px)
+            float _Shape, _Px, _On, _Held, _Empty, _Charge;
             struct a2v { float4 pos : POSITION; float4 uv : TEXCOORD0; float4 how : TEXCOORD1; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 at : TEXCOORD1; };
             v2f vert (a2v v) { v2f o; o.pos = UnityObjectToClipPos(v.pos); o.uv = v.uv.xy; o.at = v.how.xy; return o; }
@@ -64,6 +65,12 @@ Shader "Axe/Key"
                 // the shadow it throws, or its glow, round it
                 float4 round_ = Round(p);
                 Over(0, .22 * (1 - on * (1 - saturate(_Empty))) * Round(p - float2(0, 4)).b * (1 - in_));
+                if (_Charge > 0)
+                {
+                    float x = d / (_Charge * .5), t = 1 / (1 + .2316419 * abs(x)), q = .39894228 * exp(-x * x / 2) * t * (.31938153 + t * (-.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+                    float3 tone = lerp(float3(.969, .514, .788), float3(1, .361, .722), saturate(_Charge / 22));
+                    Over(tone, q * (1 - in_)); Over(tone, q * (1 - in_));
+                }
                 if (_Empty > 0)
                 {
                     float k = _Empty - 1, s = lerp(4.5, 10, k), x = (d - lerp(2, 6, k)) / s;

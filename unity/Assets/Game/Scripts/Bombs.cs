@@ -97,7 +97,7 @@ public class Bombs : MonoBehaviour
             {
                 Vector3 step = b.vel * dt - Vector3.up * (.5f * Gravity * dt * dt);
                 float len = step.magnitude;
-                if (len > 1e-6f && Physics.Raycast(b.t.position, step / len, out var h, len + Size, Feet.World | Loose.Mask, QueryTriggerInteraction.Ignore))
+                if (len > 1e-6f && Glass.Ray(b.t.position, step / len, len + Size, out var h))
                 {
                     b.t.position += step / len * Mathf.Max(0, h.distance - Size);
                     b.stuck = true;
@@ -105,7 +105,8 @@ public class Bombs : MonoBehaviour
                     b.local = b.on.InverseTransformPoint(b.t.position);
                     b.left = Fuse;
                 }
-                else { b.t.position += step; b.vel += Vector3.down * (Gravity * dt); }
+                // thrown at a window it goes through it
+                else { Glass.Strike(b.t.position, b.t.position + step, .8f, b.vel); b.t.position += step; b.vel += Vector3.down * (Gravity * dt); }
             }
             float gone = b.stuck ? 1 - b.left / Fuse : 0, hz = Mathf.Lerp(3, 14, gone), g = b.stuck ? Mathf.Lerp(Dim, Bright * (1 + gone), .5f + .5f * Mathf.Sin(b.age * hz * 6.2832f)) : 1.2f;
             Glow(b.r, g, 0);
@@ -152,6 +153,7 @@ public class Bombs : MonoBehaviour
         if (!Application.isPlaying) return;
         ChopTree.Blast(at, 1.5f);
         Loose.Blast(at, Reach);
+        Glass.Blast(at, Reach);
         Person.Blast(at, Reach, Shove);
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float d = to.magnitude, near = 1 - d / Reach;

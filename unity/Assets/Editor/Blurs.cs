@@ -58,6 +58,15 @@ public static partial class Build
         Need(same < .4f, $"the picture is blurred though nothing moves ({same:0.00})");
         Need(worst < 2.5f, $"{where} is blurred ({worst:0.0})");
         Need(low > 3, $"the ground does not rush by ({low:0.0})");
+        // right past a trunk, the forest behind it: the place where a filter that does not know what is in front tears the picture
+        var by = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(t => t.Stands && t.thick > .24f).OrderBy(t => (t.transform.position - cat.At).sqrMagnitude).First().transform;
+        Vector3 ahead = Quaternion.Euler(0, cat.Yaw, 0) * Vector3.forward, beside = Quaternion.Euler(0, cat.Yaw, 0) * Vector3.right;
+        for (int i = 0; i < 2; i++)
+        {
+            eye.transform.position = by.position - ahead * (i == 0 ? 2.6f : 5) - beside * (i == 0 ? 1.1f : 1.6f) + Vector3.up * 2;
+            Take($"17-rush-tree-{i}-off", 0, cat.Going, Vector3.zero);
+            Take($"17-rush-tree-{i}", 1, cat.Going, Vector3.zero);
+        }
         Go(60);
         Alight();
         Same();

@@ -11,6 +11,18 @@ public partial class World
     readonly List<Renderer> walls = new List<Renderer>();
     int wallsOf = -1;
 
+    // the holes between the needles of a bough
+    readonly Dictionary<Material, MaterialPropertyBlock> holes = new Dictionary<Material, MaterialPropertyBlock>();
+    MaterialPropertyBlock Holes(Material of)
+    {
+        if (holes.TryGetValue(of, out var b)) return b;
+        b = new MaterialPropertyBlock();
+        bool leaf = of.HasProperty("_Cutoff") && of.mainTexture;
+        b.SetTexture("_Cut", leaf ? of.mainTexture : Texture2D.whiteTexture);
+        b.SetFloat("_Least", leaf ? of.GetFloat("_Cutoff") * .8f : 0);
+        return holes[of] = b;
+    }
+
     public void Relief(CommandBuffer to, Material mat, Camera cam)
     {
         Vector3 eye = cam.transform.position;
@@ -31,7 +43,8 @@ public partial class World
                     if (t.kind == kind && !cut.Contains(t.id) && Sees(at + Vector3.up * 6, 8)) many[n++] = Matrix4x4.TRS(at, Quaternion.Euler(0, t.yaw, 0), Vector3.one * t.size);
                 }
             }
-            if (n > 0) foreach (var m in greens.kinds[greens.tree + kind].mesh) to.DrawMeshInstanced(m, 0, mat, 0, many, n);
+            var k = greens.kinds[greens.tree + kind];
+            if (n > 0) for (int i = 0; i < k.mesh.Length; i++) to.DrawMeshInstanced(k.mesh[i], 0, mat, 0, many, n, Holes(k.mat[Mathf.Min(i, k.mat.Length - 1)]));
         }
         foreach (var s in squares.Values)
         {

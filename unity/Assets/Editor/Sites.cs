@@ -510,6 +510,28 @@ public static partial class Build
         if (all.Count < least_ || (shop ? floor.Count : all.Select(p => p.tray).Distinct().Count()) != trays) throw new Exception("the things on the tables were not found: " + model);
     }
 
+    // every pane of a place that can break: its windows, and the toughened ones of its doors
+    static void Glaze(Transform root, Site s, int count)
+    {
+        int n = 0;
+        foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (r.sharedMaterial.shader.name != "Axe/Glass" || r.name.Contains("fridge")) continue;
+            var g = r.gameObject.AddComponent<Glazing>();
+            var door = r.GetComponentInParent<Door>();
+            g.hard = door;
+            g.leaf = door ? r.transform.parent : null;
+            g.site = s;
+            g.stop = root.GetComponentsInChildren<Collider>().Where(c => c.name.Contains("pane")).ToArray();
+            Vector2 big = Vector2.zero, small = Vector2.one * 99;
+            for (int i = 0; i < g.Count; i++) { big = Vector2.Max(big, g.Size(i)); small = Vector2.Min(small, g.Size(i)); }
+            Debug.Log($"AXE glass {r.name}: {g.Count} panes of {small} to {big}, {(g.hard ? "toughened" : "window glass")}, scale {r.transform.lossyScale}");
+            if (small.x < .5f || small.y < .7f || big.x > 2.5f || big.y > 2.2f || (r.transform.lossyScale - Vector3.one).magnitude > .01f) throw new Exception("a pane is not as big as it should be in " + r.name);
+            n += g.Count;
+        }
+        if (n != count) throw new Exception($"{n} panes in {root.name} and not {count}");
+    }
+
     static GameObject Shop()
     {
         room = new Cubemap(256, TextureFormat.RGBA32, true) { name = "room", filterMode = FilterMode.Trilinear };
@@ -554,8 +576,11 @@ public static partial class Build
         var brief = new List<Collider>();
         var chairs = Chairs(root, (x, y, z) => Quaternion.Euler(0, square, 0) * new Vector3(x, y, z) - middle, brief);
         s.layers = Layers("shop_layers", fronts.Concat(chairs).ToArray(), -.45f);
+        s.broken = Layers("shop_broken", fronts.Where(x => !x.name.Contains("pane")).Concat(chairs).ToArray(), -.45f);
         foreach (var gone in brief) Object.DestroyImmediate(gone);
         s.shop = true;
+        foreach (var stop in fronts.Where(x => x.name.Contains("pane"))) stop.gameObject.layer = Glass.Stop;
+        Glaze(root, s, 50);
 
         // the room as it stands in the forest, photographed all round for what is polished
         var spot = new List<Land.Spot>();

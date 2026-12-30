@@ -88,7 +88,15 @@ public class Rush : MonoBehaviour
         half.filterMode = done.filterMode = FilterMode.Bilinear;
         half.wrapMode = TextureWrapMode.Clamp;
         Graphics.Blit(src, half, mat, 2);
-        Graphics.Blit(half, done, mat, 3);
+        // where each spot goes, and the longest way in and round each tile, half a longest streak wide
+        RenderTexture Small(int x, int y, FilterMode f) { var r = RenderTexture.GetTemporary(x, y, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); r.filterMode = f; r.wrapMode = TextureWrapMode.Clamp; return r; }
+        RenderTexture ways = Small(w, h, FilterMode.Bilinear), tiles = Small(Mathf.CeilToInt(w / 12f), Mathf.CeilToInt(h / 12f), FilterMode.Point), round = Small(tiles.width, tiles.height, FilterMode.Point);
+        Graphics.Blit(relief, ways, mat, 3);
+        Graphics.Blit(ways, tiles, mat, 4);
+        Graphics.Blit(tiles, round, mat, 5);
+        mat.SetTexture("_Ways", ways); mat.SetTexture("_Tiles", round);
+        Graphics.Blit(half, done, mat, 6);
+        RenderTexture.ReleaseTemporary(ways); RenderTexture.ReleaseTemporary(tiles); RenderTexture.ReleaseTemporary(round);
         RenderTexture.ReleaseTemporary(half);
         RenderTexture.ReleaseTemporary(relief);
         return done;
