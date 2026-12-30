@@ -203,7 +203,7 @@ public class Glazing : MonoBehaviour
             if (x.gone) continue;
             k.Outline(x, .04f, rim);
             Glass.Fan(rim, k.Bend(x.mid), x.lean, x.frost, v, n, c, u, f);
-            float slant = ((x.strong * 977 + x.area * 5000) % 1 - .5f) * .005f, bright = Mathf.Lerp(.8f, 1, x.frost);
+            float slant = ((x.strong * 977 + x.area * 5000) % 1 - .5f) * .0024f, bright = Mathf.Lerp(.45f + .5f * ((x.strong * 3571) % 1), 1, x.frost);
             for (int i = 0; i < x.p.Count; i++)
             {
                 Vector2 a = x.p[i], b = x.p[(i + 1) % x.p.Count];

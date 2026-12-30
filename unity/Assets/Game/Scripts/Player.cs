@@ -265,7 +265,7 @@ public partial class Player : MonoBehaviour
         Loose.Cut(s, body.arms.AxeHead, transform.forward, Time.deltaTime);
         // and any window its head goes through
         Vector3 now = body.arms.AxeHead;
-        if (s.stage == Swing.Stage.Strike && Time.deltaTime > 0) Glass.Strike(transform.position + Vector3.up * .75f + Vector3.ProjectOnPlane(headWas - transform.position, Vector3.up) * .3f, now, 1, (now - headWas) / Time.deltaTime);
+        if (s.stage == Swing.Stage.Strike && Time.deltaTime > 0) Glass.Strike(transform.position + Vector3.up * .75f + Vector3.ProjectOnPlane(headWas - transform.position, Vector3.up) * .3f, now, 1, (now - headWas) / Time.deltaTime, .16f);
         headWas = now;
         if (hit && !target) Person.Cut(transform.position, transform.forward);
         if (!hit || !target) return;

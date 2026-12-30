@@ -23,6 +23,8 @@ public class Cracks
     public readonly List<Vector2> hits = new List<Vector2>();
     readonly System.Random dice;
     readonly Vector4 wave;
+    // how well a sound piece must be held to stay
+    public static float Firm = .62f;
     const float Least = .00012f;
     public const float Hole = .0075f;
 
@@ -53,10 +55,10 @@ public class Cracks
     public Vector2 Bend(Vector2 p)
     {
         if (w <= 0) return p;
-        float edge = Mathf.Min(Mathf.Min(p.x, w - p.x), Mathf.Min(p.y, h - p.y)), k = Mathf.Clamp01(edge / .09f) * .011f;
+        float edge = Mathf.Min(Mathf.Min(p.x, w - p.x), Mathf.Min(p.y, h - p.y)), k = Mathf.Clamp01(edge / .09f) * .0045f;
         return p + new Vector2(
-            Mathf.Sin(p.y * 9.1f + wave.x) + .5f * Mathf.Sin(p.x * 13.7f + p.y * 21 + wave.y) + .22f * Mathf.Sin(p.x * 47 - p.y * 39 + wave.z),
-            Mathf.Sin(p.x * 8.3f + wave.z) + .5f * Mathf.Sin(p.y * 15.1f - p.x * 19 + wave.w) + .22f * Mathf.Sin(p.y * 51 + p.x * 33 + wave.x)) * k;
+            1.6f * Mathf.Sin(p.y * 5.1f + wave.x) + .4f * Mathf.Sin(p.x * 9.7f + p.y * 13 + wave.y) + .06f * Mathf.Sin(p.x * 47 - p.y * 39 + wave.z),
+            1.6f * Mathf.Sin(p.x * 4.7f + wave.z) + .4f * Mathf.Sin(p.y * 9.1f - p.x * 12 + wave.w) + .06f * Mathf.Sin(p.y * 51 + p.x * 33 + wave.x)) * k;
     }
     public Vector2 Flat(Vector2 seen)
     {
@@ -170,9 +172,9 @@ public class Cracks
                     float tilt = Mathf.Lerp(.030f, .006f, Mathf.Clamp01(x.area / .03f));
                     x.lean = c.lean + new Vector2(R(-tilt, tilt), R(-tilt, tilt));
                     x.strong = R(.55f, 1);
-                    if (!blunt) x.frost = Mathf.Max(x.frost, k == 0 ? 1 : k == 1 ? R(.55f, .95f) : k == 2 ? R(.05f, .22f) : 0);
+                    if (!blunt) x.frost = Mathf.Max(x.frost, k == 0 ? 1 : k == 1 ? R(.75f, 1) : k == 2 ? R(.10f, .45f) : 0);
                     // the hole itself, and what flies out round it
-                    float loses = k == 0 ? 1 : k == 1 ? (blunt ? .9f : .30f) : k == 2 ? (blunt ? .55f : .10f) : blunt && k == 3 ? .25f : 0;
+                    float loses = k == 0 ? 1 : k == 1 ? (blunt ? 1 : .45f) : k == 2 ? (blunt ? .92f : .12f) : blunt && k == 3 ? .5f : 0;
                     if (x.area < Least || dice.NextDouble() < loses * (k == 0 ? 1 : power)) { x.gone = true; outs.Add(x); }
                     cells.Add(x);
                 }
@@ -290,7 +292,7 @@ public class Cracks
         {
             on[i].held = held[i];
             // a shaken piece needs more to hold it
-            float weak = Mathf.Min(.98f, .34f / Mathf.Max(.05f, on[i].strong));
+            float weak = Mathf.Min(.98f, Firm / Mathf.Max(.05f, on[i].strong));
             if (held[i] >= weak) { on[i].due = float.MaxValue; continue; }
             float soon = held[i] < .12f ? R(.02f, .22f) : R(.25f, 2.6f);
             on[i].due = Mathf.Min(on[i].due, now + soon);

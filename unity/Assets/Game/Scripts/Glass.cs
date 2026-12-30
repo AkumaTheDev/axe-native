@@ -66,13 +66,21 @@ public class Glass : MonoBehaviour
         foreach (var m in Panes(from, way, far).ToArray()) m.of.Hit(m.pane, m.at, way, 1, false);
     }
     // something broad on its way from a to b
-    public static bool Strike(Vector3 a, Vector3 b, float power, Vector3 speed)
+    // (wide: how far to its sides it still catches glass, when it goes through a hole)
+    public static bool Strike(Vector3 a, Vector3 b, float power, Vector3 speed, float wide = 0)
     {
         Vector3 d = b - a;
         float far = d.magnitude;
         if (far < 1e-4f) return false;
         bool any = false;
         foreach (var m in Panes(a, d / far, far).ToArray()) any |= m.of.Hit(m.pane, m.at, speed.sqrMagnitude > .01f ? speed.normalized : d / far, power, true);
+        if (any || wide <= 0) return any;
+        Vector3 side = Vector3.Cross(d, Mathf.Abs(d.y) < .9f * far ? Vector3.up : Vector3.right).normalized;
+        for (int i = 0; i < 8 && !any; i++)
+        {
+            Vector3 off = Quaternion.AngleAxis(i * 135, d) * side * wide;
+            foreach (var m in Panes(a + off, d / far, far).ToArray()) any |= m.of.Hit(m.pane, m.at, d / far, power, true);
+        }
         return any;
     }
     // a burst: what is near is blown out, further off it cracks

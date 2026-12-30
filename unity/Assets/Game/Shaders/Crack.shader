@@ -25,7 +25,7 @@ Shader "Axe/Crack"
                 float4 at = UnityObjectToClipPos(v.vertex), by = UnityObjectToClipPos(float4(v.vertex.xyz + v.normal * .001, 1));
                 float px = length((by.xy / by.w - at.xy / at.w) * _ScreenParams.xy) * .5;
                 // how many millimetres one screen pixel is, across the crack
-                float mm = 1 / max(px, 1e-4), least = min(.55 * mm, 40);
+                float mm = 1 / max(px, 1e-4), least = min(.40 * mm, 40);
                 float4 q = v.vertex;
                 q.xyz += v.normal * (v.texcoord.x * v.texcoord.y * least * .001);
                 o.pos = UnityObjectToClipPos(q);
@@ -35,7 +35,7 @@ Shader "Axe/Crack"
                 // far off a line covers less than its pixel: it fades instead
                 half thin = saturate(lerp(1, 2.2 / max(mm, .001), .75));
                 half a = v.color.a * thin * (.42 + .35 * side);
-                o.c = half4((sky * half3(.85, 1, .97) * .95 + _LightColor0.rgb * (.22 + .55 * sun)) * a, a * .8);
+                o.c = half4((dot(sky, .333) * half3(.86, 1, .99) * 1.05 + _LightColor0.rgb * (.05 + .6 * sun)) * a, a * .8);
                 o.uv = v.texcoord.xy;
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;

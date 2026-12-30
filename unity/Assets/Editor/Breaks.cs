@@ -86,9 +86,12 @@ public static partial class Build
         var g = who.GetComponent<Glass>();
         Debug.Log($"AXE glass after ten rounds: {g.Lying} pieces lie about, {g.Broken} burst on the ground, {win.Of(k).cells.Count} left in the frame, slivers {who.GetComponent<Litter>().Count(Litter.Kind.Sliver).all + who.GetComponent<Litter>().Count(Litter.Kind.Flake).all}");
         Need(g.Lying > 0 || g.Broken > 0, "nothing falls out of a window shot ten times");
+        Need(win.Of(k).Open is > .02f and < .6f, $"ten rounds open {win.Of(k).Open * 100:0} % of a window");
         // the axe
         int a = big[1];
-        for (int i = 0; i < 2; i++) { Vector3 m = win.Middle(a) + Vector3.up * .1f; Glass.Strike(m + Out(a) * .3f, m - Out(a) * .1f, 1, -Out(a) * 6); Weigh(i == 0 ? 6 : 30); See("18-glass-axe-" + i, a, 2.2f); }
+        for (int i = 0; i < 2; i++) { Vector3 m = win.Middle(a) + Vector3.up * .1f; Glass.Strike(m + Out(a) * .3f, m - Out(a) * .1f, 1, -Out(a) * 6, .16f); Weigh(i == 0 ? 6 : 30); See("18-glass-axe-" + i, a, 2.2f); }
+        Debug.Log($"AXE glass: two blows of the axe open {win.Of(a).Open * 100:0} % of a window");
+        Need(win.Of(a).Open > .1f, "the axe does not break a hole");
         // paint goes with the glass it is on
         int q = big[2];
         Vector3 pm = win.Middle(q), po = Out(q);
@@ -98,7 +101,7 @@ public static partial class Build
         Debug.Log($"AXE glass: {Paint.Main.Blots(win.Own(q))} blots on a pane");
         Need(Paint.Main.Blots(win.Own(q)) >= 4, "paint does not stay on glass");
         // a door of toughened glass
-        var leaf = all.First(x => x.hard && x.Count == 4);
+        var leaf = all.First(x => x.hard && x.Count == 2);
         Vector3 dm = leaf.Middle(0), dn = leaf.Normal(0); if (Vector3.Dot(dn, dm - shop_()) < 0) dn = -dn;
         Glass.Round(dm + dn * 3, -dn, 3.5f);
         void Door_(string name) => Shot(name, dm + dn * 2.6f + Vector3.up * .3f + Vector3.Cross(Vector3.up, dn) * .7f, dm, 50, 1280, 740);
