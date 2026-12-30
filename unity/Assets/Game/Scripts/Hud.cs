@@ -117,6 +117,9 @@ public partial class Hud : MonoBehaviour
         return best;
     }
 
+    // nothing here is laid out by Unity, so it need not go through it all twice
+    void Awake() { useGUILayout = false; }
+
     void Update()
     {
         pressed.Clear();

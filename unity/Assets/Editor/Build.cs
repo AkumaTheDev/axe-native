@@ -81,6 +81,11 @@ public static partial class Build
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.gpuSkinning = true;
+        // evenly spaced pictures, drawn beside the game and not after it, and the rubbish swept up a little at a time
+        PlayerSettings.Android.optimizedFramePacing = true;
+        PlayerSettings.SetMobileMTRendering(and, true);
+        PlayerSettings.gcIncremental = true;
+        PlayerSettings.enableFrameTimingStats = true;
         // Unity leaves the phone one coarse shadow picture for everything in sight, with hard steps at its edges; so it is as in the check pictures
         var tier = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3);
         tier.cascadedShadowMaps = true;
@@ -320,6 +325,7 @@ public static partial class Build
         c.allowHDR = c.allowMSAA = true;
         c.GetComponent<Film>().shader = Load<Shader>("Shaders/Film.shader");
         c.GetComponent<Film>().sun = sun.transform;
+        c.gameObject.AddComponent<Lens>().shader = Load<Shader>("Shaders/Sharp.shader");
         Hero(c);
         c.transform.position = At(0, 0) + new Vector3(0, 1.6f, -3.4f);
         c.transform.LookAt(At(0, 0) + Vector3.up * 1.05f);

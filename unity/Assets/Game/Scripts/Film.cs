@@ -23,8 +23,9 @@ public class Film : MonoBehaviour
         // every tree this near stands as a whole one and throws its shadow (World.Tall), so none comes up all at once; at the edge they fade
         QualitySettings.shadowDistance = 34;
         QualitySettings.shadowCascades = 2;
-        QualitySettings.antiAliasing = 4;
-        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+        // the world's own picture has its edges smoothed (Lens.cs); the screen it is laid on needs none
+        QualitySettings.antiAliasing = 0;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
         QualitySettings.lodBias = 1.6f;
     }
 
@@ -40,7 +41,7 @@ public class Film : MonoBehaviour
         Graphics.Blit(src, a, mat, 1);
         Graphics.Blit(a, frost, mat, 2);
         // css px as Hud.cs has them; half of 8 of them is a step
-        float css = Screen.dpi > 60 ? Screen.dpi / 160 : src.height / 400f, step = 4 * Mathf.Clamp(css, src.height / 900f, src.height / 320f) / src.height;
+        float high = Application.isPlaying ? Screen.height : src.height, css = Screen.dpi > 60 ? Screen.dpi / 160 : high / 400f, step = 4 * Mathf.Clamp(css, high / 900f, high / 320f) / high;
         a.wrapMode = b.wrapMode = TextureWrapMode.Clamp;
         mat.SetVector("_Soft", new Vector2(step * src.height / src.width, 0));
         Graphics.Blit(frost, b, mat, 5);

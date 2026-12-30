@@ -53,9 +53,12 @@ public static partial class Build
         // large ones in the front, with the open before them
         Vector3 Out(int i) { Vector3 n = win.Normal(i); return Vector3.Dot(n, win.Middle(i) - shop_()) > 0 ? n : -n; }
         Vector3 shop_() => World.Main.Shop.GetComponent<Staff>().desk.position;
-        var big = Enumerable.Range(0, win.Count).Where(i => { var s = win.Size(i); Vector3 m = win.Middle(i); return s.x > .5f && s.y > .7f && Out(i).z < -.7f && !Physics.Linecast(m + Out(i) * .1f, m + Out(i) * 2.6f, Glass.Seen); }).OrderByDescending(i => win.Size(i).x * win.Size(i).y).ToArray();
-        Debug.Log($"AXE glass: {big.Length} open windows at the front, the largest {win.Size(big[0])}");
+        string Stops(int i) { Vector3 m = win.Middle(i); return Physics.Linecast(m + Out(i) * .1f, m + Out(i) * 2.6f, out var h, Glass.Seen) ? h.collider.name + $" after {h.distance:0.0}" : null; }
+        for (int i = 0; i < win.Count; i += 4) Debug.Log($"AXE glass window {i}: {win.Size(i)} at {win.Middle(i) - door}, out {Out(i)}, before it {Stops(i) ?? "nothing"}");
+        var big = Enumerable.Range(0, win.Count).Where(i => { var s = win.Size(i); return s.x > .5f && s.y > .7f && Mathf.Abs(Out(i).y) < .3f && Stops(i) == null; }).OrderByDescending(i => win.Size(i).x * win.Size(i).y).ToArray();
         Need(big.Length >= 3, "no windows to shoot at");
+        if (big.Length < 3) { Physics.simulationMode = mode; Player.Main = null; return; }
+        Debug.Log($"AXE glass: {big.Length} open windows, the largest {win.Size(big[0])}");
         int k = big[0];
         Vector3 mid = win.Middle(k), out_ = Out(k), side = Vector3.Cross(Vector3.up, out_);
         Vector2 size = win.Size(k);

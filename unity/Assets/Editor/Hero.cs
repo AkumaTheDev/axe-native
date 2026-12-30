@@ -101,6 +101,9 @@ public static partial class Build
         var rush = cam.gameObject.AddComponent<Rush>();
         rush.mat = Mat("rush");
         rush.body = body;
+        var speed = cam.gameObject.AddComponent<Speed>();
+        speed.player = pl;
+        speed.lens = cam.GetComponent<Lens>();
         hud.marks = Load<Shader>("Shaders/Mark.shader");
         hud.keyShader = Load<Shader>("Shaders/Key.shader");
         hud.keyGlow = Load<Texture2D>("Textures/hud_keys.png");

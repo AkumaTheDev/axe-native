@@ -45,6 +45,8 @@ public partial class Player : MonoBehaviour
         Time.fixedDeltaTime = 1f / 60;
         mover = GetComponent<CapsuleCollider>();
         Sfx.Warm();
+        // so that nothing stops for a moment when it is first seen
+        Shader.WarmupAllShaders();
         Hold(Holds.Axe);
     }
 
