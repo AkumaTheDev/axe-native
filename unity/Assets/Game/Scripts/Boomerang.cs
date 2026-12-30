@@ -150,7 +150,14 @@ public class Boomerang : MonoBehaviour
             if (Meets(step, true)) return;
             at = flying.position == was ? was + step : flying.position;
             float low = Land.H(at.x, at.z) + Round + .02f;
-            if (at.y < low && vel.y < 0) { at.y = low; Skip(Vector3.up); }
+            if (at.y < low)
+            {
+                at.y = low;
+                // off the slope as it lies there
+                const float D = .3f;
+                Vector3 up = new Vector3(Land.H(at.x - D, at.z) - Land.H(at.x + D, at.z), 2 * D, Land.H(at.x, at.z - D) - Land.H(at.x, at.z + D)).normalized;
+                if (Vector3.Dot(vel, up) < 0) Skip(up);
+            }
             flying.position = at;
             Farthest = Mathf.Max(Farthest, Vector3.Distance(at, from));
             if (Vector3.Distance(at, from) >= range || since > timeout || skips >= 6) Home();
@@ -211,7 +218,8 @@ public class Boomerang : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             var c = met[i].collider;
-            if (met[i].distance <= 0 || Person.Of(c) || c.transform.IsChildOf(player.transform)) continue;
+            // (the open ground is seen to in Fly)
+            if (met[i].distance <= 0 || c.name == "Ground" || Person.Of(c) || c.transform.IsChildOf(player.transform)) continue;
             if (global::Loose.Shot(c, met[i].point, way, 6)) { if (struck.Add(c)) { Hits++; Strikes(met[i].point); } continue; }
             if (best < 0 || met[i].distance < met[best].distance) best = i;
         }

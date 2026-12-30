@@ -33,6 +33,7 @@ public static partial class Build
         Paint.Main = who.GetComponent<Paint>();
         Physics.simulationMode = SimulationMode.Script;
         Trees();
+        foreach (var g in UnityEngine.Object.FindObjectsByType<Glazing>(FindObjectsSortMode.None)) g.Read();
         Physics.SyncTransforms();
     }
 

@@ -92,7 +92,7 @@ public static partial class Build
         {
             Play(1, each: i => b.Tick(false, true, Tick));
             Loose(1, Vector3.zero);
-            if (air == 12) Shot("28-throw-flies", b.flying.position + him.transform.rotation * new Vector3(1.6f, .3f, -.7f), b.flying.position, 40, 1000, 740);
+            if (air == 7) Shot("28-throw-flies", b.flying.position + him.transform.rotation * new Vector3(-1.5f, .3f, -.9f), b.flying.position, 40, 1000, 740);
             if (!shown && b.phase == Boomerang.Phase.Home && b.Reaches > .7f) { shown = true; Shot("28-throw-catch", 1.7f, 1.2f, 1.7f, .85f, 46, 1000, 740); }
         }
         Debug.Log($"AXE thrown: {b.Farthest:0.0} m far, {b.Bounces} skips, {b.Hits} hits, back after {air / 60f:0.0} s");
