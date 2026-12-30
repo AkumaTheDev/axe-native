@@ -6,9 +6,9 @@ using UnityEngine;
 public partial class Wear
 {
     // the joints of his thighs over the back; his ankles off the flanks; his palms off the neck
-    const float Over = .093f, Off = .051f, Palm = .05f;
+    const float Over = .108f, Off = .052f, Palm = .067f;
     // how far he leans forward, and how much more with each metre a second; the hips are rolled under him a little
-    const float Lean = 31, Faster = 1.1f, Tuck = 4, MostLean = 58;
+    const float Lean = 31, Faster = 1.1f, Tuck = 7.3f, MostLean = 58;
     float steady, nod, gaze;
     bool sat;
     // for the checks: how far his hands are from where they should be (m), and how far he leans
@@ -29,14 +29,15 @@ public partial class Wear
         Sit(t, hands, look, dt);
         // up first, then over: the leg that has to cross goes out high, over the back
         Vector3 to = hips.position, across = to - from;
-        float rise = to.y - from.y, up = Mathf.Sin(Mathf.Clamp01(on / .92f) * Mathf.PI) * .40f, over = Ik.Smooth((on - .22f) / .78f);
+        float rise = to.y - from.y, up = Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Clamp01(on / .92f) * Mathf.PI)), .7f) * .40f, over = Ik.Smooth((on - .22f) / .78f);
         float turn = Ik.Smooth((on - .1f) / .7f);
         for (int i = 0; i < posed.Length; i++) posed[i].rotation = Quaternion.Slerp(stood[i], posed[i].rotation, turn);
         hips.position = new Vector3(from.x + across.x * over, from.y + rise * Ik.Smooth(on * 1.5f) + up, from.z + across.z * over);
         int far = side < 0 ? 1 : 0;
-        float high = Mathf.Sin(Mathf.Clamp01((on - .06f) / .86f) * Mathf.PI);
+        // it stays out until he is over the middle, or its foot comes in through the far flank
+        float high = Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Clamp01((on - .06f) / .88f) * Mathf.PI)), .6f);
         Vector3 ahead = t.frame.forward;
-        Quaternion swing = Quaternion.AngleAxis((far == 1 ? 1 : -1) * 46 * high, ahead);
+        Quaternion swing = Quaternion.AngleAxis((far == 1 ? 1 : -1) * 54 * high, ahead);
         Ik.Turn(thigh[far], swing);
         // the other one is drawn up, so that it does not drag along the flank
         Ik.Turn(thigh[1 - far], Quaternion.AngleAxis((far == 1 ? -1 : 1) * 16 * high, ahead));
@@ -65,7 +66,7 @@ public partial class Wear
             int s = i == 0 ? -1 : 1;
             Vector3 g = t.Touch(i == 0 ? "handL" : "handR", out var face);
             wrist[i] = g + face * Palm + cat * new Vector3(0, .012f, -.05f);
-            turn[i] = hands.Turned(i, g + face * (Palm * .55f) + cat * new Vector3(-s * .01f, 0, .03f) - wrist[i], cat * Vector3.left * s);
+            turn[i] = hands.Turned(i, g + face * (Palm * .835f) + cat * new Vector3(-s * .01f, 0, .03f) - wrist[i], cat * Vector3.left * s);
         }
         // uphill he leans into it, downhill he sits back
         float hill = Mathf.DeltaAngle(0, t.frame.localEulerAngles.x), lean = Mathf.Clamp(Lean + t.Speed * Faster - hill * .35f, 24, 48);
@@ -94,7 +95,7 @@ public partial class Wear
         {
             int s = i == 0 ? -1 : 1;
             Vector3 flank = t.Touch(i == 0 ? "footL" : "footR", out var face), ankle = flank + face * Off;
-            Leg(i, pelvis, ankle, cat * new Vector3(s * .547f, .308f, .347f));
+            Leg(i, pelvis, ankle, cat * new Vector3(s * .519f, .365f, .134f));
             // the shoe hangs level along the flank, its toes a little out
             Quaternion shoe = Quaternion.LookRotation(cat * new Vector3(s * .42f, -.06f, 1), cat * Vector3.up);
             foot[i].rotation = shoe * straight[foot[i]];
@@ -104,6 +105,8 @@ public partial class Wear
             fore[i].rotation = upper.rotation * Quaternion.Inverse(straight[upper]) * straight[fore[i]];
             hand[i].rotation = upper.rotation * Quaternion.Inverse(straight[upper]) * straight[hand[i]];
             hands.Reach(i, wrist[i], turn[i], cat * new Vector3(s * .9f, -.25f, -.35f), 1);
+            // flat on the fur: fingers that hang loose would be in it
+            hands.Flat(i);
         }
     }
 

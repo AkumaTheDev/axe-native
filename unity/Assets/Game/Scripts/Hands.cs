@@ -87,6 +87,9 @@ public class Hands
         return o;
     }
 
+    // the hand laid flat: every finger straight on
+    public void Flat(int side) { for (int k = 0; k < 15; k++) sides[side].fingers[k].localRotation = sides[side].straight[k]; }
+
     public void Close(int side, Hold h, float w)
     {
         if (w <= 0) return;
