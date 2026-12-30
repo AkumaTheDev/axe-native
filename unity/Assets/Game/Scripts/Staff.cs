@@ -139,7 +139,7 @@ public class Staff : MonoBehaviour
         switch (job)
         {
             case Job.None:
-                bool asks = at.z > Front - 1 && at.z < Front && at.x > 2.2f && at.x < 5.4f && !player.body.Down && !player.body.flight.Airborne && boxes.Held == null && !boxes.On && !Waits();
+                bool asks = at.z > Front - 1 && at.z < Front && at.x > 2.2f && at.x < 5.4f && !player.body.Down && !player.Rides && !player.body.flight.Airborne && boxes.Held == null && !boxes.On && !Waits();
                 waiting = asks ? waiting + dt : 0;
                 if (waiting < .7f) return;
                 Delivery.Crate best = null;

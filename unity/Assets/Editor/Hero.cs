@@ -152,6 +152,7 @@ public static partial class Build
         pl.boxes.glow = Mat("beacon");
         pl.chips = Bits("Chips", "Cube.fbx", "wood", 1.2f);
         Layer(p, 2);
+        MakeTiger(pl);
     }
 
     // dead's jetpack, worn on the back of the chest

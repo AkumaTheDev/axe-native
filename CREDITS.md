@@ -9,4 +9,7 @@ Models made by others and used in this game, changed (made smaller, cut apart, r
 | [Fly Agaric Mushroom](https://sketchfab.com/3d-models/fly-agaric-mushroom-d6c3876f091b4de49a38553a177bab0f) | Timothy Hsu | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Mushrooms - Blue Oyster](https://sketchfab.com/3d-models/mushrooms-blue-oyster-0de8bc6c368f4870a8ece254783feeec) | Hialda Alpizar | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Shaggy Parasol Mushroom (Mature + Young)](https://sketchfab.com/3d-models/shaggy-parasol-mushroom-mature-young-7987d22903294567842a5304fcd542f5) | Thomas Flynn | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [White Tiger (RIGGED ANIMATED)](https://sketchfab.com/3d-models/white-tiger-rigged-animated-9dd099d283e54f99b7cbd40b531b1a29) | CGJAY1111 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Tiger rebuilt](https://sketchfab.com/3d-models/tiger-rebuilt-6b5d14b2de984ffcb00ee00e404ad208) (its walk, pounce and roar) | kenchoo | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Running Tiger](https://sketchfab.com/3d-models/running-tiger-fc2c7fd74dd04e39935803b884c77258) (its gallop) | Amil (francescolima74) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Modular Fort 01, Modular Wooden Pier, and the ground, rocks, ferns, grass, bark and sky | [Poly Haven](https://polyhaven.com) | CC0 |

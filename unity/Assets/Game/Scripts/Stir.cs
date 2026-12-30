@@ -23,7 +23,7 @@ public class Stir
     Body body;
     Transform hips, head;
     readonly Transform[] foot = new Transform[2];
-    readonly Vector3[] was = new Vector3[4];
+    readonly Vector3[] was = new Vector3[10];
     static readonly int At = Shader.PropertyToID("_StirAt"), Low = Shader.PropertyToID("_StirLow"), High = Shader.PropertyToID("_StirHigh");
 
     static int Of(int x, int z) => (z & Mask) * N + (x & Mask);
@@ -179,6 +179,7 @@ public class Stir
         beat++;
         Centre(who.position);
         Him(dt);
+        if (Tiger.Main) Cat(Tiger.Main, dt);
         if (beat % 3 == 0) Things(who.position, dt * 3);
         int n = Mathf.CeilToInt(dt * 61);
         for (int k = 0; k < n; k++) Swing(dt / n);
@@ -201,6 +202,24 @@ public class Stir
         // the axe on its way down cuts through what grows there
         Vector3 a = body.arms.AxeHead, av = Speed(3, a, dt);
         if (!body.armed && !body.bare && !body.Down && (av - v).sqrMagnitude > 6) Brush(a, av, .26f, Mathf.Clamp01(1.8f - (a.y - Land.H(a.x, a.z)) / .5f), .1f, dt);
+    }
+
+    // the tiger: its paws tread the grass down, its body goes through the ferns and the boughs
+    void Cat(Tiger t, float dt)
+    {
+        if ((t.At - hips.position).sqrMagnitude > Size * Size / 4) return;
+        for (int k = 0; k < 4; k++)
+        {
+            Vector3 p = t.Toe(k), v = Speed(4 + k, p, dt);
+            float over = p.y - Land.H(p.x, p.z);
+            Brush(p, v, .30f, Mathf.Clamp01(1.7f - over / .3f), over < .12f ? .75f : .05f, dt);
+        }
+        for (int k = 0; k < 2; k++)
+        {
+            Vector3 p = t.At + t.frame.rotation * new Vector3(0, .62f, k == 0 ? .5f : -.4f), v = Speed(8 + k, p, dt);
+            Brush(p, v, .45f, Mathf.Clamp01((1.25f - (p.y - Land.H(p.x, p.z))) / .5f) * .6f, .04f, dt);
+            Part(p, v, .55f, dt);
+        }
     }
 
     // whatever else falls, rolls or is thrown through it

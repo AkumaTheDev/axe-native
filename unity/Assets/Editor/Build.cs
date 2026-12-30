@@ -144,6 +144,7 @@ public static partial class Build
                 if (key == "wear_vest") { m.SetFloat("_Mode", 1); m.SetFloat("_Cutoff", .5f); m.EnableKeyword("_ALPHATEST_ON"); m.SetOverrideTag("RenderType", "TransparentCutout"); m.renderQueue = 2450; }
                 break;
             case "wear_sheet": case string skin when skin.StartsWith("wear_skin_"): m = new Material(Shader.Find("Standard")) { mainTexture = Must(key) }; m.SetFloat("_Glossiness", key == "wear_sheet" ? .2f : .3f); break;
+            case "tiger": m = New("Fur"); m.mainTexture = Must("tiger_diff"); m.SetTexture("_BumpMap", Must("tiger_nor")); break;
             case "stain": m = New("Blood"); break;
             case "drops": m = New("Drops"); break;
             case "gun": m = New("Gun"); m.SetTexture("_Noise", Noise()); break;

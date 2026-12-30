@@ -13,7 +13,7 @@ public class Hud : MonoBehaviour
     public Wardrobe wardrobe;
     public Shader marks;
     public Font medium, strong, mono;
-    // what he can hold, in Player's order, four to a row (blender/icons.py)
+    // what he can hold, in Player's order and then the tiger's paw, four to a row (blender/icons.py)
     public Texture2D weapons;
     [System.NonSerialized] public int wood;
     public Vector2 Stick { get; private set; }
@@ -280,7 +280,7 @@ public class Hud : MonoBehaviour
             x = v.x; y = 1 - v.y;
             return v.z > 0;
         }
-        string does = b.Hint(out var over);
+        string does = b.Hint(out var over) ?? player.TigerHint(out over);
         if (does != null && On(over, out float bx, out float by))
         {
             m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);
@@ -305,6 +305,7 @@ public class Hud : MonoBehaviour
     // flight.view.ts: the jetpack's tank, only while he flies or some of it is gone
     void Tank(Frame f)
     {
+        if (player.Rides) return;
         var fly = player.body.flight;
         float fuel = Mathf.Clamp01(1 - fly.spent);
         bool flying = fly.thrust;

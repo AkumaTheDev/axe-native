@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class Player : MonoBehaviour
+public partial class Player : MonoBehaviour
 {
     public static Player Main;
     public Transform axeHead;
@@ -31,7 +31,7 @@ public class Player : MonoBehaviour
     enum Holds { Axe, Marker, Rifle, Rocket, Fists }
     Holds holds;
     // which of them he has in his hands, for the button that uses it
-    public int Weapon => (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
+    public int Weapon => Rides ? 5 : (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -59,6 +59,7 @@ public class Player : MonoBehaviour
         if (body.Down || cooldown > 0) return;
         bombs.Drop();
         boxes.Drop();
+        Unseat();
         body.Fall(body.flight.across + Vector3.up * body.flight.up, jolt);
         cooldown = 3;
         cam.Shake(.04f);
@@ -96,11 +97,12 @@ public class Player : MonoBehaviour
             transform.position = Vector3.Lerp(transform.position, p, 1 - Mathf.Pow(.75f, Time.deltaTime * 60));
             return;
         }
+        if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;
         // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds: the axe, the paint marker, the rifle, the bazooka, his bare fists
-        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use()) Hold((Holds)(((int)holds + 1) % 5)); }
+        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use() && !GetOn() && seat == Seat.None) Hold((Holds)(((int)holds + 1) % 5)); }
         Move();
-        if (body.Down) return;
+        if (body.Down || Rides) return;
         if (Bare) Fists.Land(body, this, Time.deltaTime); else Swinging(s);
         if (GunOut) marker.Run(hud.Held("fire") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("X"), body.flight.across.magnitude);
     }
@@ -127,6 +129,7 @@ public class Player : MonoBehaviour
             float want = body.swing.stage == Swing.Stage.Follow ? 0 : Mathf.Clamp(off * 9, -2.4f, 2.4f);
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
+        if (seat == Seat.Goes) { Approach(m, dt); if (Rides) return; }
         // held, the arm stays cocked; let go, it throws
         if (bombs.Ready && !m.Holds && !Laden && hud.Held("bomb")) m.Throw();
         // the ladders in reach; a trunk is one when he jumps at it
@@ -136,6 +139,7 @@ public class Player : MonoBehaviour
         Vector3 was = m.At;
         m.Step(dt);
         Keep(m, was);
+        if (tiger && !m.Holds && mover && tiger.Aside(mover, m.At, out var aside)) { m.Push(aside); m.Step(0); }
         // nothing here lies under the open ground: should he ever be in it, he is put back on top
         float top = Land.H(m.At.x, m.At.z);
         if (m.At.y < top - .45f && !m.Holds) { boxes.Drop(); m.Place(new Vector3(m.At.x, top, m.At.z), m.Yaw); }

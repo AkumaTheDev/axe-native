@@ -5,9 +5,8 @@ using UnityEngine;
 // The steepest banks of the forest near the start: he runs, sprints and jumps up and down them and stays on top of the ground.
 public static partial class Build
 {
-    static void Hills()
+    static List<(Vector2 at, float way, float steep, float rise)> Banks()
     {
-        Weapon(false);
         // a bank is a straight way of eight metres with no tree and no wall on it
         var banks = new List<(Vector2 at, float way, float steep, float rise)>();
         for (int x = -90; x <= 90; x += 3)
@@ -34,6 +33,13 @@ public static partial class Build
         var chosen = new List<(Vector2 at, float way, float steep, float rise)>();
         foreach (var b in banks.OrderByDescending(b => b.rise)) if (chosen.Count < 4 && chosen.All(c => (c.at - b.at).magnitude > 15)) chosen.Add(b);
         Need(chosen.Count == 4, "no banks found");
+        return chosen;
+    }
+
+    static void Hills()
+    {
+        Weapon(false);
+        var chosen = Banks();
         int shot = 0;
         foreach (var b in chosen)
         {

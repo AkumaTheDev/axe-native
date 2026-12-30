@@ -21,6 +21,12 @@ public class Body : MonoBehaviour
     // the box in his hands
     [System.NonSerialized] public Delivery.Crate load;
     bool laden;
+    // the tiger under him, how far he is up on it, and the side he got on or off by
+    public Tiger mount { get; private set; }
+    [System.NonSerialized] public float hop;
+    int mountSide;
+    public void Mount(Tiger t, int side) { mount = t; mountSide = side; hop = t ? 0 : hop; if (!t) wear.Off_(); }
+    public Wear Pose_ => wear;
     public Moves moves;
     Wear wear;
     public readonly Flight flight = new Flight();
@@ -140,29 +146,40 @@ public class Body : MonoBehaviour
         if (!Down)
         {
             wear.Put(moves);
-            // his hands are for the wall, the ledge and the rungs: what he held hangs at his belt meanwhile
-            bool holds = moves.Holds || moves.Laden;
-            if (moves.Laden) laden = true; else if (arms.Free <= 0) laden = false;
-            // with nothing in his hands both arms are 00's own
-            if (bare) { }
-            else if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
-            feet.Plant(moves, dt);
-            feet.Shade();
-            arms.Aim(dt, armed && !holds, transform, look, sim, rigs[which], which);
-            arms.Stow(holds, dt);
-            if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
-            arms.Lob(moves.ThrowStage, dt);
-            if (bare && load == null) arms.Clear(moves.Guard);
-            if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
+            if (mount)
+            {
+                wear.Astride(mount, arms.Hands, look, hop, mountSide, dt);
+                feet.Hide();
+            }
+            else Afoot(dt);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
-        arms.Fist(armed, bare, moves.Guard, which);
-        if (!Down) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
+        arms.Fist(armed, bare || mount, mount ? 0 : moves.Guard, which);
+        if (!Down && !mount) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
         // last of all, when his back is where it will be drawn
         jet.Ride();
         jet.Burn(!Down && flight.thrust, flight.across + Vector3.up * flight.up, dt);
+    }
+
+    // on his own feet
+    void Afoot(float dt)
+    {
+        // his hands are for the wall, the ledge and the rungs: what he held hangs at his belt meanwhile
+        bool holds = moves.Holds || moves.Laden;
+        if (moves.Laden) laden = true; else if (arms.Free <= 0) laden = false;
+        // with nothing in his hands both arms are 00's own
+        if (bare) { }
+        else if (!armed && laden) wear.Carry(moves, 1 - Ik.Smooth(arms.Free)); else if (!armed && arms.Free < .5f) wear.Carry(moves);
+        feet.Plant(moves, dt);
+        feet.Shade();
+        arms.Aim(dt, armed && !holds, transform, look, sim, rigs[which], which);
+        arms.Stow(holds, dt);
+        if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
+        arms.Lob(moves.ThrowStage, dt);
+        if (bare && load == null) arms.Clear(moves.Guard);
+        if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
     }
 }

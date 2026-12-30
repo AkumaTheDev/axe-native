@@ -78,7 +78,7 @@ public static partial class Build
     static string heaviest;
     static int most;
     static bool few;
-    static readonly HashSet<string> Always = new HashSet<string> { "01-play", "31-account-out", "31-account-wallets", "34-panel", "44-inside", "62-hall", "91-person-1", "99-rocket" };
+    static readonly HashSet<string> Always = new HashSet<string> { "01-play", "31-account-out", "31-account-wallets", "34-panel", "44-inside", "62-hall", "91-person-1", "99-rocket", "93-sit-quarter", "94-run-2", "99-ride-play" };
     static bool Wanted(string name) => !few || Always.Contains(name);
     static Texture2D Photo(int w, int h, Action after = null)
     {
@@ -160,9 +160,16 @@ public static partial class Build
     static void Shot(string name, Vector3 from, Vector3 at, float fov = 40, int w = 960, int h = 444)
     {
         if (!Wanted(name)) return;
+        eye.fieldOfView = fov;
+        eye.transform.position = from;
+        eye.transform.LookAt(at);
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Frozen(() => Photo(w, h)).EncodeToJPG(90));
+    }
+    static Texture2D Frozen(Func<Texture2D> photo)
+    {
         // the editor does not move skinned bodies between pictures, so photograph a frozen copy of the pose
         var frozen = new List<GameObject>();
-        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s => s.enabled).Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).ToArray();
+        var skins = alive.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s => s.enabled).Concat(Person.all.Where(p => p && p.skin.enabled).Select(p => p.skin)).Concat(who.tiger ? new[] { who.tiger.skin } : new SkinnedMeshRenderer[0]).ToArray();
         foreach (var skin in skins)
         {
             var pose = new Mesh();
@@ -177,12 +184,10 @@ public static partial class Build
             frozen.Add(copy);
             skin.enabled = false;
         }
-        eye.fieldOfView = fov;
-        eye.transform.position = from;
-        eye.transform.LookAt(at);
-        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Photo(w, h).EncodeToJPG(90));
+        var tex = photo();
         foreach (var copy in frozen) UnityEngine.Object.DestroyImmediate(copy);
         foreach (var skin in skins) skin.enabled = true;
+        return tex;
     }
     // seen from a side of him: right, up, forward
     static void Shot(string name, float x, float y, float z, float up, float fov = 40, int w = 960, int h = 444)
@@ -310,7 +315,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers,
     };
 
     static void First()

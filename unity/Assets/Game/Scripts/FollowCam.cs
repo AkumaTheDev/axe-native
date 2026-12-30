@@ -15,6 +15,9 @@ public class FollowCam : MonoBehaviour
     // where the crosshair's ray starts and goes
     public Vector3 Pivot { get; private set; }
     public Vector3 Look => Quaternion.Euler(Pitch, Yaw, 0) * Vector3.forward;
+    // on the tiger it stands further back and higher, and the lens opens with the speed
+    const float RideDistance = 4.7f, RideHeight = 1.5f, RideTime = .6f, Rush = 8;
+    float ride, rush;
     float shake, near = 3.4f, side, ads, kickPitch, round;
     Vector3 focus;
     Camera lens;
@@ -39,7 +42,9 @@ public class FollowCam : MonoBehaviour
     {
         side = To(side, armed, ShoulderTime);
         ads = To(ads, armed && aiming, AimTime);
-        float half = Mathf.Tan(Fov / 2 * Mathf.Deg2Rad), now = half / (1 + (AimZoom - 1) * Ik.Smooth(ads));
+        ride = To(ride, body.mount, RideTime);
+        rush += ((body.mount ? Mathf.Clamp01((body.mount.Speed - 4) / 5) : 0) - rush) * Ik.Ease(.35f, Time.deltaTime);
+        float half = Mathf.Tan((Fov + Rush * rush) / 2 * Mathf.Deg2Rad), now = half / (1 + (AimZoom - 1) * Ik.Smooth(ads));
         lens.fieldOfView = 2 * Mathf.Atan(now) * Mathf.Rad2Deg;
         // 00 turns .005 rad for each screen point, slower through a narrower lens
         Vector2 look = hud.Look * (Mathf.Lerp(.42f, .2865f, side) * now / half);
@@ -52,8 +57,8 @@ public class FollowCam : MonoBehaviour
 
     void LateUpdate()
     {
-        Vector3 want = (body.Down ? body.doll.Pelvis.position + Vector3.up * .45f : target.position + Vector3.up * height);
-        focus = Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : -12) * Time.deltaTime));
+        Vector3 want = (body.Down ? body.doll.Pelvis.position + Vector3.up * .45f : target.position + Vector3.up * Mathf.Lerp(height, RideHeight, Ik.Smooth(ride)));
+        focus = Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : Mathf.Lerp(-12, -16, ride)) * Time.deltaTime));
         float s = Ik.Smooth(side), a = Ik.Smooth(ads);
         Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, back = -Look, pivot = focus;
         if (s > 0)
@@ -62,7 +67,7 @@ public class FollowCam : MonoBehaviour
             pivot += right * room;
         }
         Pivot = pivot;
-        float far = Mathf.Lerp(Mathf.Lerp(distance, ShoulderDistance, s), AimDistance, a * s);
+        float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, RideDistance, Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
         float free = Physics.SphereCast(pivot, .14f, back, out RaycastHit h, far, Feet.World) ? Mathf.Max(.55f, h.distance) : far;
         near = free < near ? free : Mathf.Lerp(near, free, 1 - Mathf.Exp(-5 * Time.deltaTime));
         shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * .25f);

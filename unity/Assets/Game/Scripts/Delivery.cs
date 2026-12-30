@@ -358,7 +358,7 @@ public class Delivery : MonoBehaviour
         for (int k = 0; k < slots.Length; k++) if (!Here(k)) { stocked[k < Six ? 0 : 1] = false; slots[k] = null; }
         // all that was taken is gone again: nothing to bring
         if (On && !all.Exists(c => c.moved && !c.done)) On = false;
-        Offer = Held == null && !player.Down && !M.Holds ? Find() : null;
+        Offer = Held == null && !player.Down && !player.Rides && !M.Holds ? Find() : null;
         Shine();
     }
 

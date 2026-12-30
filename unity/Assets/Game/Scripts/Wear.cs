@@ -3,12 +3,12 @@ using UnityEngine;
 
 // Puts 00's moving body onto his own bones: every limb points the way 00's does, at his own lengths, so the soles land where
 // 00 put them. His spine and neck have more joints than 00's: they share the bend.
-public class Wear
+public partial class Wear
 {
     readonly Transform hips, spine, chest, upper, neck, head;
     readonly Transform[] thigh = new Transform[2], shin = new Transform[2], foot = new Transform[2], toe = new Transform[2], arm = new Transform[2], fore = new Transform[2], hand = new Transform[2];
     readonly Dictionary<Transform, Quaternion> straight = new Dictionary<Transform, Quaternion>();
-    readonly Vector3 hipsFrom;
+    readonly Vector3 hipsFrom, overThighs;
     readonly KeyValuePair<Transform, Quaternion>[] still;
     // what 00 needs to know of his build (bridge `params`)
     public readonly float[] lengths;
@@ -34,6 +34,7 @@ public class Wear
         float root = thighs + shins + ankle + (.06f + .07f) * tall, wide = Mathf.Abs(P(thigh[0]).x - P(thigh[1]).x) / 2;
         lengths = new[] { ankle, thighs, shins, wide, .096f, P(neck).y - root, Mathf.Abs(P(arm[0]).x - P(arm[1]).x) / 2, P(arm[0]).y - root,
             Vector3.Distance(P(arm[0]), P(fore[0])), Vector3.Distance(P(fore[0]), P(hand[0])), .164f, .15f, .177f };
+        overThighs = P(hips) - (P(thigh[0]) + P(thigh[1])) / 2;
         hipsFrom = P(hips) - (P(thigh[0]) + P(thigh[1])) / 2 - Vector3.up * (.06f * tall);
         // fingers, eyes and anything else 00 does not move start each frame from the same place
         var all = new List<KeyValuePair<Transform, Quaternion>>();
