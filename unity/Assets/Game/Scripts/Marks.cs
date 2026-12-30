@@ -8,7 +8,7 @@ public class Marks
     static Color Rgb(int c) => new Color((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
     public static Color Fade(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
 
-    readonly Material mat;
+    readonly Material mat, key;
     readonly Font medium, strong, mono;
     int wide, high;
     // the pane being drawn on: its corner and size on the screen, how far it is turned and tipped, and how much it bows
@@ -16,7 +16,12 @@ public class Marks
     bool leans;
     Quaternion lean;
 
-    public Marks(Material mat, Font medium, Font strong, Font mono) { this.mat = mat; this.medium = medium; this.strong = strong; this.mono = mono; }
+    public Marks(Material mat, Material key, Texture glow, Texture icons, Font medium, Font strong, Font mono)
+    {
+        this.mat = mat; this.key = key;
+        key.SetTexture("_Glow", glow); key.SetTexture("_Icon", icons);
+        this.medium = medium; this.strong = strong; this.mono = mono;
+    }
 
     // screen points from the top left corner
     public void Begin(int w, int h)
@@ -73,6 +78,25 @@ public class Marks
     }
     public void Ring(float x, float y, float r, Color c, float line) => Round(x, y, r, line, 1, c);
     public void Disc(float x, float y, float r, Color c) => Round(x, y, r, 0, 2, c);
+
+    // one of Axe's buttons (Key.shader), 44 of the pane's units wide: 0 cross, 1 triangle, 2 square, 3 circle, 4 a drawing from the sheet
+    public void Key(int shape, float x, float y, Color neon, float on, bool held, float empty, Rect cell = default)
+    {
+        key.SetFloat("_Shape", shape); key.SetFloat("_Px", 1 / k); key.SetFloat("_On", on); key.SetFloat("_Held", held ? 1 : 0); key.SetFloat("_Empty", empty);
+        key.SetVector("_Neon", neon); key.SetVector("_Cell", new Vector4(cell.x, cell.y, cell.width, cell.height));
+        key.SetPass(0);
+        float o = on > 0 || empty > 0 ? 91 : 44;
+        GL.Begin(GL.QUADS);
+        for (int i = 0; i < 4; i++)
+        {
+            float u = i == 1 || i == 2 ? o : -o, v = i > 1 ? o : -o;
+            Vector2 p = At(x + u, y + v);
+            GL.MultiTexCoord2(0, u, v);
+            GL.MultiTexCoord2(1, p.x / wide, 1 - p.y / high);
+            GL.Vertex3(p.x, p.y, 0);
+        }
+        GL.End();
+    }
 
     public void Bar(float x, float y, float w, float h, Color c)
     {

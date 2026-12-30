@@ -28,6 +28,27 @@ public class Film : MonoBehaviour
         QualitySettings.lodBias = 1.6f;
     }
 
+    // what is seen through the glass of the buttons; a and b are free by now
+    static RenderTexture frost;
+    void Frost(RenderTexture src, RenderTexture a, RenderTexture b)
+    {
+        if (!frost || frost.width != b.width || frost.height != b.height)
+        {
+            if (frost) frost.Release();
+            frost = new RenderTexture(b.width, b.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        }
+        Graphics.Blit(src, a, mat, 1);
+        Graphics.Blit(a, frost, mat, 2);
+        // css px as Hud.cs has them; half of 8 of them is a step
+        float css = Screen.dpi > 60 ? Screen.dpi / 160 : src.height / 400f, step = 4 * Mathf.Clamp(css, src.height / 900f, src.height / 320f) / src.height;
+        a.wrapMode = b.wrapMode = TextureWrapMode.Clamp;
+        mat.SetVector("_Soft", new Vector2(step * src.height / src.width, 0));
+        Graphics.Blit(frost, b, mat, 5);
+        mat.SetVector("_Soft", new Vector2(0, step));
+        Graphics.Blit(b, frost, mat, 5);
+        Shader.SetGlobalTexture("_AxeFrost", frost);
+    }
+
     void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
         if (!mat) mat = new Material(shader);
@@ -70,6 +91,7 @@ public class Film : MonoBehaviour
         mat.SetFloat("_Rushes", rushes ? 1 : 0);
         mat.SetTexture("_Rush", rushes ? rushes : Texture2D.blackTexture);
         Graphics.Blit(src, dst, mat, 2);
+        Frost(src, a, b);
         if (rushes) RenderTexture.ReleaseTemporary(rushes);
         RenderTexture.ReleaseTemporary(g);
         RenderTexture.ReleaseTemporary(r);

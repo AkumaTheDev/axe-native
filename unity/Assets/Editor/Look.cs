@@ -210,11 +210,21 @@ public static partial class Build
             him.axe.GetComponent<Renderer>().enabled = k == 0;
             Play(30);
             Need(who.Weapon == k, "the attack button shows the wrong weapon for " + what[k]);
-            Screen("30-button-" + what[k], k == 2 ? new[] { "fire" } : new string[0], null, Vector2.zero);
+            Screen("30-button-" + what[k], k == 2 ? new[] { "square" } : new string[0], null, Vector2.zero);
         }
         him.bare = false;
         Weapon(false);
         Play(20);
+        foreach (var (w, h, dpi) in new[] { (2400, 1080, 420f), (1600, 720, 280f), (2560, 1600, 300f) })
+            for (int i = 0; i < Hud.Verbs.Length; i++) Need(who.hud.Middle(i, w, h, dpi) == Hud.Verbs[i], $"on a screen of {w} by {h} a finger on {Hud.Verbs[i]} finds {who.hud.Middle(i, w, h, dpi)}");
+        Screen("30-keys-rest", new string[0], null, Vector2.zero);
+        Screen("30-keys-held", new[] { "cross", "triangle", "square", "circle", "weapon" }, null, Vector2.zero);
+        Weapon(true);
+        int mag = him.sim.mag;
+        him.sim.mag = 0;
+        Screen("30-keys-empty", new string[0], null, Vector2.zero);
+        him.sim.mag = mag;
+        Weapon(false);
         SignIn();
     }
 
@@ -401,7 +411,7 @@ public static partial class Build
         Shot("12-run-back", .5f, 1.4f, -2.2f, .9f);
         for (int k = 0; k < 6; k++) { Play(7, 1, true); Worn("sprinting"); }
         Close("12-pack-run", t.position + Vector3.up * .72f, .5f, .15f, -1.1f, 40);
-        Screen("28-screen-axe", new[] { "A" }, new Vector2(430, 760), new Vector2(.5f, .7f));
+        Screen("28-screen-axe", new[] { "cross" }, new Vector2(430, 760), new Vector2(.5f, .7f));
     }
 
     // the swing, both ways, at its four key places
@@ -441,7 +451,7 @@ public static partial class Build
         Play(70, each: i => him.sim.Tick(false, true, false, 0, out _));
         Worn("aiming");
         Close("15-pack-aim", t.position + Vector3.up * .72f, .3f, .3f, -1.1f, 40);
-        Screen("29-screen-gun", new[] { "aim", "fire" }, null, Vector2.zero);
+        Screen("29-screen-gun", new[] { "aim", "square" }, null, Vector2.zero);
         Shot("15-gun-aim-front", .9f, 1.1f, 2.0f, .8f);
         Shot("16-gun-aim-side", 2, .9f, .3f, .8f);
         Close("17-gun-grip", him.arms.RightHand.position, .6f, .1f, .35f);

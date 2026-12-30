@@ -99,11 +99,11 @@ public partial class Player
     void Riding(float dt)
     {
         bool sits = seat == Seat.Sits;
-        Steer(sits ? hud.Stick : Vector2.zero, cam.Yaw, sits && hud.Held("A"), dt);
+        Steer(sits ? hud.Stick : Vector2.zero, cam.Yaw, sits && hud.Held("cross"), dt);
         if (!sits || seat != Seat.Sits) return;
-        if (hud.Pressed("fire")) tiger.Strike();
-        if (hud.Pressed("X")) tiger.Roar();
-        if (hud.Pressed("Y")) GetOff();
+        if (hud.Pressed("square")) tiger.Strike();
+        if (hud.Pressed("circle")) tiger.Roar();
+        if (hud.Pressed("triangle")) GetOff();
     }
 
     // the stick a little: it walks; further: it trots; right to the rim: it gallops

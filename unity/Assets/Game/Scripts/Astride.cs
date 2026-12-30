@@ -6,7 +6,7 @@ using UnityEngine;
 public partial class Wear
 {
     // the joints of his thighs over the back; his ankles off the flanks; his palms off the neck
-    const float Over = .087f, Off = .052f, Palm = .072f;
+    const float Over = .087f, Off = .052f, Palm = .080f;
     // how far he leans forward, and how much more with each metre a second; the hips are rolled under him a little
     const float Lean = 20, Faster = 1.1f, Tuck = 25, MostLean = 58;
     float steady, nod, gaze;

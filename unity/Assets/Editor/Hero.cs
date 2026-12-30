@@ -102,6 +102,8 @@ public static partial class Build
         rush.mat = Mat("rush");
         rush.body = body;
         hud.marks = Load<Shader>("Shaders/Mark.shader");
+        hud.keyShader = Load<Shader>("Shaders/Key.shader");
+        hud.keyGlow = Load<Texture2D>("Textures/hud_keys.png");
         hud.weapons = Tex("hud_weapons");
         hud.medium = Load<Font>("Fonts/Roboto-Medium.ttf");
         hud.strong = Load<Font>("Fonts/Roboto-Bold.ttf");

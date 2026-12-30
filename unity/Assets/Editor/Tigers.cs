@@ -373,11 +373,11 @@ public static partial class Build
         Set2(lane, yaw);
         Go(20);
         Need(cat.Strike(), "the tiger does not strike");
-        Go(80, each: i => { if (i % 2 == 0) Pierce("the strike"); if (i % 12 == 6) Beside($"96-strike-{i / 12}", 3.1f, 1.3f, .7f); });
+        Go(98, each: i => { if (i % 2 == 0) Pierce("the strike"); if (i % 14 == 6) Beside($"96-strike-{i / 14}", 3.1f, 1.3f, .7f); });
         Need(cat.Doing == null, "the strike never ends");
         Go(30);
         Need(cat.Roar(), "the tiger does not roar");
-        Go(170, each: i => { if (i % 4 == 0) Pierce("the roar"); if (i % 40 == 30) Beside($"96-roar-{i / 40}", 1.6f, 1.2f, 2.6f, .95f); });
+        Go(208, each: i => { if (i % 4 == 0) Pierce("the roar"); if (i % 48 == 36) Beside($"96-roar-{i / 48}", 1.6f, 1.2f, 2.6f, .95f); });
         Need(cat.Doing == null, "the roar never ends");
         Alight();
 

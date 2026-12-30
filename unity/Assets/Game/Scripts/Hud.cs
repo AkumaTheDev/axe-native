@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 00's touch controls, mark for mark: a stick that appears under the left thumb, look with the right, and one column on the
-// right: Y, X and A round a thumb (00's B lets him drop, which nobody wants), AIM left of Y and the bomb right of it, FIRE in the corner. Every held button still looks
-// when it is dragged. Places, sizes and rules are engine/input/touch.ts, ui/layout/hud.view.ts and ui/hud/*.view.ts.
+// 00's touch controls: a stick that appears under the left thumb, look with the right; the buttons are Axe's (Keys.cs), with AIM and the bomb
+// over them. Every held button still looks when it is dragged. Places, sizes and rules are engine/input/touch.ts, ui/layout/hud.view.ts and ui/hud/*.view.ts.
 [DefaultExecutionOrder(-50)]
-public class Hud : MonoBehaviour
+public partial class Hud : MonoBehaviour
 {
     public Player player;
     public Updater updater;
@@ -17,7 +16,6 @@ public class Hud : MonoBehaviour
     public Font medium, strong, mono;
     // what he can hold, in Player's order and then the tiger's paw, four to a row (blender/icons.py)
     public Texture2D weapons;
-    [System.NonSerialized] public int wood;
     public Vector2 Stick { get; private set; }
     // how far the look moved, in screen points
     public Vector2 Look { get; private set; }
@@ -35,24 +33,16 @@ public class Hud : MonoBehaviour
     float hitShown, heldFor;
 
     // hud.view.ts, in its own units
-    const float Face = 40, Fire = 60, Small = 36, Reach = 34, Margin = 22, Bezel = 24, Gap = 16, Inset = 10, StickSize = 120, HudMargin = 60, AmmoScale = .8f, AmmoW = 260, AmmoH = 96, ReadW = 300, ReadH = 84;
-    const float Span = Face + Reach * 2, ClusterW = Inset * 2 + Small + Gap + Span + Gap + Small, ClusterH = Span;
-    const float Dx = Inset + Small + Gap + Face / 2 + Reach, Dy = Span / 2 + 1;
-    struct Cell { public string verb; public Vector2 at; public float r; }
-    static readonly Cell[] cells =
-    {
-        new Cell { verb = "A", at = new Vector2(Dx, Dy + Reach), r = Face / 2 },
-        new Cell { verb = "X", at = new Vector2(Dx - Reach, Dy), r = Face / 2 },
-        new Cell { verb = "Y", at = new Vector2(Dx, Dy - Reach), r = Face / 2 },
-        new Cell { verb = "aim", at = new Vector2(Inset + Small / 2, Dy - Reach), r = Small / 2 },
-        new Cell { verb = "bomb", at = new Vector2(Dx + Face / 2 + Reach + Gap + Small / 2, Dy - Reach), r = Small / 2 },
-    };
+    const float Margin = 22, Bezel = 24, Gap = 16, StickSize = 120, HudMargin = 60, AmmoScale = .8f, AmmoW = 260, AmmoH = 96, ReadW = 300, ReadH = 84;
+    // 00's pad, by which it sizes its margins
+    const float ClusterW = 232, ClusterH = 108, Fire = 60;
 
     // the screen in 00's points: a browser's points are 160 to the inch, the same as Android's
     struct Frame
     {
-        public float w, h, css, left, right, top, bottom, k, hud, ui;
-        public Vector2 cluster, fire;
+        // pad: Axe's --ui-scale; corner: where its buttons are measured from
+        public float w, h, css, left, right, top, bottom, k, hud, ui, pad;
+        public Vector2 corner;
         public Frame(float pw, float ph, float dpi, Rect safe)
         {
             css = dpi > 60 ? dpi / 160 : ph / 400;
@@ -64,9 +54,8 @@ public class Hud : MonoBehaviour
             hud = s >= 1 ? 1 + (s - 1) * .3f : 1 + (s - 1) * .7f;
             float want = Mathf.Max(ui, h / 520), room = h - (HudMargin + 56 + Gap) * hud - AmmoH * hud * AmmoScale;
             k = Mathf.Max(.1f, Mathf.Min(want, room / (ClusterH + Gap + Fire + Margin + Bezel + Gap), w * .48f / ClusterW));
-            float edge = w - (Margin + Bezel) * k - right;
-            fire = new Vector2(edge - Fire * k, h - (Margin + Bezel) * k - Fire * k - bottom);
-            cluster = new Vector2(edge - ClusterW * k, fire.y - Gap * k - ClusterH * k);
+            pad = Mathf.Clamp(Mathf.Min(w, h) / 400, .82f, 1.6f);
+            corner = new Vector2(w - Mathf.Max(12, right), h - bottom);
         }
     }
     static Frame Now => new Frame(Screen.width, Screen.height, Screen.dpi, Screen.safeArea);
@@ -96,10 +85,17 @@ public class Hud : MonoBehaviour
     static Rect Rail(Frame f) { var d = Closet(f); return new Rect(d.x, d.yMax + 6, OfferW, RowH * kinds.Length); }
 
     // the nearest mark whose reach covers the finger
-    string Under(Vector2 p)
+    string Under(Vector2 p) { Frame f = Now; return Under(f, new Vector2(p.x, Screen.height - p.y) / f.css); }
+    // for the checks: what lies in the middle of each button of a screen
+    public static readonly string[] Verbs = { "cross", "triangle", "square", "circle", "aim", "bomb", "weapon" };
+    public string Middle(int i, int w, int h, float dpi)
     {
-        Frame f = Now;
-        p = new Vector2(p.x, Screen.height - p.y) / f.css;
+        var f = new Frame(w, h, dpi, new Rect(0, 0, w, h));
+        Vector2 at = i < cells.Length ? f.corner + cells[i].at * f.pad : Arms(f);
+        return at.x > 0 && at.y > 0 && at.x < f.w && at.y < f.h ? Under(f, at) : "off the screen";
+    }
+    string Under(Frame f, Vector2 p)
+    {
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
         if (account.Label != "" && Door(f).Contains(p)) return "account";
         if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : Prove(f).Contains(p) ? "prove" : "wallets";
@@ -109,8 +105,8 @@ public class Hud : MonoBehaviour
             var r = Rail(f);
             return "closet" + (p.x < r.center.x ? "-" : "+") + Mathf.Clamp((int)((p.y - r.y) / RowH), 0, kinds.Length - 1);
         }
-        if (new Rect(f.fire, Vector2.one * (Fire * f.k)).Contains(p)) return "fire";
-        Vector2 q = (p - f.cluster) / f.k;
+        if (Vector2.Distance(p, Arms(f)) < (KeyR + 6) * f.pad) return "weapon";
+        Vector2 q = (p - f.corner) / f.pad;
         string best = null;
         float near = float.MaxValue;
         foreach (var c in cells)
@@ -180,21 +176,23 @@ public class Hud : MonoBehaviour
         down.Clear();
         foreach (string v in held) down.Add(v);
         Stick = stick;
+        settled = true;
         Paint(new Frame(w, h, dpi, new Rect(0, 0, w, h)), thumb);
+        settled = false;
         down.Clear();
         Stick = Vector2.zero;
     }
 
     void Paint(Frame f, Vector2? thumb)
     {
-        if (m == null) m = new Marks(new Material(marks), medium, strong, mono);
+        if (m == null) m = new Marks(new Material(marks), new Material(keyShader), keyGlow, weapons, medium, strong, mono);
         bool srgb = GL.sRGBWrite;
         GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
         m.Begin(Mathf.RoundToInt(f.w * f.css), Mathf.RoundToInt(f.h * f.css));
         float c = f.css;
         Pad(f);
         if (thumb is Vector2 at) StickAt(at, f.ui * c);
-        if (!Job(f)) { if (player.GunOut) Ammo(f, player.body.sim); else Trees(f); }
+        if (!Job(f)) { if (player.GunOut) Ammo(f, player.body.sim); else if (player.boxes.Cash > 0) Corner(f, null, null, "$ " + player.boxes.Cash, Marks.Ink); }
         if (coins.Says) Found(f);
         if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
@@ -208,42 +206,6 @@ public class Hud : MonoBehaviour
         GL.sRGBWrite = srgb;
     }
 
-    // pad.view.ts: a mark is a ring or a disc in the ink itself, brighter and heavier while held, with nothing behind it
-    void Pad(Frame f)
-    {
-        m.Pane(f.cluster.x * f.css, f.cluster.y * f.css, ClusterW, ClusterH, f.k * f.css);
-        foreach (var c in cells)
-        {
-            bool held = Held(c.verb) || c.verb == "aim" && Aim;
-            Color tone = held ? Marks.Ink : Marks.Dim;
-            float w = held ? 2.4f : 1.5f, r = c.r, x = c.at.x, y = c.at.y;
-            if (c.verb == "aim") { m.Ring(x, y, r * .78f, tone, w); m.Ring(x, y, r * .28f, tone, 1); }
-            else if (c.verb == "bomb")
-            {
-                m.Ring(x, y, r * .78f, tone, w);
-                m.Disc(x, y, r * .3f, tone);
-                for (int i = 0; i < 4; i++)
-                {
-                    float a = Mathf.PI / 4 + i * Mathf.PI / 2, cos = Mathf.Cos(a) * r, sin = Mathf.Sin(a) * r;
-                    m.Line(x + cos * .42f, y + sin * .42f, x + cos * .58f, y + sin * .58f, 1, tone);
-                }
-            }
-            else
-            {
-                m.Ring(x, y, r * .82f, tone, w);
-                m.Text(c.verb, x, y + .5f, 11, tone, held ? Marks.Face.Strong : Marks.Face.Medium, 0, 0, true);
-            }
-        }
-        m.Pane(f.fire.x * f.css, f.fire.y * f.css, Fire, Fire, f.k * f.css);
-        // FIRE is a glass circle with what he would strike or shoot with in it, as the owner's Axe shows it on its weapon button
-        bool fire = Held("fire");
-        float size = fire ? .95f : 1, mid = Fire / 2, round = Fire * .46f * size;
-        m.Disc(mid, mid, round, new Color(1, 1, 1, fire ? .24f : .10f));
-        m.Ring(mid, mid, round, fire ? Marks.Ink : Marks.Dim, fire ? 2.4f : 1.5f);
-        int w_ = player.Weapon;
-        m.Icon(weapons, new Rect(w_ % 4 / 4f, w_ < 4 ? .5f : 0, .25f, .5f), mid, mid, Fire * .60f * size, player.Laden ? Marks.Fade(Marks.Dim, .4f) : Marks.Ink);
-    }
-
     // drawn where the thumb came down: a ring and a square nub
     void StickAt(Vector2 at, float k)
     {
@@ -253,17 +215,16 @@ public class Hud : MonoBehaviour
         m.Bar(mid + Stick.x * travel - nub, mid - Stick.y * travel - nub, nub * 2, nub * 2, Marks.Ink);
     }
 
-    // the corner readout, over the pad
+    // the corner readout, over the buttons
     void Corner(Frame f, string name, string number, string under, Color tone)
     {
         float k = f.hud * AmmoScale;
-        m.Pane((f.cluster.x + ClusterW * f.k - AmmoW * k) * f.css, (f.cluster.y - AmmoH * k) * f.css, AmmoW, AmmoH, k * f.css, -16, -10, .22f);
-        m.Label(name, AmmoW, 11, Marks.Soft, 1);
-        m.Text(number, AmmoW, 63, 40, tone, Marks.Face.Mono, 0, 1);
+        m.Pane((f.corner.x - 6 * f.pad - AmmoW * k) * f.css, (f.corner.y - 196 * f.pad - AmmoH * k) * f.css, AmmoW, AmmoH, k * f.css, -16, -10, .22f);
+        if (name != null) m.Label(name, AmmoW, 11, Marks.Soft, 1);
+        if (number != null) m.Text(number, AmmoW, 63, 40, tone, Marks.Face.Mono, 0, 1);
         if (under != null) m.Text(under, AmmoW, 84, 13, Marks.Soft, Marks.Face.Mono, 0, 1);
     }
     void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + g.spec.mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
-    void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), player.boxes.Cash > 0 ? "$ " + player.boxes.Cash : null, Marks.Ink);
     // the coins he has found, top right: how many, and where they are
     void Found(Frame f)
     {
@@ -299,9 +260,8 @@ public class Hud : MonoBehaviour
         if (does != null && On(over, out float bx, out float by))
         {
             m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);
-            m.Ring(0, -22, 9, Marks.Ink, 1.5f);
-            m.Text("Y", 0, -21.5f, 11, Marks.Ink, Marks.Face.Strong, 0, 0, true);
             m.Label(does, 0, 2, Marks.Ink, 0);
+            Shows(bx * f.w * f.css, by * f.h * f.css - 25 * k, k);
         }
         if (b.On && b.Away > 4)
         {

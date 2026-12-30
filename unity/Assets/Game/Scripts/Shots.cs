@@ -282,7 +282,7 @@ public class Shots : MonoBehaviour
             b.AddForce((d.normalized + Vector3.up * .5f) * (Throw * Mathf.Clamp01(1 - d.magnitude / Reach)), ForceMode.VelocityChange);
         }
         if (!player || !Application.isPlaying) return;
-        player.hud.wood += ChopTree.Blast(at, 2.4f);
+        ChopTree.Blast(at, 2.4f);
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float away = to.magnitude, close = 1 - away / Reach;
         player.cam.Shake(.2f * Mathf.Clamp01(1.3f - away / 22));

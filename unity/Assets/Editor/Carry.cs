@@ -163,7 +163,7 @@ public static partial class Build
         Need(d.Use(), "he does not take the box in the forest");
         Turn(70);
         Shot("57-place", 2.6f, 1.9f, -4.6f, 1.2f, 58, 1280, 592);
-        Screen("57-screen-place", new[] { "Y" }, new Vector2(430, 760), new Vector2(0, .6f));
+        Screen("57-screen-place", new[] { "triangle" }, new Vector2(430, 760), new Vector2(0, .6f));
         Shot("57-place-far", spot + new Vector3(-9, 2.4f + H(spot.x - 9, spot.z - 22) - spot.y, -22), spot + Vector3.up * 2.5f, 50, 1280, 592);
         for (int i = 0; i < 400 && d.Away > .75f && him.moves.Laden; i++) Turn(1, .6f);
         Turn(25);

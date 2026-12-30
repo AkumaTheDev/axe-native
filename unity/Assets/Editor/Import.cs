@@ -68,5 +68,12 @@ public class Import : AssetPostprocessor
         a.maxTextureSize = t.maxTextureSize;
         a.format = (shop || assetPath.Contains("/ware_")) && !light && !nor ? TextureImporterFormat.ASTC_5x5 : pic ? TextureImporterFormat.ASTC_6x6 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
+        if (!assetPath.EndsWith("/hud_keys.png")) return;
+        // the blurs of the buttons: numbers, not colours, and too soft to be packed
+        t.sRGBTexture = t.alphaIsTransparency = t.mipmapEnabled = t.mipMapsPreserveCoverage = false;
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.textureCompression = TextureImporterCompression.Uncompressed;
+        a.format = TextureImporterFormat.RGBA32;
+        t.SetPlatformTextureSettings(a);
     }
 }

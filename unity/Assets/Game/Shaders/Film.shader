@@ -38,6 +38,15 @@ Shader "Hidden/Axe/Film"
         for (int k = 0; k < 12; k++) { s += tex2D(_MainTex, u).r * w; n += w; w *= .93; u += step; }
         return half4((s / n).xxx, 1);
     }
+    // the finished picture, small and soft: what is seen through the glass of the buttons (css blur of 8 px). _Soft: one step, half a width of its bell
+    float2 _Soft;
+    half4 frost (v2f_img i) : SV_Target
+    {
+        half3 c = tex2D(_MainTex, i.uv).rgb;
+        half w = 1;
+        for (int k = 1; k < 7; k++) { half b = exp(-k * k * .125); c += (tex2D(_MainTex, i.uv + _Soft * k).rgb + tex2D(_MainTex, i.uv - _Soft * k).rgb) * b; w += 2 * b; }
+        return half4(c / w, 1);
+    }
     half4 film (v2f_img i) : SV_Target
     {
         // hot air under a burning jetpack bends what is seen through it
@@ -81,6 +90,10 @@ Shader "Hidden/Axe/Film"
         Pass { CGPROGRAM
             #pragma vertex vert_img
             #pragma fragment shafts
+            ENDCG }
+        Pass { CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment frost
             ENDCG }
     }
 }

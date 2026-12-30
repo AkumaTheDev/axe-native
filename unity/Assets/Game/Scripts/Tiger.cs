@@ -134,7 +134,8 @@ public class Tiger : MonoBehaviour
     static readonly System.Collections.Generic.List<Land.Spot> plots = new System.Collections.Generic.List<Land.Spot>();
     public bool Turn_up(Vector3 him, float away)
     {
-        for (int i = 0; i < 12; i++)
+        // (it is large: in thick forest there is not much room for it)
+        for (int i = 0; i < 48; i++)
         {
             float a = (away + 180 + Random.Range(-60f, 60f)) * Mathf.Deg2Rad, d = Random.Range(9f, 14f);
             Vector3 p = new Vector3(him.x + Mathf.Sin(a) * d, 0, him.z + Mathf.Cos(a) * d);
@@ -167,7 +168,7 @@ public class Tiger : MonoBehaviour
         if (dt <= 0) return;
         since += dt; landed += dt;
         // the pounce and the roar are done standing
-        if (act != null) { pace = act.name == "strike" ? Mathf.Min(pace, Walk) : 0; if (act.name == "strike" && actAt < .42f) { pace = 4.2f; want = Quaternion.Euler(0, Yaw, 0) * Vector3.forward; } }
+        if (act != null) { pace = act.name == "strike" ? Mathf.Min(pace, Walk) : 0; if (act.name == "strike" && actAt < .51f) { pace = 5; want = Quaternion.Euler(0, Yaw, 0) * Vector3.forward; } }
         want.y = 0;
         bool goes = pace > .05f && want.sqrMagnitude > 1e-4f;
         float off = goes ? Mathf.DeltaAngle(Yaw, Quaternion.LookRotation(want).eulerAngles.y) : 0;
@@ -317,7 +318,7 @@ public class Tiger : MonoBehaviour
         if (act != null)
         {
             actAt += dt / act.length;
-            if (act.name == "strike" && !struck && actAt > .36f) { struck = true; Bite(); }
+            if (act.name == "strike" && !struck && actAt > .44f) { struck = true; Bite(); }
             if (actAt >= 1) { act = null; }
             else last = act;
         }

@@ -61,11 +61,7 @@ public static partial class Build
         Go(60);
         Alight();
         Same();
-        for (var t = UnityEngine.Rendering.GraphicsTier.Tier1; t <= UnityEngine.Rendering.GraphicsTier.Tier3; t++)
-        {
-            var s = EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, t);
-            Debug.Log($"AXE phone {t}: cascades {s.cascadedShadowMaps}, soft {s.prefer32BitShadowMaps}, hdr {s.hdr} {s.hdrMode}, path {s.renderingPath}, quality {s.standardShaderQuality}");
-        }
+        Need(EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3).cascadedShadowMaps, "the phone's shadows are coarse");
     }
 
     // one tree in the same view, as it is near, in between, further off, and as the picture of itself
@@ -100,17 +96,44 @@ public static partial class Build
         p.GetComponent<MeshRenderer>().sharedMaterial = g.kinds[g.picture].mat[0];
         tree.gameObject.SetActive(false);
         Take("16-tree-far");
+        p.SetActive(false);
         var none = Take("16-tree-none");
+        // where the one takes over from the other, as large as a glass would show it, with the mist: out there no shadows are drawn any more
+        RenderSettings.fog = fog;
+        QualitySettings.shadows = ShadowQuality.Disable;
+        QualitySettings.lodBias = .02f;
+        Color32[] Out(string name)
+        {
+            eye.transform.position = at + new Vector3(31, 3, -45); eye.transform.LookAt(at + Vector3.up * 6.5f); eye.fieldOfView = 17;
+            var t = Photo(500, 700);
+            File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), t.EncodeToJPG(92));
+            var c = t.GetPixels32();
+            UnityEngine.Object.DestroyImmediate(t);
+            return c;
+        }
+        var empty = Out("16-out-none");
+        tree.gameObject.SetActive(true);
+        var real = Out("16-out-tree");
+        tree.gameObject.SetActive(false);
+        p.SetActive(true);
+        var flat = Out("16-out-picture");
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.lodBias = bias;
         UnityEngine.Object.DestroyImmediate(p);
         tree.gameObject.SetActive(true);
+        (float share, float light) Like(Color32[] x, Color32[] y, Color32[] no)
+        {
+            int two = 0, one = 0;
+            long lx = 0, ly = 0;
+            bool On(Color32 u, Color32 v) => Mathf.Abs(u.r - v.r) + Mathf.Abs(u.g - v.g) + Mathf.Abs(u.b - v.b) > 40;
+            for (int i = 0; i < x.Length; i++) { bool g1 = On(x[i], no[i]), g2 = On(y[i], no[i]); if (g1 || g2) one++; if (g1 && g2) { two++; lx += x[i].r + x[i].g + x[i].b; ly += y[i].r + y[i].g + y[i].b; } }
+            return (two / (float)Mathf.Max(1, one), ly / (float)Mathf.Max(1, lx));
+        }
         foreach (var o in others) o.SetActive(true);
-        RenderSettings.fog = fog;
-        // of all that is tree in either, how much is tree in both
-        int both = 0, either = 0;
-        bool Is(Color32 x, Color32 y) => Mathf.Abs(x.r - y.r) + Mathf.Abs(x.g - y.g) + Mathf.Abs(x.b - y.b) > 40;
-        for (int i = 0; i < a.Length; i++) { bool x = Is(a[i], none[i]), y = Is(b[i], none[i]); if (x || y) either++; if (x && y) both++; }
-        float same = both / (float)Mathf.Max(1, either);
-        Debug.Log($"AXE tree {tree.name} near and further off cover the same {same * 100:0} % of the picture");
+        var (same, tone) = Like(a, b, none);
+        var (away, dim) = Like(real, flat, empty);
+        Debug.Log($"AXE tree {tree.name}: near and further off {same * 100:0} % the same, light {tone:0.00}; it and its picture {away * 100:0} %, light {dim:0.00}");
         Need(same > .72f, $"a tree changes its shape when he comes near (only {same * 100:0} % stay)");
+        Need(away > .6f && dim > .85f && dim < 1.18f, $"a tree far away is not like its picture ({away * 100:0} %, light {dim:0.00})");
     }
 }

@@ -99,12 +99,15 @@ public partial class Player : MonoBehaviour
         }
         if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;
-        // 00's Y: a box in reach is taken, one in his hands is put down; else it changes what he holds: the axe, the paint marker, the rifle, the bazooka, his bare fists
-        if (hud.Pressed("Y") && !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0) { if (!boxes.Use() && !GetOn() && seat == Seat.None) Hold((Holds)(((int)holds + 1) % 5)); }
+        bool free = !s.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
+        // the triangle: a box in reach is taken, one in his hands is put down, and he gets on what he can ride
+        if (hud.Pressed("triangle") && free && !boxes.Use()) GetOn();
+        // the weapon button: the axe, the paint marker, the rifle, the bazooka, his bare fists
+        else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None) Hold((Holds)(((int)holds + 1) % 5));
         Move();
         if (body.Down || Rides) return;
         if (Bare) Fists.Land(body, this, Time.deltaTime); else Swinging(s);
-        if (GunOut) marker.Run(hud.Held("fire") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("X"), body.flight.across.magnitude);
+        if (GunOut) marker.Run(hud.Held("square") && !body.moves.Holds, hud.Aim && !body.moves.Holds, hud.Pressed("circle"), body.flight.across.magnitude);
     }
 
     // 00's controls (engine/input, things/player): the stick asks for a way and a speed, its rim sprints, aiming faces the look
@@ -115,11 +118,11 @@ public partial class Player : MonoBehaviour
         var f = body.flight;
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         Vector2 stick = hud.Stick;
-        bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("fire") || g.sinceShot < GunSim.HoldTicks);
+        bool aiming = GunOut && hud.Aim, facing = GunOut && (aiming || hud.Held("square") || g.sinceShot < GunSim.HoldTicks);
         // boxing he squares up to where he looks
-        bool boxing = Bare && !m.Holds && (hud.Held("fire") || m.Guard > .5f);
-        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing || boxing, hud.Held("A"), !GunOut && !Bare && !Laden && !m.Holds && hud.Held("fire"), 0);
-        if (Bare) m.Fists(boxing && hud.Held("fire"));
+        bool boxing = Bare && !m.Holds && (hud.Held("square") || m.Guard > .5f);
+        m.Ask(stick, cam.Yaw, cam.Pitch, stick.magnitude > Rim && !aiming, facing || boxing, hud.Held("cross"), !GunOut && !Bare && !Laden && !m.Holds && hud.Held("square"), 0);
+        if (Bare) m.Fists(boxing && hud.Held("square"));
         // cutting a tree he steps in or back until the blade just reaches it, and turns to it
         if (target && body.swing.Busy)
         {
@@ -258,6 +261,6 @@ public partial class Player : MonoBehaviour
         chips.transform.rotation = Quaternion.LookRotation(out_.normalized + Vector3.up * .8f);
         chips.Emit(22);
         cam.Shake(.05f);
-        if (target.Hit(transform.position)) hud.wood++;
+        target.Hit(transform.position);
     }
 }

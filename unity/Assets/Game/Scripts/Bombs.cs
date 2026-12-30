@@ -150,7 +150,7 @@ public class Bombs : MonoBehaviour
         Sfx.Boom(at);
         if (World.Main) World.Main.stir.Blast(at, Reach);
         if (!Application.isPlaying) return;
-        player.hud.wood += ChopTree.Blast(at, 1.5f);
+        ChopTree.Blast(at, 1.5f);
         Loose.Blast(at, Reach);
         Person.Blast(at, Reach, Shove);
         Vector3 to = player.transform.position + Vector3.up * .7f - at;

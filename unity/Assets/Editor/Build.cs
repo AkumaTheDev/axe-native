@@ -81,6 +81,10 @@ public static partial class Build
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.gpuSkinning = true;
+        // Unity leaves the phone one coarse shadow picture for everything in sight, with hard steps at its edges; so it is as in the check pictures
+        var tier = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3);
+        tier.cascadedShadowMaps = true;
+        UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3, tier);
         // solid shapes are worked out here, not on the phone while he runs
         PlayerSettings.bakeCollisionMeshes = true;
         Time.fixedDeltaTime = 1f / 60;
