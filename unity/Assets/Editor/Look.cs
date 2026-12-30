@@ -223,8 +223,9 @@ public static partial class Build
     {
         int tries;
         public System.Threading.Tasks.Task<Account.Who> Back() => System.Threading.Tasks.Task.FromResult<Account.Who>(null);
-        public System.Threading.Tasks.Task<Account.Who> In() => System.Threading.Tasks.Task.FromResult(++tries == 1 ? throw new System.Exception("POST wallets: 400 HTTP/1.1 400 Bad Request") : new Account.Who { solana = "So1anaSo1anaSo1anaSo1anaSo1anaSo1anaSo1ana1", starknet = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde" });
+        public System.Threading.Tasks.Task<Account.Who> In() => System.Threading.Tasks.Task.FromResult(++tries == 1 ? throw new System.Exception("POST wallets: 400 HTTP/1.1 400 Bad Request") : new Account.Who { id = "did:privy:check", solana = "So1anaSo1anaSo1anaSo1anaSo1anaSo1anaSo1ana1", starknet = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde" });
         public void Out() { }
+        public System.Threading.Tasks.Task<string> Token() => System.Threading.Tasks.Task.FromResult("his token");
     }
 
     static void SignIn()
@@ -324,7 +325,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["coins"] = Found,
     };
 
     static void First()

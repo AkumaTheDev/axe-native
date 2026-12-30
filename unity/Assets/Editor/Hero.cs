@@ -106,6 +106,12 @@ public static partial class Build
         hud.player = pl;
         hud.updater = p.GetComponent<Updater>();
         hud.account = p.GetComponent<Account>();
+        var coins = hud.coins = new GameObject("Coins", typeof(Coins)).GetComponent<Coins>();
+        coins.where = Load<TextAsset>("Resources/coins.txt");
+        coins.gold = Mat("coin");
+        coins.glints = Bits("Glints", null, "spark", .5f);
+        coins.player = pl;
+        coins.account = hud.account;
         pl.axe = axe;
         pl.hud = hud;
         pl.world = body.world;

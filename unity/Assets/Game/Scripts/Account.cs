@@ -16,6 +16,8 @@ public class Account : MonoBehaviour
         Task<Who> Back();
         Task<Who> In();
         void Out();
+        // what proves to a server of ours who he is; it is good for an hour and says nothing else
+        Task<string> Token();
     }
     public static Func<ILogin> Make;
     public enum Step { Off, Out, Busy, In, Failed }
@@ -65,6 +67,10 @@ public class Account : MonoBehaviour
         catch (Exception e) { Debug.LogWarning("AXE wallet: " + e.Message); says = was == "..." ? "?" : was; }
         if (mine == turn) tell(says);
     }
+
+    public Task<string> Token() => At == Step.In ? login.Token() : Task.FromResult<string>(null);
+    // something has come into his wallets
+    public void Fresh() { if (Open) Count(); }
 
     // signing out asks twice
     public void Leave()

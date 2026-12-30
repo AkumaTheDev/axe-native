@@ -32,6 +32,8 @@ public class PrivyLogin : Account.ILogin
 
     public void Out() => privy.Logout();
 
+    public async Task<string> Token() => await (await privy.GetUser() ?? throw new Exception("not signed in")).GetAccessToken();
+
     async Task<Account.Who> Wallets()
     {
         var user = await privy.GetUser();

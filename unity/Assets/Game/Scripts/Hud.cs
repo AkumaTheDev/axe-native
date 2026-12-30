@@ -10,6 +10,7 @@ public class Hud : MonoBehaviour
     public Player player;
     public Updater updater;
     public Account account;
+    public Coins coins;
     public Wardrobe wardrobe;
     public Shader marks;
     public Font medium, strong, mono;
@@ -190,6 +191,7 @@ public class Hud : MonoBehaviour
         Pad(f);
         if (thumb is Vector2 at) StickAt(at, f.ui * c);
         if (!Job(f)) { if (player.GunOut) Ammo(f, player.body.sim); else Trees(f); }
+        if (coins.Says) Found(f);
         if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
@@ -258,6 +260,15 @@ public class Hud : MonoBehaviour
     }
     void Ammo(Frame f, GunSim g) => Corner(f, g.reload > 0 ? "Reloading" : "Magazine", g.mag.ToString(), "/ " + g.spec.mag, g.reload > 0 ? Marks.Faint : Marks.Ink);
     void Trees(Frame f) => Corner(f, "Trees", wood.ToString(), player.boxes.Cash > 0 ? "$ " + player.boxes.Cash : null, Marks.Ink);
+    // the coins he has found, top right: how many, and where they are
+    void Found(Frame f)
+    {
+        float k = f.hud * AmmoScale;
+        m.Pane((f.w - f.right - (Margin + Bezel) * f.k - AmmoW * k) * f.css, (f.top + 14) * f.css, AmmoW, AmmoH, k * f.css);
+        m.Label("Schizodio", AmmoW, 11, Marks.Soft, 1);
+        if (coins.Counts) m.Text(coins.Number, AmmoW, 52, 34, Marks.Ink, Marks.Face.Mono, 0, 1);
+        m.Label(coins.Under, AmmoW, coins.Counts ? 80 : 40, Marks.Soft, 1);
+    }
     // a box in his hands: how far to go and what it pays; put down there: what he got
     bool Job(Frame f)
     {
