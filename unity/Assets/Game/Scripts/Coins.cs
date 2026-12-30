@@ -95,7 +95,7 @@ public class Coins : MonoBehaviour
         if (clock > nextLook) { nextLook = clock + .3f; Gather(him); }
         // on the tiger it is the tiger, too, that picks them up
         Vector3 middle = him + Vector3.up * (rides ? .8f : .5f);
-        float reach = Reach + (rides ? .5f : 0);
+        float reach = Reach + (rides ? .7f : 0);
         for (int k = shown.Count - 1; k >= 0; k--)
         {
             var s = shown[k];

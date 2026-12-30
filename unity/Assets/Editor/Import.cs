@@ -56,9 +56,9 @@ public class Import : AssetPostprocessor
         if ((assetPath.EndsWith("shop_shell_floor_n.png") || assetPath.EndsWith("shop_out_blue_n.png"))) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
         if (light || assetPath.EndsWith("shop_shell_floor_s.png") || assetPath.EndsWith("ware_floor_s.jpg")) t.sRGBTexture = false;
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-        t.mipmapEnabled = !assetPath.EndsWith("/sky.png");
+        t.mipmapEnabled = true;
         t.anisoLevel = 4;
-        t.maxTextureSize = rough ? 512 : fir || splat || light || pic || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light;
         t.mipMapsPreserveCoverage = cut;
@@ -66,7 +66,7 @@ public class Import : AssetPostprocessor
         var a = t.GetPlatformTextureSettings("Android");
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = (shop || assetPath.Contains("/ware_")) && !light && !nor ? TextureImporterFormat.ASTC_5x5 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        a.format = (shop || assetPath.Contains("/ware_")) && !light && !nor ? TextureImporterFormat.ASTC_5x5 : pic ? TextureImporterFormat.ASTC_6x6 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }
 }

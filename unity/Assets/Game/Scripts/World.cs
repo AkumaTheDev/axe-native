@@ -6,7 +6,7 @@ using Item = Greens.Item;
 // The forest round him, made as he goes: squares of ground 16 m wide with everything that grows on them, solid near him, drawn as
 // far as the mist lets him see, forgotten behind him. What a square holds comes from its place alone (Land.cs).
 [DefaultExecutionOrder(-20)]
-public class World : MonoBehaviour
+public partial class World : MonoBehaviour
 {
     public static World Main;
     public Greens greens;
@@ -36,7 +36,7 @@ public class World : MonoBehaviour
         public bool solid;
         public int grown;
     }
-    class FarBlock { public readonly List<Matrix4x4>[] at = { new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>() }; public Bounds box; }
+    class FarBlock { public readonly List<Matrix4x4>[] at = new List<Matrix4x4>[16]; public Bounds box; public FarBlock() { for (int i = 0; i < 16; i++) at[i] = new List<Matrix4x4>(); } }
 
     readonly Dictionary<long, Square> squares = new Dictionary<long, Square>();
     readonly Dictionary<long, FarBlock> far = new Dictionary<long, FarBlock>();
@@ -543,17 +543,17 @@ public class World : MonoBehaviour
                         for (int a = 0; a < wide * 3; a++)
                         {
                             var t = Land.TreeAt((bx + i) * wide * 3 + a, (bz + j) * wide * 3 + b);
-                            if (t.here && !cut.Contains(t.id)) f.at[t.kind].Add(Matrix4x4.TRS(new Vector3(t.at.x, Land.H(t.at.x, t.at.y), t.at.y), Quaternion.identity, Vector3.one * t.size));
+                            if (t.here && !cut.Contains(t.id)) f.at[t.kind * 4 + (int)(t.yaw / 90)].Add(Matrix4x4.TRS(new Vector3(t.at.x, Land.H(t.at.x, t.at.y), t.at.y), Quaternion.identity, Vector3.one * t.size));
                         }
                 }
                 if (f.box.SqrDistance(eye) > sees * sees || !GeometryUtility.TestPlanesAABB(view, f.box)) continue;
-                for (int kind = 0; kind < 4; kind++)
+                for (int kind = 0; kind < 16; kind++)
                     foreach (var m in f.at[kind])
                     {
                         // where a square is, its own trees stand
                         int x = Mathf.FloorToInt(m.m03 / Size) - cx, z = Mathf.FloorToInt(m.m23 / Size) - cz;
                         if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) <= Seen && squares.ContainsKey(Land.Key(x + cx, z + cz))) continue;
-                        greens.Picture(kind, m);
+                        greens.Picture(kind / 4, kind % 4, m);
                     }
             }
     }

@@ -126,6 +126,7 @@ public static partial class Build
         switch (key)
         {
             case "beacon": m = New("Beacon"); break;
+            case "rush": m = New("Rush"); m.enableInstancing = true; break;
             case "coin": m = New("Coin"); m.mainTexture = Must("coin_diff"); m.SetTexture("_BumpMap", Must("coin_nor")); m.enableInstancing = true; break;
             case "wood": m = new Material(Shader.Find("Standard")) { color = new Color(.62f, .43f, .25f) }; m.SetFloat("_Glossiness", .15f); break;
             case "hair": m = New("Hair"); m.mainTexture = Must("hair"); break;
@@ -181,7 +182,7 @@ public static partial class Build
             case string shop when shop.StartsWith("shop_"): m = ShopMat(key); break;
             case string ware when ware.StartsWith("ware_"): m = WareMat(key); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
-            case "sky": m = New("Sky"); m.mainTexture = Must("sky"); m.SetColor("_Mist", Mist); break;
+            case "sky": m = New("Sky"); m.SetColor("_Mist", Mist); break;
             case "ground":
                 m = New("Ground");
                 m.mainTexture = Must("ground_diff"); m.SetTexture("_BumpMap", Must("ground_nor")); m.SetTexture("_RoughTex", Must("ground_rough"));

@@ -1,0 +1,96 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Motion blur while he rides: the forest streaks by, near things more than far ones, and what he rides and he himself stay sharp. It costs
+// nothing on foot and at a walk. For anything he will ride later it is enough that Along holds its parts and Velocity its speed.
+[DefaultExecutionOrder(20)]
+public class Rush : MonoBehaviour
+{
+    public Material mat;
+    public Body body;
+    // how long the shutter is open (s), how much of a turn of the camera shows, and the longest streak (in picture heights)
+    public const float Shutter = 1 / 42f, Turned = .3f, Most = .085f, From = 3.6f, Full = 8.5f;
+    // how the camera goes through the world now, and how much of it shows; static, for the check pictures are taken by copies of the camera
+    public static Vector3 Velocity, Spin;
+    public static float Amount;
+    public static readonly List<Renderer> Along = new List<Renderer>();
+    static readonly List<Renderer> found = new List<Renderer>();
+    Quaternion was;
+    float next;
+    bool fresh;
+    CommandBuffer draw;
+
+    void OnDisable() { draw?.Release(); draw = null; if (Application.isPlaying) { Amount = 0; Along.Clear(); } }
+
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        var ride = body.mount;
+        if (dt <= 0) return;
+        if (!ride) { Amount = 0; fresh = false; next = 0; return; }
+        Vector3 spin = Vector3.zero;
+        if (fresh)
+        {
+            (transform.rotation * Quaternion.Inverse(was)).ToAngleAxis(out float a, out var axis);
+            if (a > 180) a -= 360;
+            if (Mathf.Abs(a) > .001f && Mathf.Abs(a) < 40) spin = axis * (a / dt);
+        }
+        was = transform.rotation;
+        float k = Ik.Ease(.05f, dt);
+        Velocity = fresh ? Vector3.Lerp(Velocity, ride.Going, k) : ride.Going;
+        Spin = fresh ? Vector3.Lerp(Spin, spin, k) : Vector3.zero;
+        fresh = true;
+        Amount = Ik.Smooth(Mathf.InverseLerp(From, Full, Velocity.magnitude));
+        if ((next -= dt) <= 0) { next = .5f; Goes(body, ride); }
+    }
+
+    // he and what he rides; their shades lie on the ground and are the ground's
+    public static void Goes(Body body, Tiger ride)
+    {
+        Along.Clear();
+        foreach (var from in new Component[] { body, ride })
+        {
+            from.GetComponentsInChildren(found);
+            foreach (var r in found) if ((r is SkinnedMeshRenderer || r is MeshRenderer) && r.name != "Shade") Along.Add(r);
+        }
+    }
+
+    // the half picture with everything drawn out; its alpha says how much of it to take. Null: nothing rushes
+    public RenderTexture Draw(Camera cam, RenderTexture src)
+    {
+        if (!mat || Amount < .02f || !World.Main) return null;
+        int w = src.width / 4, h = src.height / 4;
+        var kind = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGHalf) ? RenderTextureFormat.RGHalf : RenderTextureFormat.ARGBHalf;
+        var relief = RenderTexture.GetTemporary(w, h, 24, kind, RenderTextureReadWrite.Linear);
+        relief.filterMode = FilterMode.Bilinear;
+        draw ??= new CommandBuffer { name = "Relief" };
+        draw.Clear();
+        draw.SetRenderTarget(relief);
+        // what is not drawn is as far off as the mist lets one see
+        draw.ClearRenderTarget(true, true, new Color(90, 0, 0, 0));
+        draw.SetViewProjectionMatrices(cam.worldToCameraMatrix, cam.nonJitteredProjectionMatrix);
+        World.Main.Relief(draw, mat, cam);
+        foreach (var r in Along)
+            if (r && r.enabled && r.gameObject.activeInHierarchy)
+                for (int i = 0; i < r.sharedMaterials.Length; i++) draw.DrawRenderer(r, mat, i, 1);
+        Graphics.ExecuteCommandBuffer(draw);
+
+        var t = cam.transform;
+        float up = Mathf.Tan(cam.fieldOfView / 2 * Mathf.Deg2Rad), wide = up * cam.aspect, open = Shutter * Amount;
+        Quaternion back = Quaternion.AngleAxis(-Spin.magnitude * open * Turned, Spin.sqrMagnitude > 0 ? Spin.normalized : Vector3.up);
+        mat.SetVector("_Fore", t.forward); mat.SetVector("_Right", t.right * wide); mat.SetVector("_Up", t.up * up);
+        mat.SetVector("_Went", Velocity * open);
+        mat.SetVector("_Fore0", back * t.forward); mat.SetVector("_Right0", back * t.right / wide); mat.SetVector("_Up0", back * t.up / up);
+        mat.SetFloat("_Wide", cam.aspect); mat.SetFloat("_Most", Most);
+        mat.SetTexture("_Relief", relief);
+        RenderTexture half = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.ARGBHalf), done = RenderTexture.GetTemporary(half.width, half.height, 0, RenderTextureFormat.ARGBHalf);
+        half.filterMode = done.filterMode = FilterMode.Bilinear;
+        half.wrapMode = TextureWrapMode.Clamp;
+        Graphics.Blit(src, half, mat, 2);
+        Graphics.Blit(half, done, mat, 3);
+        RenderTexture.ReleaseTemporary(half);
+        RenderTexture.ReleaseTemporary(relief);
+        return done;
+    }
+}

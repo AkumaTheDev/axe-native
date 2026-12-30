@@ -13,13 +13,15 @@ public class Film : MonoBehaviour
     public static Vector3 heatDown = Vector3.down;
     Material mat;
     Camera cam;
+    Rush rush;
 
     void Awake()
     {
         if (!Application.isPlaying) return;
         QualitySettings.shadows = ShadowQuality.All;
         QualitySettings.shadowResolution = ShadowResolution.High;
-        QualitySettings.shadowDistance = 30;
+        // every tree this near stands as a whole one and throws its shadow (World.Tall), so none comes up all at once; at the edge they fade
+        QualitySettings.shadowDistance = 34;
         QualitySettings.shadowCascades = 2;
         QualitySettings.antiAliasing = 4;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
@@ -63,7 +65,12 @@ public class Film : MonoBehaviour
         mat.SetVector("_Heat", shake);
         mat.SetFloat("_Wide", cam.aspect);
         mat.SetColor("_SunTint", sunTint * (shafts * facing));
+        if (!rush) rush = GetComponent<Rush>();
+        RenderTexture rushes = rush ? rush.Draw(cam, src) : null;
+        mat.SetFloat("_Rushes", rushes ? 1 : 0);
+        mat.SetTexture("_Rush", rushes ? rushes : Texture2D.blackTexture);
         Graphics.Blit(src, dst, mat, 2);
+        if (rushes) RenderTexture.ReleaseTemporary(rushes);
         RenderTexture.ReleaseTemporary(g);
         RenderTexture.ReleaseTemporary(r);
         RenderTexture.ReleaseTemporary(a);

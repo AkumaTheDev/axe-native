@@ -12,8 +12,10 @@ public class Tiger : MonoBehaviour
     public TextAsset file;
     public CapsuleCollider trunk, sitter;
 
-    public const float Walk = 1.6f, Trot = 3.3f, Gallop = 9.5f, Reach = 1.7f;
-    const float Leap = 5.4f, Gravity = 13, Crouch = .1f, StepUp = .5f;
+    // as large as Axe's (blender/tiger.py makes it so); what is measured on its body goes by this
+    public const float Big = 1.5f;
+    public const float Walk = 1.95f, Trot = 4, Gallop = 11.6f, Reach = 2.4f;
+    const float Leap = 5.9f, Gravity = 13, Crouch = .12f, StepUp = .65f;
     static readonly string[] order = { "idle", "prowl", "walk", "trot", "run" };
     static readonly string[] legs = { "l_{0}", "r_{0}", "l_{0}Front", "r_{0}Front" };
 
@@ -63,7 +65,7 @@ public class Tiger : MonoBehaviour
         {
             Transform L(string part) => B(string.Format(legs[i], part) + "_00");
             leg[i] = new Leg { hip = L("femurRibbon"), knee = L("tibiaRibbon"), ankle = L("foot"), toe = L("toes") };
-            leg[i].rest = i < 2 ? .0536f : .0395f;
+            leg[i].rest = (i < 2 ? .0536f : .0395f) * Big;
         }
         Place(transform.position, transform.eulerAngles.y);
     }
@@ -96,7 +98,7 @@ public class Tiger : MonoBehaviour
 
     // ---- getting on and off
     public bool Near(Vector3 p) { Vector3 d = p - At; float up = Mathf.Abs(d.y); d.y = 0; return !Rider && up < 1.2f && d.magnitude < Reach; }
-    public Vector3 Over => At + Vector3.up * 1.45f;
+    public Vector3 Over => At + Vector3.up * 2.05f;
     public void Mount(Player p) { Rider = p; since = 0; waits = false; }
     public void Leave() { Rider = null; waits = false; }
     // somebody is on his way to its side
@@ -107,7 +109,7 @@ public class Tiger : MonoBehaviour
     public bool Aside(CapsuleCollider who, Vector3 at, out Vector3 push)
     {
         push = Vector3.zero;
-        if (Rider || (at - At).sqrMagnitude > 9) return false;
+        if (Rider || (at - At).sqrMagnitude > 16) return false;
         if (!Physics.ComputePenetration(who, at, Quaternion.identity, trunk, transform.position, transform.rotation, out var way, out float deep)) return false;
         way.y = 0;
         if (way.sqrMagnitude < .04f) way = (at - At) * .1f + transform.right * .01f;
@@ -148,10 +150,10 @@ public class Tiger : MonoBehaviour
         Land.Near(p.x, p.z, 2.5f, plots);
         if (plots.Count > 0) return false;
         int i = Mathf.FloorToInt(p.x / Land.TreeCell), j = Mathf.FloorToInt(p.z / Land.TreeCell);
-        for (int q = 0; q < 9; q++) { var t = Land.TreeAt(i + q % 3 - 1, j + q / 3 - 1); if (t.here && (t.at - new Vector2(p.x, p.z)).magnitude < 1.9f) return false; }
+        for (int q = 0; q < 9; q++) { var t = Land.TreeAt(i + q % 3 - 1, j + q / 3 - 1); if (t.here && (t.at - new Vector2(p.x, p.z)).magnitude < 2.3f) return false; }
         float h = Land.H(p.x, p.z);
         for (int k = 0; k < 4; k++) if (Mathf.Abs(Land.H(p.x + (k < 2 ? k * 2 - 1 : 0), p.z + (k > 1 ? k * 2 - 5 : 0)) - h) > .3f) return false;
-        foreach (var c in Physics.OverlapCapsule(new Vector3(p.x, h + .9f, p.z - .7f), new Vector3(p.x, h + .9f, p.z + .7f), .45f, Feet.World, QueryTriggerInteraction.Ignore)) if (c.name != "Ground") return false;
+        foreach (var c in Physics.OverlapCapsule(new Vector3(p.x, h + 1.15f, p.z - 1), new Vector3(p.x, h + 1.15f, p.z + 1), .65f, Feet.World, QueryTriggerInteraction.Ignore)) if (c.name != "Ground") return false;
         return true;
     }
 
@@ -170,14 +172,14 @@ public class Tiger : MonoBehaviour
         bool goes = pace > .05f && want.sqrMagnitude > 1e-4f;
         float off = goes ? Mathf.DeltaAngle(Yaw, Quaternion.LookRotation(want).eulerAngles.y) : 0;
         // it does not spin on the spot: it walks round, and the faster it goes the wider
-        float most = Mathf.Lerp(135, 95, Speed / Gallop) * (Airborne ? .35f : 1) * Mathf.Clamp01(.25f + Speed / Walk * .75f);
+        float most = Mathf.Lerp(120, 85, Speed / Gallop) * (Airborne ? .35f : 1) * Mathf.Clamp01(.25f + Speed / Walk * .75f);
         float rate = Mathf.Clamp(off * 4, -most, most);
         turning += (rate - turning) * Ik.Ease(.11f, dt);
         if (!goes && Mathf.Abs(turning) < 1) turning = 0;
         Yaw += turning * Mathf.Clamp01(Speed / .5f + (Airborne ? 1 : 0)) * dt;
         float sharp = Mathf.Clamp01((Mathf.Abs(off) - 50) / 90);
         float aim = goes ? Mathf.Lerp(pace, Mathf.Min(pace, Trot * .7f), sharp) : 0;
-        if (!Airborne) Speed = Mathf.MoveTowards(Speed, aim, (aim > Speed ? Mathf.Lerp(5.5f, 8.5f, Speed / Trot) : Mathf.Lerp(5, 12, Speed / Gallop)) * dt);
+        if (!Airborne) Speed = Mathf.MoveTowards(Speed, aim, (aim > Speed ? Mathf.Lerp(6.5f, 11, Speed / Trot) : Mathf.Lerp(6, 14, Speed / Gallop)) * dt);
         if (Speed < .02f && !goes) Speed = 0;
 
         // the leap: down into the legs first, then off
@@ -202,7 +204,7 @@ public class Tiger : MonoBehaviour
             at += aside;
             if (aside != Vector3.zero) { float lost = Vector3.Dot(aside, way); if (lost < 0) Speed = Mathf.Max(0, Speed + lost / dt * .5f); }
             // a bank or a step too high for it is a wall
-            if (!Airborne && Ground(at + way * .55f, 1.6f, out var front) && front.point.y > height + StepUp + .25f && front.normal.y < .75f) { at = was; Speed = 0; break; }
+            if (!Airborne && Ground(at + way * (.55f * Big), 2, out var front) && front.point.y > height + StepUp + .25f && front.normal.y < .75f) { at = was; Speed = 0; break; }
         }
         Fall(ref at, jump, dt);
         At = at;
@@ -214,12 +216,12 @@ public class Tiger : MonoBehaviour
     {
         Vector3 way = Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
         at.y = Airborne ? at.y : height;
-        bool f = Ground(at + way * .5f, .75f, out var a), b = Ground(at - way * .42f, .75f, out var c), m = Ground(at, .75f, out var o);
+        bool f = Ground(at + way * (.5f * Big), 1, out var a), b = Ground(at - way * (.42f * Big), 1, out var c), m = Ground(at, 1, out var o);
         float floor = f && b ? (a.point.y + c.point.y) / 2 : m ? o.point.y : f ? a.point.y : b ? c.point.y : float.NegativeInfinity;
         if (m) floor = Mathf.Max(floor, o.point.y - .12f);
         if (!Airborne)
         {
-            if (floor < height - .55f || float.IsNegativeInfinity(floor)) { Airborne = true; Up = 0; first = Leap; foreach (var l in leg) l.held = false; }
+            if (floor < height - .75f || float.IsNegativeInfinity(floor)) { Airborne = true; Up = 0; first = Leap; foreach (var l in leg) l.held = false; }
             else { height += (floor - height) * Ik.Ease(.045f, dt); at.y = height; return; }
         }
         Up -= Gravity * (jump && Up > 0 ? .78f : 1) * dt;
@@ -227,7 +229,7 @@ public class Tiger : MonoBehaviour
         if (Up <= 0 && at.y <= floor)
         {
             Airborne = false;
-            squashing = Mathf.Max(-2.2f, Up * .3f);
+            squashing = Mathf.Max(-3, Up * .36f);
             landed = 0;
             at.y = height = floor;
             Up = 0;
@@ -245,16 +247,16 @@ public class Tiger : MonoBehaviour
         if (Airborne) p = -Mathf.Clamp(Up * 3.4f, -24, 17);
         else
         {
-            if (Ground(At + way * .5f, .8f, out var a) && Ground(At - way * .42f, .8f, out var b)) p = -Mathf.Atan2(a.point.y - b.point.y, .92f) * Mathf.Rad2Deg * .92f;
-            if (Ground(At + side * .2f, .8f, out var c) && Ground(At - side * .2f, .8f, out var d)) r = Mathf.Atan2(c.point.y - d.point.y, .4f) * Mathf.Rad2Deg * .45f;
+            if (Ground(At + way * (.5f * Big), 1.1f, out var a) && Ground(At - way * (.42f * Big), 1.1f, out var b)) p = -Mathf.Atan2(a.point.y - b.point.y, .92f * Big) * Mathf.Rad2Deg * .92f;
+            if (Ground(At + side * (.2f * Big), 1.1f, out var c) && Ground(At - side * (.2f * Big), 1.1f, out var d)) r = Mathf.Atan2(c.point.y - d.point.y, .4f * Big) * Mathf.Rad2Deg * .45f;
             // it leans into its turns
-            r -= Mathf.Clamp(turning * Speed * .0125f, -11, 11);
+            r -= Mathf.Clamp(turning * Speed * .0105f, -11, 11);
         }
         float k = now ? 1 : Ik.Ease(Airborne ? .12f : .07f, dt);
         pitch += (Mathf.Clamp(p, -42, 42) - pitch) * k;
         roll += (Mathf.Clamp(r, -20, 20) - roll) * k;
-        squashing += ((ready > 0 ? -.13f : 0) - squash) * 260 * dt - squashing * Mathf.Min(1, 21 * dt);
-        squash = Mathf.Clamp(squash + squashing * dt, -.16f, .05f);
+        squashing += ((ready > 0 ? -.13f * Big : 0) - squash) * 260 * dt - squashing * Mathf.Min(1, 21 * dt);
+        squash = Mathf.Clamp(squash + squashing * dt, -.16f * Big, .05f * Big);
         transform.SetPositionAndRotation(At, Quaternion.Euler(0, Yaw, 0));
         frame.localRotation = Quaternion.Euler(pitch, 0, roll);
         frame.localPosition = Vector3.up * (squash - drop);
@@ -378,22 +380,22 @@ public class Tiger : MonoBehaviour
             Vector3 flat = new Vector3(toe.x, 0, toe.z);
             if (down && !l.held) { l.held = true; l.at = flat + l.off; l.step = 1; }
             Vector3 stray = l.at - flat;
-            if (l.held && (!down || stray.magnitude > (Speed > 4 ? .45f : .34f))) { l.held = false; l.off = stray; }
+            if (l.held && (!down || stray.magnitude > (Speed > 4 ? .45f : .34f) * Big)) { l.held = false; l.off = stray; }
             // standing, a paw left behind steps up, one after the other
-            if (l.held && Speed == 0 && actW <= 0 && l.step >= 1 && !one && stray.magnitude > .05f) { l.from = l.at; l.step = 0; one = true; }
+            if (l.held && Speed == 0 && actW <= 0 && l.step >= 1 && !one && stray.magnitude > .05f * Big) { l.from = l.at; l.step = 0; one = true; }
             Vector3 spot;
             if (l.step < 1)
             {
                 l.step = Mathf.Min(1, l.step + dt / .24f);
                 l.at = Vector3.Lerp(l.from, flat, Ik.Smooth(l.step));
-                lift += Mathf.Sin(l.step * Mathf.PI) * .045f;
+                lift += Mathf.Sin(l.step * Mathf.PI) * .045f * Big;
                 spot = l.at;
             }
             else if (l.held) spot = l.at;
             else { l.off *= Mathf.Exp(-9 * dt); spot = flat + l.off; }
-            bool hit = Ground(new Vector3(spot.x, At.y, spot.z), .8f, out var g);
-            if (!hit || Mathf.Abs(g.point.y - At.y) > .75f) { l.gap = 0; continue; }
-            Quaternion tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(frame.up, g.normal), Mathf.Clamp01(1 - lift / .12f) * on);
+            bool hit = Ground(new Vector3(spot.x, At.y, spot.z), 1.1f, out var g);
+            if (!hit || Mathf.Abs(g.point.y - At.y) > 1.05f) { l.gap = 0; continue; }
+            Quaternion tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(frame.up, g.normal), Mathf.Clamp01(1 - lift / (.12f * Big)) * on);
             Vector3 want = new Vector3(spot.x, g.point.y, spot.z) + g.normal * l.rest + Vector3.up * lift;
             want = Vector3.Lerp(toe, want, on);
             Vector3 ankle = want + tilt * (l.ankle.position - toe), knee = l.knee.position - (l.hip.position + l.ankle.position) / 2;
@@ -406,7 +408,7 @@ public class Tiger : MonoBehaviour
             l.gap = l.toe.position.y - (g.point.y + g.normal.y * l.rest) - lift * on;
         }
         // a leg too short for its hole takes the body down
-        drop += (Mathf.Clamp(drop + need, 0, .17f) * (need > 0 ? 1 : .0f) - drop) * Ik.Ease(need > 0 ? .05f : .35f, dt);
+        drop += (Mathf.Clamp(drop + need, 0, .17f * Big) * (need > 0 ? 1 : .0f) - drop) * Ik.Ease(need > 0 ? .05f : .35f, dt);
     }
     public float Slid(int i) => leg[i].slid;
     public float Gap(int i) => leg[i].gap;
@@ -416,9 +418,9 @@ public class Tiger : MonoBehaviour
     // the pounce lands: people before it go down, small things fly
     void Bite()
     {
-        Vector3 at = head.position + transform.forward * .35f;
-        Person.Blast(at, 1.5f, 3.2f);
-        Loose.Blast(at, .9f);
+        Vector3 at = head.position + transform.forward * .5f;
+        Person.Blast(at, 1.9f, 3.4f);
+        Loose.Blast(at, 1.2f);
         if (Rider) Rider.cam.Shake(.05f);
     }
 

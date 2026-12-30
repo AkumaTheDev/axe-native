@@ -9,7 +9,7 @@ public partial class Player
     public enum Seat { None, Goes, Up, Sits, Off }
     public Seat seat { get; private set; }
     public bool Rides => seat is Seat.Up or Seat.Sits or Seat.Off;
-    const float HopUp = .62f, HopOff = .5f, Beside = .74f;
+    const float HopUp = .72f, HopOff = .6f, Beside = .92f;
     float hop, went;
     int side = -1;
     Vector3 ground;
@@ -75,7 +75,7 @@ public partial class Player
         Vector3 back = Quaternion.Euler(0, tiger.Yaw, 0) * Vector3.back;
         if (Free(Side(-1), out ground)) side = -1;
         else if (Free(Side(1), out ground)) side = 1;
-        else if (Free(tiger.At + back * 1.5f, out ground)) side = -1;
+        else if (Free(tiger.At + back * 2.3f, out ground)) side = -1;
         else return false;
         seat = Seat.Off;
         turned = tiger.Yaw;

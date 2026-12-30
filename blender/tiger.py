@@ -11,6 +11,8 @@ for s in 'LR':
     for k, n in (('hip', 'Thigh'), ('knee', 'Calf'), ('ankle', 'HorseLink'), ('ball', 'Foot'), ('toe', 'Toe0_'), ('blade', 'Clavicle'),
                  ('Fhip', 'UpperArm'), ('Fknee', 'Forearm'), ('Fankle', 'Hand'), ('Fball', 'Finger0_'), ('Ftoe', 'Finger0Nub')): SRC[k + s] = f'Bip01 {s} {n}'
 LEGS = ('LH', 'RH', 'LF', 'RF')
+# as large as Axe had it (its server's tigerScale); and a larger cat moves its legs slower: by the root of that
+BIG = 1.5; SLOW = BIG ** .5
 FPS = 48          # keys in one round of a gait
 UP = np.array([0, 1., 0]); AHEAD = np.array([0, 0, 1.]); SIDE = np.array([1., 0, 0])
 
@@ -370,7 +372,7 @@ def act(cat, src, name, a, b, still, sink=0., nod=0., flex=1.):
 
 
 # everything as the game counts: metres, left-handed (x the other way round)
-def P_(p): return (np.asarray(p, float) * [-1, 1, 1] / 100).astype('<f4')
+def P_(p): return (np.asarray(p, float) * [-1, 1, 1] * BIG / 100).astype('<f4')
 def Q_(q): return np.asarray(q, float) * [1, -1, -1, 1]
 def text(s): b = s.encode(); return bytes([len(b)]) + b
 
@@ -380,7 +382,7 @@ def pack(name, length, speed, bones, Q, P, down):
     q = Q_(Q)
     # along one bone the sign stays the same
     for i in range(1, n): q[i] *= np.where((q[i] * q[i - 1]).sum(-1, keepdims=True) < 0, -1, 1)
-    out = text(name) + struct.pack('<ffii', length, speed, n, len(bones)) + np.array(bones, '<i4').tobytes()
+    out = text(name) + struct.pack('<ffii', length * SLOW, speed * SLOW, n, len(bones)) + np.array(bones, '<i4').tobytes()
     return out + np.round(q * 32767).astype('<i2').tobytes() + P_(P).tobytes() + (down * 255).astype('u1').tobytes()
 
 
@@ -417,7 +419,7 @@ if __name__ == '__main__':
     bind = np.stack([np.diag([*s, 1]) @ b for s, b in zip(size, cat.bind)])
     F = np.diag([-1., 1, 1, 1])
     bind = F @ bind @ F
-    bind[:, :3, 3] /= 100
+    bind[:, :3, 3] *= BIG / 100
     _, w = np.unique(cat.v.round(3), axis=0, return_inverse=True)
     w = w.ravel()
     par = np.arange(w.max() + 1)
@@ -456,11 +458,11 @@ if __name__ == '__main__':
         print(k, 'keys', m.n, 'length %.2f speed %.2f short %.1f' % (m.L, m.speed, m.short), 'down', m.down.mean(0).round(2))
     # ---- where the rider touches: points of the hide with their share (source/tiger/fit2.py found the places)
     rest = Move(cat, 1)
-    V = np.einsum('vk,vkij,vj->vi', cat.vw, (cat.M[J] @ cat.bind)[cat.vj], np.c_[cat.v, np.ones(len(cat.v))])[:, :3] / 100
+    V = np.einsum('vk,vkij,vj->vi', cat.vw, (cat.M[J] @ cat.bind)[cat.vj], np.c_[cat.v, np.ones(len(cat.v))])[:, :3] * BIG / 100
     def above(x, z): d = np.hypot(V[:, 0] - x, V[:, 2] - z) + 9 * ~hide; k = np.where(d < max(.03, np.sort(d)[2]))[0]; return V[k[V[k, 1].argmax()]]
     def beside(x, y, z): d = np.hypot(V[:, 1] - y, V[:, 2] - z) + 9 * ~hide + 9 * (V[:, 0] * x < 0); k = np.where(d < max(.03, np.sort(d)[2]))[0]; return V[k[abs(V[k, 0]).argmax()]]
-    z = .129
-    spots = [('seat', above(0, z), .06), ('ahead', above(0, z + .16), .05), ('behind', above(0, z - .16), .05), ('footL', beside(1, .664, z + .145), .05), ('footR', beside(-1, .664, z + .145), .05), ('handL', above(.099, .524), .03), ('handR', above(-.099, .524), .03)]
+    z = .303
+    spots = [('seat', above(0, z), .06), ('ahead', above(0, z + .16), .05), ('behind', above(0, z - .16), .05), ('footL', beside(1, 1.27, z + .199), .05), ('footR', beside(-1, 1.27, z + .199), .05), ('handL', above(.123, .634), .03), ('handR', above(-.123, .634), .03)]
     o += struct.pack('<i', len(spots))
     for k, at, near in spots:
         if k in ('seat', 'ahead', 'behind'): at = at * [0, 1, 1]

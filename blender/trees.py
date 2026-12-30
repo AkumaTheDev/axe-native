@@ -55,17 +55,22 @@ def bough(p,at,yaw,pitch,L,W,seg,wide,k,roll=0,deep=1,axis=None):
         for i in range(m-1):
             a0,a1=(xs[i]+1)/2,(xs[i+1]+1)/2;t0,t1=.012+j/seg*.976,.012+(j+1)/seg*.976;U=lambda a:u0+.5*(.02+.96*a);V=lambda t:v0+.5*t
             p.quad((b+j*m+i,b+j*m+i+1,b+(j+1)*m+i+1,b+(j+1)*m+i),[(U(a0),V(t0)),(U(a1),V(t0)),(U(a1),V(t1)),(U(a0),V(t1))])
-def crown(p,z0,H,r,sx,sy,step,per,Lmax,seg,wide,fat=1):
+# told: every bough as it was laid, so that the light tree can have the very same ones
+def crown(p,z0,H,r,sx,sy,step,per,Lmax,seg,wide,fat=1,told=None):
     z=z0;a=random.random()*6
     while z<H-.10*Lmax:
         t=(z-z0)/(H-z0);L=Lmax*((1-t)**.72*.93+.1)*min(1,.62+t*4);n=per
         for i in range(n):
             a+=math.tau/n+random.uniform(-.25,.25);zz=z+random.uniform(-.5,.5)*step;l=L*random.uniform(.78,1.15)
             at=mid(zz,H,sx,sy)+Vector((math.cos(a),math.sin(a),0))*radius(zz,r,H)*.6
-            bough(p,at,a,-.30+.85*t+random.uniform(-.14,.14),l,l*random.uniform(.74,.92)*fat,seg,wide,random.randrange(4),random.uniform(-.45,.45),.62+.38*t)
+            how=(at,a,-.30+.85*t+random.uniform(-.14,.14),l,l*random.uniform(.74,.92)*fat,random.randrange(4),random.uniform(-.45,.45),.62+.38*t)
+            if told is not None: told.append(how)
+            bough(p,*how[:5],seg,wide,*how[5:])
         a+=.7;z+=step*(1-.62*t)
     top=mid(H-.22*Lmax,H,sx,sy)
-    for i in range(2): bough(p,top,i*1.57+a,1.5,.42*Lmax,.13*Lmax,2,False,i,0,1)
+    for i in range(2):
+        bough(p,top,i*1.57+a,1.5,.42*Lmax,.13*Lmax,2,False,i,0,1)
+        if told is not None: told.append((top,i*1.57+a,1.5,.42*Lmax,.13*Lmax,i,0,1))
 def tris(o): o.data.calc_loop_triangles();return len(o.data.loop_triangles)
 def out(name,obs):
     if PREVIEW: return
@@ -79,8 +84,14 @@ for k in range(4):
     b=Part();trunk(b,[CUT,.7,.95,1.3,1.8,2.5,3.4,4.6,6.2,8.2,10.4,12.6,H],*a,18)
     for i in range(13):
         z=random.uniform(1.5,4.2);y=random.random()*math.tau;d=Vector((math.cos(y),math.sin(y),random.uniform(-.35,.1)));stick(b,mid(z,H,sx,sy)+Vector((math.cos(y),math.sin(y),0))*radius(z,r,H)*.8,d,random.uniform(.3,1.0),random.uniform(.012,.022))
-    c=Part();crown(c,3.3+k*.25,H,r,sx,sy,.44,5,2.5+.15*k,4,True);top=[b.make(f'tree{k}_top__bark'),cut(f'tree{k}_topcut',CUT,1,*a,18),c.make(f'tree{k}_crown__fir')]
-    b=Part();trunk(b,[-.35,.05,.3,1.2,4,8,12,H],*a,8);c=Part();crown(c,3.3+k*.25,H,r,sx,sy,.6,5,2.7+.15*k,2,False,1.4);far=[b.make(f'tree{k}_far__bark'),c.make(f'tree{k}_farcrown__fir')]
+    told=[];c=Part();crown(c,3.3+k*.25,H,r,sx,sy,.44,5,2.5+.15*k,4,True,1,told);top=[b.make(f'tree{k}_top__bark'),cut(f'tree{k}_topcut',CUT,1,*a,18),c.make(f'tree{k}_crown__fir')]
+    b=Part();trunk(b,[-.35,.05,.3,1.2,4,8,12,H],*a,8);
+    # (thrown away; it keeps the chances of the trees after it as they were)
+    crown(Part(),3.3+k*.25,H,r,sx,sy,.6,5,2.7+.15*k,2,False,1.4)
+    c=Part();luck=random.getstate()
+    for at,yaw,pitch,l,w,q,roll,deep in told: bough(c,at,yaw,pitch,l,w,2,False,q,roll,deep)
+    random.setstate(luck)
+    far=[b.make(f'tree{k}_far__bark'),c.make(f'tree{k}_farcrown__fir')]
     for n,o in((f'tree{k}_base',base),(f'tree{k}_top',top),(f'tree{k}_far',far)): out(n,o);print('P',n,[tris(x) for x in o])
     all_.append((base+top,far))
 for n,h,L in(('fir_a',2.6,.95),('fir_b',1.7,.75)):

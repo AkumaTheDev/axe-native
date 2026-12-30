@@ -98,6 +98,9 @@ public static partial class Build
         f.target = p.transform;
         f.hud = hud;
         f.body = body;
+        var rush = cam.gameObject.AddComponent<Rush>();
+        rush.mat = Mat("rush");
+        rush.body = body;
         hud.marks = Load<Shader>("Shaders/Mark.shader");
         hud.weapons = Tex("hud_weapons");
         hud.medium = Load<Font>("Fonts/Roboto-Medium.ttf");

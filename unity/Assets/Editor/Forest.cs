@@ -36,7 +36,6 @@ public static partial class Build
         var far = Make($"tree{k}_far", top, Vector3.zero);
         far.name = "far";
         foreach (Transform c in far.GetComponentsInChildren<Transform>()) c.name = "far " + c.name;
-        Shadows(far, ShadowCastingMode.Off);
         Solid(low); Solid(high, "bark");
         var chop = o.AddComponent<ChopTree>();
         chop.top = top;
@@ -53,9 +52,11 @@ public static partial class Build
         var g = o.AddComponent<LODGroup>();
         g.SetLODs(new[]
         {
-            new LOD(.56f, low.GetComponentsInChildren<Renderer>().Concat(high.GetComponentsInChildren<Renderer>()).ToArray()),
+            // over some metres both are there, each with some of its dots
+            new LOD(.56f, low.GetComponentsInChildren<Renderer>().Concat(high.GetComponentsInChildren<Renderer>()).ToArray()) { fadeTransitionWidth = .22f },
             new LOD(.0001f, far.GetComponentsInChildren<Renderer>()),
         });
+        g.fadeMode = LODFadeMode.CrossFade;
         g.localReferencePoint = Vector3.up * 1.2f;
         // changes over about 25 m away
         g.size = 9;
@@ -123,12 +124,13 @@ public static partial class Build
         main.maxParticles = 260;
     }
 
-    // ---- the far trees: each photographed from its four sides and from above, in the forest's own light
+    // ---- the far trees: each photographed from its four sides and from above, in the forest's own light, and that for each of the four ways
+    // it may stand, so that a tree coming nearer neither turns nor changes its light
     static Greens.Kind[] Pictures()
     {
-        const int S = 512, W = 320;
-        var sheet = new Color[4 * S * 4 * S];
-        var all = new Greens.Kind[4];
+        const int S = 512, W = 320, Side = 4096;
+        var sheet = new Color32[Side * Side];
+        var all = new Greens.Kind[16];
         bool fog = RenderSettings.fog;
         RenderSettings.fog = false;
         var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
@@ -137,10 +139,13 @@ public static partial class Build
         cam.cullingMask = 1 << 30;
         cam.nearClipPlane = .1f; cam.farClipPlane = 80;
         cam.allowHDR = false;
-        for (int k = 0; k < 4; k++)
+        for (int n16 = 0; n16 < 16; n16++)
         {
+            // two columns of eight
+            int k = n16 / 4, x0 = n16 / 8 * (Side / 2), y0 = n16 % 8 * S;
             var o = new GameObject("t");
             Make($"tree{k}_base", o.transform, Vector3.zero); Make($"tree{k}_top", o.transform, Vector3.zero);
+            o.transform.rotation = Quaternion.Euler(0, n16 % 4 * 90, 0);
             Layer(o, 30);
             var rs = o.GetComponentsInChildren<Renderer>();
             var b = rs[0].bounds;
@@ -180,13 +185,14 @@ public static partial class Build
                 if (n < 200) throw new System.Exception("no picture of tree " + k);
                 return dark;
             }
-            void Lay(Color[] c, int w, int x) { for (int j = 0; j < S; j++) System.Array.Copy(c, j * w, sheet, (k * S + j) * 4 * S + x, w); }
+            void Lay(Color[] c, int w, int x) { for (int j = 0; j < S; j++) for (int i = 0; i < w; i++) sheet[(y0 + j) * Side + x0 + x + i] = c[j * w + i]; }
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var nor = new List<Vector3>(); var tri = new List<int>();
             void Quad(Vector3 mid, Vector3 across, Vector3 up, Vector3 face, float u0, float u1)
             {
                 int i = v.Count;
                 v.AddRange(new[] { mid - across - up, mid + across - up, mid - across + up, mid + across + up });
-                uv.AddRange(new[] { new Vector2(u0, k / 4f), new Vector2(u1, k / 4f), new Vector2(u0, (k + 1) / 4f), new Vector2(u1, (k + 1) / 4f) });
+                float a = (x0 + u0) / Side, b = (x0 + u1) / Side, c = (float)y0 / Side, d = (float)(y0 + S) / Side;
+                uv.AddRange(new[] { new Vector2(a, c), new Vector2(b, c), new Vector2(a, d), new Vector2(b, d) });
                 for (int q = 0; q < 4; q++) nor.Add(face);
                 tri.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
             }
@@ -194,21 +200,21 @@ public static partial class Build
             {
                 Quaternion q = Quaternion.Euler(0, s * 90, 0);
                 Lay(Take(W, S, wide, tall / 2, new Vector3(0, tall / 2, 0) - q * Vector3.forward * 30, q), W, s * W);
-                Quad(new Vector3(0, tall / 2, 0), q * Vector3.right * wide, Vector3.up * tall / 2, q * Vector3.back, s * W / (4f * S), (s + 1) * W / (4f * S));
+                Quad(new Vector3(0, tall / 2, 0), q * Vector3.right * wide, Vector3.up * tall / 2, q * Vector3.back, s * W, (s + 1) * W);
             }
             Lay(Take(S, S, wide, wide, new Vector3(0, tall + 20, 0), Quaternion.Euler(90, 0, 0)), S, 4 * W);
-            Quad(new Vector3(0, tall * .42f, 0), Vector3.right * wide, Vector3.forward * wide, Vector3.up, 4f * W / (4 * S), (4f * W + S) / (4 * S));
+            Quad(new Vector3(0, tall * .42f, 0), Vector3.right * wide, Vector3.forward * wide, Vector3.up, 4 * W, 4 * W + S);
             Object.DestroyImmediate(o);
-            var m = new Mesh { name = "picture" + k };
+            var m = new Mesh { name = "picture" + n16 };
             m.SetVertices(v); m.SetUVs(0, uv); m.SetNormals(nor); m.SetTriangles(tri, 0);
             m.RecalculateBounds();
-            AssetDatabase.CreateAsset(m, $"{Out}picture{k}.asset");
-            all[k] = new Greens.Kind { name = "picture" + k, mesh = new[] { m }, far = 999, round = 8 };
+            AssetDatabase.CreateAsset(m, $"{Out}picture{n16}.asset");
+            all[n16] = new Greens.Kind { name = "picture" + n16, mesh = new[] { m }, far = 999, round = 8 };
         }
         Object.DestroyImmediate(cam.gameObject);
         RenderSettings.fog = fog;
-        var tex = new Texture2D(4 * S, 4 * S, TextureFormat.RGBA32, true);
-        tex.SetPixels(sheet);
+        var tex = new Texture2D(Side, Side, TextureFormat.RGBA32, false);
+        tex.SetPixels32(sheet);
         System.IO.File.WriteAllBytes(Out + "pictures_diff.png", tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
         AssetDatabase.ImportAsset(Out + "pictures_diff.png");

@@ -64,21 +64,21 @@ public static partial class Build
         // what walls and trunks meet: its body, and him sitting on it
         t.trunk = o.AddComponent<CapsuleCollider>();
         t.trunk.isTrigger = true;
-        t.trunk.direction = 2; t.trunk.center = new Vector3(0, .74f, .12f); t.trunk.radius = .26f; t.trunk.height = 1.95f;
+        t.trunk.direction = 2; t.trunk.center = new Vector3(0, .74f, .12f) * Tiger.Big; t.trunk.radius = .26f * Tiger.Big; t.trunk.height = 1.95f * Tiger.Big;
         t.sitter = o.AddComponent<CapsuleCollider>();
         t.sitter.isTrigger = true;
-        t.sitter.center = new Vector3(0, 1.6f, .3f); t.sitter.radius = .32f; t.sitter.height = 1.05f;
+        t.sitter.center = new Vector3(0, 2.1f, .42f); t.sitter.radius = .32f; t.sitter.height = 1.05f;
         var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
         UnityEngine.Object.DestroyImmediate(q.GetComponent<Collider>());
         q.name = "Shade";
         q.transform.SetParent(o.transform, false);
-        q.transform.localScale = new Vector3(.95f, 2.1f, 1);
+        q.transform.localScale = new Vector3(.95f * Tiger.Big, 2.1f * Tiger.Big, 1);
         q.GetComponent<Renderer>().sharedMaterial = Mat("blob");
         q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         t.shade = q.transform;
         Layer(o, 2);
         // open ground in his sight when he starts
-        for (float d = 3.4f; d < 9; d += .4f)
+        for (float d = 4.2f; d < 11; d += .4f)
             for (int k = 0; k < 9; k++)
             {
                 float a = (k % 2 == 0 ? 1 : -1) * (20 + (k + 1) / 2 * 7) * Mathf.Deg2Rad;
@@ -179,7 +179,8 @@ public static partial class Build
     static void Beside(string name, float x, float y, float z, float up = .95f, float fov = 42, int w = 960, int h = 592)
     {
         Quaternion q = Quaternion.Euler(0, cat.Yaw, 0);
-        Shot(name, cat.At + q * new Vector3(x, y, z), cat.At + Vector3.up * up, fov, w, h);
+        // (the places were chosen when it was smaller)
+        Shot(name, cat.At + q * new Vector3(x, y, z) * 1.38f, cat.At + Vector3.up * (up * 1.4f), fov, w, h);
     }
 
     // stands it and him somewhere, he on foot beside or behind it
@@ -275,16 +276,16 @@ public static partial class Build
         Screen("92-tiger-start", new string[0], null, Vector2.zero);
 
         // standing: all four paws on the ground, a breath and a look round
-        var (lane, yaw) = Lane(26, 1.1f);
+        var (lane, yaw) = Lane(33, 1.6f);
         Set(lane, yaw, new Vector3(-1.5f, 0, .3f), 60);
         float off = 0, slid = 0;
         for (int i = 0; i < 240; i++) { Go(1); if (i > 60) for (int k = 0; k < 4; k++) { off = Mathf.Max(off, Mathf.Abs(cat.Gap(k))); slid = Mathf.Max(slid, cat.Slid(k)); } }
         Debug.Log($"AXE tiger stands: paws {off * 1000:0} mm off the ground, {slid * 1000:0} mm aside at most");
-        Need(off < .012f, $"the standing tiger's paws are {off * 1000:0} mm off the ground");
+        Need(off < .018f, $"the standing tiger's paws are {off * 1000:0} mm off the ground");
         Beside("92-tiger-a-side", 3, 1.1f, .2f, .6f); Beside("92-tiger-a-front", .9f, 1, 3, .6f); Beside("92-tiger-a-face", .5f, 1.1f, 2.1f, .95f, 26);
 
         // on and off, from each side and from behind and before it
-        foreach (var (from, turned, name) in new[] { (new Vector3(-1.5f, 0, .3f), 60f, "left"), (new Vector3(1.4f, 0, -.3f), -80f, "right"), (new Vector3(-.4f, 0, -1.5f), 0f, "behind"), (new Vector3(.3f, 0, 1.6f), 180f, "before") })
+        foreach (var (from, turned, name) in new[] { (new Vector3(-1.5f, 0, .3f), 60f, "left"), (new Vector3(1.4f, 0, -.3f), -80f, "right"), (new Vector3(-.4f, 0, -2.1f), 0f, "behind"), (new Vector3(.3f, 0, 2.15f), 180f, "before") })
         {
             Set(lane, yaw, from, turned);
             Need(who.TigerHint(out _) == "Ride", "no word that he can ride, from " + name);
@@ -337,8 +338,8 @@ public static partial class Build
                 if (i == 40) { Beside($"94-{name}-front", .8f, 1.4f, 3.4f); Beside($"94-{name}-back", -.9f, 1.7f, -3.2f); }
             });
             Debug.Log($"AXE tiger at a {name}: {(cat.At - from).magnitude / (n * Tick):0.0} m/s, a standing paw slid {slide * 1000:0} mm and was {gap * 1000:0} mm off the ground at most ({held} paws), his head moves {(bob - low) * 100:0} cm up and down, hands {reach * 1000:0} mm short, in the hide {worst * 1000:0} mm");
-            Need(slide < .02f, $"at a {name} the tiger's paws slide {slide * 1000:0} mm");
-            Need(gap < .025f, $"at a {name} its paws are {gap * 1000:0} mm off the ground");
+            Need(slide < .03f, $"at a {name} the tiger's paws slide {slide * 1000:0} mm");
+            Need(gap < .035f, $"at a {name} its paws are {gap * 1000:0} mm off the ground");
             Need(held > n / 3, $"at a {name} it hardly treads on the ground");
         }
         // turning at a gallop, both ways
@@ -404,7 +405,7 @@ public static partial class Build
                     });
                 Debug.Log($"AXE tiger on {how}, {b.rise:0.0} m in 8: {(cat.At - begin).magnitude:0.0} m on, {under * 1000:0} mm under at most, a standing paw {gap * 1000:0} mm in");
                 Need((cat.At - begin).magnitude > 5, $"the tiger gets stuck on {how}");
-                Need(under < .25f && gap < .03f, $"the tiger goes into the hill ({how}: {under * 1000:0} mm, paw {gap * 1000:0} mm)");
+                Need(under < .38f && gap < .045f, $"the tiger goes into the hill ({how}: {under * 1000:0} mm, paw {gap * 1000:0} mm)");
                 while (cat.Airborne) Go(1);
                 Go(50);
                 if (!who.GetOff()) { Go(60, .4f, turn: 60); Go(60); Need(who.GetOff(), "he cannot get off on " + how); }
@@ -453,7 +454,7 @@ public static partial class Build
         if (Wanted("99-ride-play"))
         {
             eye.fieldOfView = 60;
-            eye.transform.SetPositionAndRotation(cat.At + Vector3.up * 1.5f - q * Vector3.forward * 4.7f, q);
+            eye.transform.SetPositionAndRotation(cat.At + Vector3.up * 2.05f - q * Vector3.forward * 5.7f, q);
             File.WriteAllBytes(Path.Combine(shots, "99-ride-play.jpg"), Frozen(() => Photo(2400, 1080, () => who.hud.Paint(2400, 1080, 420, new string[0], new Vector2(420, 700), new Vector2(0, 1)))).EncodeToJPG(92));
         }
         Alight();

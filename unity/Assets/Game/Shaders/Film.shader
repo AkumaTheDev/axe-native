@@ -3,7 +3,8 @@ Shader "Hidden/Axe/Film"
     Properties { _MainTex ("", 2D) = "black" {} }
     CGINCLUDE
     #include "UnityCG.cginc"
-    sampler2D _MainTex, _Glow, _Glow2, _Rays;
+    sampler2D _MainTex, _Glow, _Glow2, _Rays, _Rush;
+    half _Rushes;
     float4 _Sun;
     half3 _SunTint;
     float4 _MainTex_TexelSize;
@@ -43,7 +44,10 @@ Shader "Hidden/Axe/Film"
         float2 far = (i.uv - _Heat.xy) * float2(_Wide, 1) / max(_Heat.z, .001);
         float hot = _Heat.w * exp(-dot(far, far) * 1.6), t = _Time.y;
         i.uv += hot * _Heat.z * .009 * float2(sin(far.y * 19 + t * 41) + sin(far.y * 31 - far.x * 11 + t * 67), cos(far.x * 23 + far.y * 17 + t * 53));
-        half3 c = tex2D(_MainTex, i.uv).rgb + tex2D(_Glow, i.uv).rgb * .35 + tex2D(_Glow2, i.uv).rgb * .3;
+        half3 c = tex2D(_MainTex, i.uv).rgb;
+        // what rushes by while he rides (Rush.cs)
+        if (_Rushes > 0) { half4 r = tex2D(_Rush, i.uv); c = lerp(c, r.rgb, r.a); }
+        c += tex2D(_Glow, i.uv).rgb * .35 + tex2D(_Glow2, i.uv).rgb * .3;
         c += tex2D(_Rays, i.uv).r * _SunTint;
         half l = dot(c, half3(.3, .59, .11));
         // cool shadows, warm light, a little more colour

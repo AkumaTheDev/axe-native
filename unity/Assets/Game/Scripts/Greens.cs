@@ -90,5 +90,6 @@ public class Greens : MonoBehaviour
         }
     }
     public void Tree(int kind, in Matrix4x4 m, Plane[] view) { if (Sees(view, new Vector3(m.m03, m.m13 + 6, m.m23), 8)) Put(tree + kind, m); }
-    public void Picture(int kind, in Matrix4x4 m) => Put(picture + kind, m);
+    // way: which of the four ways it stands (Land.TreeAt)
+    public void Picture(int kind, int way, in Matrix4x4 m) => Put(picture + kind * 4 + way, m);
 }

@@ -13,7 +13,7 @@ Shader "Axe/Prop"
     {
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows
+        #pragma surface surf Standard fullforwardshadows addshadow dithercrossfade
         #pragma multi_compile_instancing
         #pragma target 3.0
         sampler2D _MainTex, _BumpMap, _RoughTex;

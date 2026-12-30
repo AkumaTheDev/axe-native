@@ -287,7 +287,7 @@ public static partial class Build
         shots = Environment.GetEnvironmentVariable("SHOTS") ?? "shots";
         Directory.CreateDirectory(shots);
         QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowDistance = 30;
+        QualitySettings.shadowDistance = 34;
         QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
         QualitySettings.lodBias = 1.6f;
         eye = Camera.main;
@@ -325,7 +325,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["first"] = First, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["coins"] = Found,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["coins"] = Found, ["rush"] = Rushes,
     };
 
     static void First()

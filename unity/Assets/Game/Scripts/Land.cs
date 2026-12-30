@@ -116,7 +116,7 @@ public static class Land
         var d = new Dice(i, j, 5);
         var t = new Tree { id = Key(i, j) };
         t.at = new Vector2((i + .5f) * TreeCell + d.In(-1.35f, 1.35f), (j + .5f) * TreeCell + d.In(-1.35f, 1.35f));
-        t.size = d.In(.88f, 1.22f); t.yaw = d.One * 360; t.kind = d.Of(4);
+        t.size = d.In(.88f, 1.22f); t.yaw = Mathf.Min(3, (int)(d.One * 4)) * 90; t.kind = d.Of(4);
         float r = t.at.magnitude;
         t.here = d.One < .86f * Wood(t.at.x, t.at.y) + (r < 30 ? .25f : 0);
         // the clear ways from the start to the shop and to the warehouse, and the plots of the places

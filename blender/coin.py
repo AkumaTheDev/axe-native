@@ -33,7 +33,9 @@ yy, xx = np.mgrid[0:N, 0:N]; r = np.hypot(xx - N / 2, yy - N / 2) / (N / 2)
 shade = .80 + .20 * np.clip(up + (r > .94), 0, 1); col *= (shade + (1 - met) * (1 - shade))[..., None]
 k = np.exp(-(np.arange(-7, 8) / 2.2) ** 2 / 2); k /= k.sum(); H = np.apply_along_axis(np.convolve, 0, np.apply_along_axis(np.convolve, 1, h, k, 'same'), k, 'same'); gy, gx = np.gradient(H); n = np.stack([-gx * 5, gy * 5, np.ones_like(H)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
 S = (512, 512)
-Image.fromarray((np.dstack([col, met]).clip(0, 1) * 255).astype('uint8'), 'RGBA').resize(S, Image.LANCZOS).save(to + '/coin_diff.png', optimize=True)
+# (made smaller apart from its alpha: together, the colours that are no metal would be lost)
+small = lambda x: np.asarray(Image.fromarray((x.clip(0, 1) * 255).astype('uint8')).resize(S, Image.LANCZOS))
+Image.fromarray(np.dstack([small(col), small(met)]), 'RGBA').save(to + '/coin_diff.png', optimize=True)
 Image.fromarray(((n * .5 + .5) * 255).astype('uint8')).resize(S, Image.LANCZOS).save(to + '/coin_nor.png', optimize=True)
 # a quick look at it
 L = np.array([-.35, .55, .76]); d = (n @ L).clip(0, 1); hi = ((n @ (np.array([-.2, .35, .92]) / 1.004)).clip(0, 1) ** 40) * met

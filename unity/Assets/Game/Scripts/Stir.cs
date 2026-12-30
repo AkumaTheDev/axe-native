@@ -212,13 +212,13 @@ public class Stir
         {
             Vector3 p = t.Toe(k), v = Speed(4 + k, p, dt);
             float over = p.y - Land.H(p.x, p.z);
-            Brush(p, v, .30f, Mathf.Clamp01(1.7f - over / .3f), over < .12f ? .75f : .05f, dt);
+            Brush(p, v, .30f * Tiger.Big, Mathf.Clamp01(1.7f - over / .45f), over < .18f ? .75f : .05f, dt);
         }
         for (int k = 0; k < 2; k++)
         {
-            Vector3 p = t.At + t.frame.rotation * new Vector3(0, .62f, k == 0 ? .5f : -.4f), v = Speed(8 + k, p, dt);
-            Brush(p, v, .45f, Mathf.Clamp01((1.25f - (p.y - Land.H(p.x, p.z))) / .5f) * .6f, .04f, dt);
-            Part(p, v, .55f, dt);
+            Vector3 p = t.At + t.frame.rotation * new Vector3(0, .62f, k == 0 ? .5f : -.4f) * Tiger.Big, v = Speed(8 + k, p, dt);
+            Brush(p, v, .45f * Tiger.Big, Mathf.Clamp01((1.6f - (p.y - Land.H(p.x, p.z))) / .5f) * .6f, .04f, dt);
+            Part(p, v, .55f * Tiger.Big, dt);
         }
     }
 

@@ -6,9 +6,9 @@ using UnityEngine;
 public partial class Wear
 {
     // the joints of his thighs over the back; his ankles off the flanks; his palms off the neck
-    const float Over = .108f, Off = .052f, Palm = .067f;
+    const float Over = .087f, Off = .052f, Palm = .072f;
     // how far he leans forward, and how much more with each metre a second; the hips are rolled under him a little
-    const float Lean = 31, Faster = 1.1f, Tuck = 7.3f, MostLean = 58;
+    const float Lean = 20, Faster = 1.1f, Tuck = 25, MostLean = 58;
     float steady, nod, gaze;
     bool sat;
     // for the checks: how far his hands are from where they should be (m), and how far he leans
@@ -69,7 +69,7 @@ public partial class Wear
             turn[i] = hands.Turned(i, g + face * (Palm * .835f) + cat * new Vector3(-s * .01f, 0, .03f) - wrist[i], cat * Vector3.left * s);
         }
         // uphill he leans into it, downhill he sits back
-        float hill = Mathf.DeltaAngle(0, t.frame.localEulerAngles.x), lean = Mathf.Clamp(Lean + t.Speed * Faster - hill * .35f, 24, 48);
+        float hill = Mathf.DeltaAngle(0, t.frame.localEulerAngles.x), lean = Mathf.Clamp(Lean + t.Speed * Faster - hill * .35f, 14, 46);
         for (int n = 0; ; n++)
         {
             Trunk(pelvis, lean + ease);
@@ -95,9 +95,9 @@ public partial class Wear
         {
             int s = i == 0 ? -1 : 1;
             Vector3 flank = t.Touch(i == 0 ? "footL" : "footR", out var face), ankle = flank + face * Off;
-            Leg(i, pelvis, ankle, cat * new Vector3(s * .519f, .365f, .134f));
+            Leg(i, pelvis, ankle, cat * new Vector3(s * .226f, .519f, .14f));
             // the shoe hangs level along the flank, its toes a little out
-            Quaternion shoe = Quaternion.LookRotation(cat * new Vector3(s * .42f, -.06f, 1), cat * Vector3.up);
+            Quaternion shoe = Quaternion.LookRotation(cat * new Vector3(s * .2f, -.06f, 1), cat * Vector3.up);
             foot[i].rotation = shoe * straight[foot[i]];
             toe[i].rotation = shoe * straight[toe[i]];
             hand[i].rotation = fore[i].rotation = arm[i].rotation = Quaternion.identity;

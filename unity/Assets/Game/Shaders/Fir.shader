@@ -15,7 +15,7 @@ Shader "Axe/Fir"
         Cull Off
         AlphaToMask On
         CGPROGRAM
-        #pragma surface surf Needle vertex:vert addshadow
+        #pragma surface surf Needle vertex:vert addshadow dithercrossfade
         #pragma multi_compile_instancing
         #pragma target 3.0
         #include "Stir.cginc"

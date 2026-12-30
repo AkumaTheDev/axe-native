@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Rendering;
+using UnityEngine;
+
+// What rushes by while he rides is drawn out and what goes along stays sharp; and a tree is the same tree near, further off and far away.
+public static partial class Build
+{
+    static void Rushes()
+    {
+        Weapon(false);
+        cat = who.tiger;
+        cat.Setup();
+        var (lane, yaw) = Lane(33, 1.6f);
+        Set(lane, yaw, new Vector3(-1.5f, 0, .3f), 60);
+        Climb();
+        Go(95, 1);
+        Quaternion q = Quaternion.Euler(9, cat.Yaw, 0);
+        eye.fieldOfView = 60;
+        eye.transform.SetPositionAndRotation(cat.At + Vector3.up * 2.05f - q * Vector3.forward * 5.7f, q);
+        const int w = 1600, h = 720;
+        Color32[] Take(string name, float much, Vector3 speed, Vector3 spin)
+        {
+            var t = Frozen(() => { Rush.Goes(him, cat); (Rush.Amount, Rush.Velocity, Rush.Spin) = (much, speed, spin); return Photo(w, h); });
+            Rush.Amount = 0;
+            if (name != null) File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), t.EncodeToJPG(92));
+            var c = t.GetPixels32();
+            UnityEngine.Object.DestroyImmediate(t);
+            return c;
+        }
+        float Off(Color32[] a, Color32[] b, float x0, float x1, float y0, float y1)
+        {
+            double sum = 0; int n = 0;
+            for (int y = (int)(y0 * h); y < y1 * h; y++)
+                for (int x = (int)(x0 * w); x < x1 * w; x++, n++) { var p = a[y * w + x]; var o = b[y * w + x]; sum += Mathf.Abs(p.r - o.r) + Mathf.Abs(p.g - o.g) + Mathf.Abs(p.b - o.b); }
+            return (float)(sum / Mathf.Max(1, n) / 3);
+        }
+        Need(cat.Speed > Tiger.Gallop - .6f, $"the tiger is not at a gallop for the picture ({cat.Speed:0.0})");
+        var sharp = Take("17-rush-off", 0, cat.Going, Vector3.zero);
+        var still = Take(null, 1, Vector3.zero, Vector3.zero);
+        var fast = Take("17-rush-on", 1, cat.Going, Vector3.zero);
+        Take("17-rush-turning", 1, cat.Going, Vector3.up * 90);
+        float same = Off(sharp, still, 0, 1, 0, 1);
+        // the places on him and on the tiger
+        float worst = 0;
+        string where = "";
+        foreach (var (name, at) in new[] { ("his head", Ik.Find(him.model, "head").position + Vector3.up * .15f), ("his back", Ik.Find(him.model, "chest").position), ("its rump", cat.At + Quaternion.Euler(0, cat.Yaw, 0) * new Vector3(0, 1.15f, -.6f)) })
+        {
+            Vector3 v = eye.WorldToViewportPoint(at);
+            // (the camera is as wide as the screen; the picture as wide as its own)
+            float x = .5f + (v.x - .5f) * eye.aspect / ((float)w / h), d = Off(sharp, fast, x - .012f, x + .012f, v.y - .02f, v.y + .02f);
+            if (d > worst) { worst = d; where = name; }
+        }
+        float low = (Off(sharp, fast, 0, .25f, 0, .3f) + Off(sharp, fast, .75f, 1, 0, .3f)) / 2, all = Off(sharp, fast, 0, 1, 0, 1), sky = Off(sharp, fast, .4f, .6f, .9f, 1);
+        Debug.Log($"AXE rush: standing {same:0.00}, on him and the tiger {worst:0.0} at most ({where}), the near ground {low:0.0}, everything {all:0.0}, above {sky:0.0} of 255");
+        Need(same < .4f, $"the picture is blurred though nothing moves ({same:0.00})");
+        Need(worst < 2.5f, $"{where} is blurred ({worst:0.0})");
+        Need(low > 3, $"the ground does not rush by ({low:0.0})");
+        Go(60);
+        Alight();
+        Same();
+        for (var t = UnityEngine.Rendering.GraphicsTier.Tier1; t <= UnityEngine.Rendering.GraphicsTier.Tier3; t++)
+        {
+            var s = EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, t);
+            Debug.Log($"AXE phone {t}: cascades {s.cascadedShadowMaps}, soft {s.prefer32BitShadowMaps}, hdr {s.hdr} {s.hdrMode}, path {s.renderingPath}, quality {s.standardShaderQuality}");
+        }
+    }
+
+    // one tree in the same view, as it is near, in between, further off, and as the picture of itself
+    static void Same()
+    {
+        var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(t => t.Stands).OrderBy(t => (t.transform.position - him.transform.position).sqrMagnitude).Skip(2).First();
+        Vector3 at = tree.transform.position, from = at + new Vector3(9, 6, -13);
+        bool fog = RenderSettings.fog;
+        float bias = QualitySettings.lodBias;
+        RenderSettings.fog = false;
+        var others = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(t => t != tree).Select(t => t.gameObject).ToArray();
+        foreach (var o in others) o.SetActive(false);
+        Color32[] Take(string name)
+        {
+            eye.fieldOfView = 52; eye.transform.position = from; eye.transform.LookAt(at + Vector3.up * 6.5f);
+            var t = Photo(500, 700);
+            File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), t.EncodeToJPG(92));
+            var c = t.GetPixels32();
+            UnityEngine.Object.DestroyImmediate(t);
+            return c;
+        }
+        QualitySettings.lodBias = 100; var a = Take("16-tree-near");
+        QualitySettings.lodBias = .02f; var b = Take("16-tree-further");
+        QualitySettings.lodBias = bias; Take("16-tree-between");
+        // far away: which of the pictures the world would show for it
+        int kind = Enumerable.Range(0, 4).First(k => tree.name.StartsWith("tree" + k)), way = Mathf.RoundToInt(tree.transform.eulerAngles.y / 90) % 4;
+        Need(Mathf.Abs(Mathf.DeltaAngle(tree.transform.eulerAngles.y, way * 90)) < .5f, "a tree stands in a way that has no picture");
+        var g = World.Main.greens;
+        var p = new GameObject("p", typeof(MeshFilter), typeof(MeshRenderer));
+        p.transform.position = at; p.transform.localScale = tree.transform.localScale;
+        p.GetComponent<MeshFilter>().sharedMesh = g.kinds[g.picture + kind * 4 + way].mesh[0];
+        p.GetComponent<MeshRenderer>().sharedMaterial = g.kinds[g.picture].mat[0];
+        tree.gameObject.SetActive(false);
+        Take("16-tree-far");
+        var none = Take("16-tree-none");
+        UnityEngine.Object.DestroyImmediate(p);
+        tree.gameObject.SetActive(true);
+        foreach (var o in others) o.SetActive(true);
+        RenderSettings.fog = fog;
+        // of all that is tree in either, how much is tree in both
+        int both = 0, either = 0;
+        bool Is(Color32 x, Color32 y) => Mathf.Abs(x.r - y.r) + Mathf.Abs(x.g - y.g) + Mathf.Abs(x.b - y.b) > 40;
+        for (int i = 0; i < a.Length; i++) { bool x = Is(a[i], none[i]), y = Is(b[i], none[i]); if (x || y) either++; if (x && y) both++; }
+        float same = both / (float)Mathf.Max(1, either);
+        Debug.Log($"AXE tree {tree.name} near and further off cover the same {same * 100:0} % of the picture");
+        Need(same > .72f, $"a tree changes its shape when he comes near (only {same * 100:0} % stay)");
+    }
+}

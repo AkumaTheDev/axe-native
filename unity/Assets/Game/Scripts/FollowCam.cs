@@ -16,7 +16,7 @@ public class FollowCam : MonoBehaviour
     public Vector3 Pivot { get; private set; }
     public Vector3 Look => Quaternion.Euler(Pitch, Yaw, 0) * Vector3.forward;
     // on the tiger it stands further back and higher, and the lens opens with the speed
-    const float RideDistance = 4.7f, RideHeight = 1.5f, RideTime = .6f, Rush = 8;
+    const float RideDistance = 5.7f, RideHeight = 2.05f, RideTime = .6f, Rush = 8;
     float ride, rush;
     float shake, near = 3.4f, side, ads, kickPitch, round;
     Vector3 focus;
@@ -43,7 +43,7 @@ public class FollowCam : MonoBehaviour
         side = To(side, armed, ShoulderTime);
         ads = To(ads, armed && aiming, AimTime);
         ride = To(ride, body.mount, RideTime);
-        rush += ((body.mount ? Mathf.Clamp01((body.mount.Speed - 4) / 5) : 0) - rush) * Ik.Ease(.35f, Time.deltaTime);
+        rush += ((body.mount ? Mathf.Clamp01((body.mount.Speed - 5) / 6) : 0) - rush) * Ik.Ease(.35f, Time.deltaTime);
         float half = Mathf.Tan((Fov + Rush * rush) / 2 * Mathf.Deg2Rad), now = half / (1 + (AimZoom - 1) * Ik.Smooth(ads));
         lens.fieldOfView = 2 * Mathf.Atan(now) * Mathf.Rad2Deg;
         // 00 turns .005 rad for each screen point, slower through a narrower lens
