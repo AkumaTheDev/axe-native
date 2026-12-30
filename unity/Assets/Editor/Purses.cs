@@ -80,6 +80,11 @@ public static partial class Build
 
         // the pictures: a trail of them, one close, one edge on
         Picture("35-coins-trail", 0);
+        // the row of them from beside it
+        {
+            Vector3 p = By(0, 0), q = By(5, 0), on = (q - p).normalized, side = Vector3.Cross(Vector3.up, on).normalized;
+            Shot("35-coins-row", p - on * 1.2f + side * 1.5f + Vector3.up * 1.25f, Vector3.Lerp(p, q, .4f) + Vector3.up * .5f, 50, 1280, 592);
+        }
         var one = c.Of(1);
         for (int k = 0; k < 3; k++)
         {
@@ -119,7 +124,33 @@ public static partial class Build
         Need(c.Showing == 0, "coins lie about after the last one");
         Debug.Log($"AXE coins: told {claims.Count} times, {tri.Length / 3} triangles each");
 
+        // his NFTs in another wallet: without a server not a word of it; then a link, and what the server counts
+        var h = who.hud.holder;
+        void Pass(float seconds) { for (float t = 0; t < seconds; t += .1f) h.Step(.1f); }
+        string sent = null, held = "{\"solana\":0,\"starknet\":0,\"wallets\":[]}";
+        var go = Holder.Go;
+        Holder.Go = u => sent = u;
+        Coins.Ask = (path, body, token) => Task.FromResult((0L, ""));
+        a.Tap();
+        Pass(1);
+        Need(a.Open && !h.Known, "the panel speaks of NFTs though nobody counts them");
+        Coins.Ask = (path, body, token) => Task.FromResult(path == "nfts" ? (200L, held) : path == "nfts/start" && token == "his token" ? (200L, "{\"path\":\"/prove/abc\"}") : (404L, "{}"));
+        Pass(61);
+        Need(h.Known && !h.Any && h.Says == "PROVE MY NFTS", "no way to show his NFTs: " + h.Says);
+        Always.Add("35-nfts-none"); Always.Add("35-nfts");
+        Screen("35-nfts-none", new string[0], null, Vector2.zero);
+        h.Tap();
+        Need(sent == "https://coins.schizod.io/prove/abc", "the button opens " + sent);
+        held = "{\"solana\":5,\"starknet\":33,\"wallets\":[{\"chain\":\"solana\",\"address\":\"a\",\"holds\":5},{\"chain\":\"starknet\",\"address\":\"b\",\"holds\":33}]}";
+        Pass(5);
+        Need(h.Any && h.Nfts == 38 && h.Says == "ADD ANOTHER WALLET", $"after signing it says {h.Nfts}, {h.Says}");
+        Screen("35-nfts", new[] { "prove" }, null, Vector2.zero);
+        Holder.Go = go;
+        a.Tap();
+
         a.Leave(); a.Leave();
+        Pass(.2f);
+        Need(!h.Known && h.Nfts == 0, "signed out, his NFTs are still counted");
         (Account.AxeOf, Account.SchizodioOf) = (axe, schizodio);
         (Account.Make, Coins.Ask) = (make, ask);
 

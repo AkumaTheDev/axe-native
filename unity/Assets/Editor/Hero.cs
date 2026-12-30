@@ -112,6 +112,8 @@ public static partial class Build
         coins.glints = Bits("Glints", null, "spark", .5f);
         coins.player = pl;
         coins.account = hud.account;
+        hud.holder = coins.gameObject.AddComponent<Holder>();
+        hud.holder.account = hud.account;
         pl.axe = axe;
         pl.hud = hud;
         pl.world = body.world;

@@ -11,6 +11,7 @@ public class Hud : MonoBehaviour
     public Updater updater;
     public Account account;
     public Coins coins;
+    public Holder holder;
     public Wardrobe wardrobe;
     public Shader marks;
     public Font medium, strong, mono;
@@ -82,9 +83,11 @@ public class Hud : MonoBehaviour
     static Rect Door(Frame f) => new Rect(f.left + 24, f.top + 14, DoorW, OfferH);
 
     // his wallets, under it
-    const float PurseH = 172, LeaveH = 34;
-    static Rect Purses(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, OfferW, PurseH); }
-    static Rect Leave(Frame f) { var p = Purses(f); return new Rect(p.x, p.yMax - LeaveH, p.width, LeaveH); }
+    const float PurseH = 172, LeaveH = 34, NftH = 26;
+    Rect Purses(Frame f) { var d = Door(f); return new Rect(d.x, d.yMax + 6, OfferW, PurseH + (holder.Known ? NftH + LeaveH : 0)); }
+    Rect Leave(Frame f) { var p = Purses(f); return new Rect(p.x, p.yMax - LeaveH, p.width, LeaveH); }
+    // over it: show the NFTs in another wallet
+    Rect Prove(Frame f) { var l = Leave(f); return new Rect(l.x, l.y - LeaveH, l.width, holder.Known ? LeaveH : 0); }
 
     // what he wears: a button under the account's, and under that a row for each kind of thing, with an arrow at both ends
     const float RowH = 28;
@@ -99,7 +102,7 @@ public class Hud : MonoBehaviour
         p = new Vector2(p.x, Screen.height - p.y) / f.css;
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
         if (account.Label != "" && Door(f).Contains(p)) return "account";
-        if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : "wallets";
+        if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : Prove(f).Contains(p) ? "prove" : "wallets";
         if (!account.Open && Closet(f).Contains(p)) return "closet";
         if (wardrobe.Open && Rail(f).Contains(p))
         {
@@ -149,6 +152,7 @@ public class Hud : MonoBehaviour
         else foreach (string v in down) if (v.Length == 8 && v.StartsWith("closet")) { heldFor += Time.unscaledDeltaTime; if (heldFor > .6f) { heldFor -= .12f; wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1); } }
         foreach (string v in pressed) if (v.Length == 8 && v.StartsWith("closet")) wardrobe.Turn((Wardrobe.Slot)(v[7] - '0'), v[6] == '-' ? -1 : 1);
         if (Pressed("leave")) account.Leave();
+        if (Pressed("prove")) holder.Tap();
         if (Input.touchCount == 0 && fingers.Count > 0) { fingers.Clear(); down.Clear(); stickId = lookId = -1; Stick = Vector2.zero; }
         if (!player.GunOut || player.Down) aimLatched = false;
         hitShown = player.marker.Landed ? .28f : Mathf.Max(0, hitShown - Time.unscaledDeltaTime);
@@ -366,6 +370,14 @@ public class Hud : MonoBehaviour
         m.Bar(14, 75, w - 28, 1, Marks.Fade(Marks.Dim, .4f));
         Where("Solana wallet", account.Me.solana, 98);
         Where("Starknet wallet", account.Me.starknet, 119);
+        if (holder.Known)
+        {
+            m.Text("Schizodio NFTs", 14, 119 + NftH - 5, 10, Marks.Dim);
+            m.Text(holder.Any ? holder.Nfts.ToString() : "none shown yet", w - 14, 119 + NftH - 5, 10, holder.Nfts > 0 ? Marks.Ink : Marks.Dim, Marks.Face.Mono, 0, 1);
+            m.Bar(0, end - LeaveH, w, 1, Marks.Fade(Marks.Dim, .6f));
+            if (Held("prove")) m.Bar(1, end - LeaveH, w - 2, LeaveH - 1, Marks.Fade(Marks.Ink, .15f));
+            m.Text(holder.Says, w / 2, end - LeaveH / 2, 10, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+        }
         m.Bar(0, end, w, 1, Marks.Fade(Marks.Dim, .6f));
         if (Held("leave")) m.Bar(1, end, w - 2, LeaveH - 1, Marks.Fade(Marks.Ink, .15f));
         m.Text(account.Leaving, w / 2, end + LeaveH / 2, 10, Marks.Ink, Marks.Face.Strong, .16f, 0, true);

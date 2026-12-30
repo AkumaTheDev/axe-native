@@ -11,7 +11,7 @@ using UnityEngine.Networking;
 // wallet. He signs nothing, he only has to be signed in. While there is nothing to give away there are no coins.
 public class Coins : MonoBehaviour
 {
-    const string Server = "https://coins.schizod.io/";
+    public const string Server = "https://coins.schizod.io/";
     // the same list as the server's (workers/axe-coins/spots.py)
     public TextAsset where;
     public Material gold;
@@ -296,7 +296,7 @@ public class Coins : MonoBehaviour
             for (int i = 0; i < N; i++)
             {
                 int p = a + i, q = b + i;
-                t.AddRange(flip ? new[] { p, q, p + 1, p + 1, q, q + 1 } : new[] { p, p + 1, q, p + 1, q + 1, q });
+                t.AddRange(flip ? new[] { p, p + 1, q, p + 1, q + 1, q } : new[] { p, q, p + 1, p + 1, q, q + 1 });
             }
         }
         foreach (int s in new[] { 1, -1 })
