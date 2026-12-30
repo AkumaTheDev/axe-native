@@ -27,7 +27,9 @@ public partial class ChopTree : MonoBehaviour
     public float Through { get { float s = 0; foreach (var c in cuts) s += c.deep; return s / (2 * thick); } }
     const float Enough = .74f;
 
-    void OnEnable() { all.Add(this); }
+    void OnEnable() => Join();
+    // (the editor's checks call it themselves)
+    public void Join() { all.RemoveAll(t => !t); if (!all.Contains(this)) all.Add(this); }
     void OnDisable() { all.Remove(this); }
     void OnDestroy() { foreach (var c in cuts) c.End(); }
 

@@ -7,6 +7,7 @@ public class Boomerang : MonoBehaviour
 {
     // Axe's own numbers
     public const float Speed = 18, Back = 22, Range = 14, Charge = 2, Most = 3, Spin = 20, Drop = 5, Height = .42f, Caught = .5f;
+    public const float Gone = .62f;
     const float Launch = .3f, Round = .16f;
     public Player player;
     public Material dots;
@@ -105,7 +106,7 @@ public class Boomerang : MonoBehaviour
                 break;
             case Phase.Throws:
                 Shows = Mathf.MoveTowards(Shows, 1, dt / .12f);
-                Swung = Through(since / Launch) * .62f;
+                Swung = Through(since / Launch) * Gone;
                 if (since >= Launch) Go(player.Aimed());
                 break;
             default:

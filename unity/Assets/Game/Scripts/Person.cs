@@ -296,12 +296,12 @@ public partial class Person : MonoBehaviour
         if (reel <= 0) return;
         reel = Mathf.MoveTowards(reel, 0, dt / .75f);
         float k = Ik.Smooth(Mathf.Min(1, (1 - reel) * 9)) * Ik.Smooth(Mathf.Min(1, reel * 1.5f));
-        Ik.Turn(spine, reelAxis, (reelHead ? 10 : 15) * k);
-        Ik.Turn(chest, reelAxis, (reelHead ? 8 : -9) * k);
+        Ik.Turn(spine, reelAxis, (reelHead ? 13 : 24) * k);
+        Ik.Turn(chest, reelAxis, (reelHead ? 10 : -10) * k);
         Ik.Turn(chest, Vector3.up, reelTwist * k);
-        Ik.Turn(head, reelAxis, (reelHead ? 34 : 16) * k);
+        Ik.Turn(head, reelAxis, (reelHead ? 40 : 22) * k);
         // an arm comes up to it
-        for (int i = 0; i < 2; i++) Ik.Turn(arm[i], reelAxis, -18 * k);
+        for (int i = 0; i < 2; i++) Ik.Turn(arm[i], reelAxis, -30 * k);
     }
     public void Wound(Collider part, Vector3 at, Vector3 dir, float harm, float scale = 1)
     {

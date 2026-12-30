@@ -11,12 +11,19 @@ public static partial class Build
     {
         for (int i = 0; i < steps; i++)
         {
-            foreach (var t in ChopTree.All.ToArray()) if (!t.Stands) t.Tick(Tick);
+            foreach (var t in ChopTree.All.ToArray()) if (t && !t.Stands) t.Tick(Tick);
             foreach (var p in Person.all) if (p) p.Lie();
             Physics.Simulate(Tick);
             Loose(1, Vector3.zero);
             each?.Invoke(i);
         }
+    }
+    // the trees that stand or lie about now
+    static ChopTree[] Trees()
+    {
+        var all = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None);
+        foreach (var t in all) t.Join();
+        return all;
     }
     static void Begin()
     {
@@ -25,6 +32,7 @@ public static partial class Build
         who.GetComponent<Litter>().Ready();
         Paint.Main = who.GetComponent<Paint>();
         Physics.simulationMode = SimulationMode.Script;
+        Trees();
         Physics.SyncTransforms();
     }
 
@@ -113,7 +121,7 @@ public static partial class Build
         Play(20);
         Begin();
         UnityEngine.Random.InitState(4);
-        ChopTree Pick(Func<ChopTree, bool> ok) => ChopTree.All.Where(x => x.Stands && ok(x)).OrderBy(x => (x.transform.position - him.transform.position).sqrMagnitude).FirstOrDefault();
+        ChopTree Pick(Func<ChopTree, bool> ok) => Trees().Where(x => x.Stands && ok(x)).OrderBy(x => (x.transform.position - him.transform.position).sqrMagnitude).FirstOrDefault();
         // a thick one, cut from the lightest side
         var t = Pick(x => x.thick > .24f && (x.transform.position - him.transform.position).magnitude > 3);
         Vector3 root = t.transform.position, sun = Vector3.ProjectOnPlane(-RenderSettings.sun.transform.forward, Vector3.up).normalized, from = root + Quaternion.Euler(0, 24, 0) * sun * 1.15f;
@@ -155,7 +163,7 @@ public static partial class Build
         Vector3 butt = t.top.TransformPoint(Vector3.up * t.Low);
         Shot("19-butt", butt - way * 1.2f + off * .9f + Vector3.up * .7f, butt, 50, 1100, 740);
         // one into another: a strong one holds it or a thin one goes down with it
-        var pair = ChopTree.All.Where(x => x.Stands).SelectMany(x => ChopTree.All.Where(y => y.Stands && y != x && (y.transform.position - x.transform.position).magnitude is > 2.5f and < 7).Select(y => (x, y)))
+        var pair = Trees().Where(x => x.Stands).SelectMany(x => Trees().Where(y => y.Stands && y != x && (y.transform.position - x.transform.position).magnitude is > 2.5f and < 7).Select(y => (x, y)))
             .OrderByDescending(p => p.x.thick / p.y.thick).First();
         Vector3 to = Vector3.ProjectOnPlane(pair.y.transform.position - pair.x.transform.position, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, to), base_ = pair.x.transform.position;
         // the other one is half cut through already
@@ -176,7 +184,7 @@ public static partial class Build
         var shop = World.Main.Shop;
         if (!shop) { Find(Land.Place.Shop, Vector2.zero); Stand(new Vector3(Land.Door.x + .2f, Land.H(Land.Door.x, Land.Door.y) + .1f, Land.Door.y - 6), 0); Play(10); shop = World.Main.Shop; Begin(); }
         var win = Glass.all.First(g => g && !g.hard && g.transform.IsChildOf(shop.transform) && g.Count > 10);
-        var near = ChopTree.All.Where(x => x.Stands).Select(x => (x, i: Enumerable.Range(0, win.Count).OrderBy(i => (win.Middle(i) - x.transform.position).sqrMagnitude).First())).OrderBy(p => (win.Middle(p.i) - p.x.transform.position).sqrMagnitude).First();
+        var near = Trees().Where(x => x.Stands).Select(x => (x, i: Enumerable.Range(0, win.Count).OrderBy(i => (win.Middle(i) - x.transform.position).sqrMagnitude).First())).OrderBy(p => (win.Middle(p.i) - p.x.transform.position).sqrMagnitude).First();
         Vector3 aim = Vector3.ProjectOnPlane(win.Middle(near.i) - near.x.transform.position, Vector3.up);
         int whole = Enumerable.Range(0, win.Count).Count(i => win.Of(i) == null);
         for (int i = 0; i < 12 && near.x.Stands; i++) near.x.Hit(near.x.transform.position + aim.normalized * 1.1f);

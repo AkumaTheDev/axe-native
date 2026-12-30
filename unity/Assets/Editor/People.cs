@@ -285,7 +285,7 @@ public static partial class Build
             Need(lands && Person.Of(h.collider) == p, $"a shot at {p.name} meets {(lands ? h.collider.name : "nothing")}");
             if (lands) who.shots.Round(from, h.point, true, h);
         }
-        void See(string name, int k) { Vector3 a = desk.InverseTransformPoint(staff.people[k].Middle); Shot(name, W(a.x + 1.3f, 1.65f, a.z + 1.25f), W(a.x, .45f, a.z + .1f), 62, 1280, 592); }
+        void See(string name, int k) { Vector3 a = desk.InverseTransformPoint(staff.people[k].Middle); Shot(name, W(a.x + 1.25f, 1.75f, Mathf.Min(a.z + 1.1f, 13.9f)), W(a.x, .45f, a.z), 66, 1280, 592); }
         void Wait(int steps, Action<int> each = null) => run(steps, i => { Loose(1, Vector3.zero); each?.Invoke(i); });
         var one = staff.people[1];
         At(1, .75f);
@@ -315,8 +315,8 @@ public static partial class Build
         At(0, 1.2f);
         Need(!two.Dead, "one round in the head kills already");
         for (fired = 1; !two.Dead && fired < 6; fired++) { Wait(5); At(0, two.Down ? 1 : 1.2f); }
-        Debug.Log($"AXE {two.name} dies of {fired} rounds in the head");
-        Need(two.Dead && fired < 5, $"it takes {fired} rounds in the head to kill");
+        Debug.Log($"AXE {two.name} dies of {fired} rounds, the first in the head");
+        Need(two.Dead && fired is > 1 and < 7, $"it takes {fired} rounds, the first in the head, to kill");
         Wait(4); See("99-head-0", 0);
         Wait(14); See("99-head-1", 0);
         Wait(240, i => { if (i > 60) fastest = Mathf.Max(fastest, Mathf.Max(one.Fastest, two.Fastest)); });

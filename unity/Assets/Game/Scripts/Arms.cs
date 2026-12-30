@@ -227,7 +227,9 @@ public class Arms
     public void Throw(Boomerang b, Transform root, Quaternion chestTurn)
     {
         float w = Ik.Smooth(b.Shows);
-        if (w > 0) Cut(b.Swung * 3, true, w, root, chestTurn, -14);
+        // (the chop's places: 0 beside him, 1 drawn back over the shoulder, 2 struck, 3 through; it leaves his hand a little past his head)
+        const float Leaves = 1.62f;
+        if (w > 0) Cut(b.phase == Boomerang.Phase.Draws ? w : b.Swung < Boomerang.Gone ? Mathf.Lerp(1, Leaves, b.Swung / Boomerang.Gone) : Mathf.Lerp(Leaves, 3, (b.Swung - Boomerang.Gone) / (1 - Boomerang.Gone)), true, w, root, chestTurn, -10);
         w = Ik.Smooth(b.Reaches);
         if (w <= 0) return;
         Vector3 to = b.flying.position - hands.Shoulder(1).position;

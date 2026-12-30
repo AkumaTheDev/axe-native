@@ -99,7 +99,7 @@ public static partial class Build
         Need(!b.Busy && b.held.gameObject.activeSelf && !b.flying.gameObject.activeSelf, "it does not come back into his hand");
         Need(b.Farthest > 6, "it does not fly far");
         // at a tree: one blow of the axe, and back
-        var tree = ChopTree.All.Where(x => x.Stands).OrderBy(x => Mathf.Abs((x.transform.position - him.transform.position).magnitude - 6)).First();
+        var tree = Trees().Where(x => x.Stands).OrderBy(x => Mathf.Abs((x.transform.position - him.transform.position).magnitude - 6)).First();
         Vector3 off = Vector3.ProjectOnPlane(him.transform.position - tree.transform.position, Vector3.up).normalized, at = tree.transform.position + off * 4;
         Stand(at.x, at.z, Quaternion.LookRotation(-off).eulerAngles.y);
         Fling(tree.transform.position + Vector3.up * .8f);

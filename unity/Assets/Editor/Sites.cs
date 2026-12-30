@@ -518,9 +518,10 @@ public static partial class Build
         {
             if (r.sharedMaterial.shader.name != "Axe/Glass" || r.name.Contains("fridge")) continue;
             var g = r.gameObject.AddComponent<Glazing>();
-            var door = r.GetComponentInParent<Door>();
-            g.hard = door;
-            g.leaf = door ? r.transform.parent : null;
+            // the leaf of a door it hangs in, if it does
+            var leaf = root.GetComponentsInChildren<Door>(true).SelectMany(d => d.leaf).FirstOrDefault(l => r.transform.IsChildOf(l));
+            g.hard = leaf;
+            g.leaf = leaf;
             g.site = s;
             g.stop = root.GetComponentsInChildren<Collider>().Where(c => c.name.Contains("pane")).ToArray();
             Vector2 big = Vector2.zero, small = Vector2.one * 99;
