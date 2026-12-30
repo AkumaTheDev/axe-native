@@ -7,9 +7,8 @@ using UnityEngine.Networking;
 // over this one. Saves, settings and the icon stay; nothing is uninstalled.
 public class Updater : MonoBehaviour
 {
-    const string Latest = "https://api.github.com/repos/AkumaTheDev/axe-native/releases/latest";
-    [System.Serializable] class Asset { public string name, browser_download_url; public long size; }
-    [System.Serializable] class Release { public string tag_name; public Asset[] assets; }
+    // the page of the newest build sends one on to its number; GitHub's api would only answer so many times an hour for everyone on one connection
+    const string Builds = "https://github.com/AkumaTheDev/axe-native/releases/";
 
     // what the button says; empty: nothing to do
     public string Label { get; private set; } = "";
@@ -20,25 +19,54 @@ public class Updater : MonoBehaviour
 
     static int Mine => int.TryParse(Application.version.Substring(Application.version.LastIndexOf('.') + 1), out int n) ? n : 0;
 
+    float asked = -99;
     IEnumerator Start()
     {
         for (; ; )
         {
-            if (!busy && link == null) yield return Check();
-            yield return new WaitForSecondsRealtime(120);
+            if (!busy && link == null) { asked = Time.realtimeSinceStartup; yield return Check(); }
+            while (link != null || busy || Time.realtimeSinceStartup - asked < 60) yield return new WaitForSecondsRealtime(.5f);
         }
     }
+    // back from another app: it looks at once
+    void OnApplicationPause(bool paused) { if (!paused && Time.realtimeSinceStartup - asked > 5) asked = -99; }
+    void OnApplicationFocus(bool here) => OnApplicationPause(!here);
+
+    // the number in ".../releases/tag/build-28", 0 if it is something else
+    public static int Number(string to)
+    {
+        const string Sign = "/releases/tag/build-";
+        int at = to == null ? -1 : to.IndexOf(Sign, System.StringComparison.Ordinal);
+        return at >= 0 && int.TryParse(to.Substring(at + Sign.Length), out int n) ? n : 0;
+    }
+
+    public static UnityWebRequest Ask(int way)
+    {
+        var r = UnityWebRequest.Head(Builds + "latest");
+        r.timeout = 15;
+        if (way == 0) r.redirectLimit = 0;
+        return r;
+    }
+    public static int Told(UnityWebRequest r) => Mathf.Max(Number(r.GetResponseHeader("Location")), Number(r.url));
 
     IEnumerator Check()
     {
-        using var r = UnityWebRequest.Get(Latest);
-        r.timeout = 15;
-        yield return r.SendWebRequest();
-        if (r.result != UnityWebRequest.Result.Success) yield break;
-        var now = JsonUtility.FromJson<Release>(r.downloadHandler.text);
-        if (now?.tag_name == null || !now.tag_name.StartsWith("build-") || !int.TryParse(now.tag_name.Substring(6), out int n) || n <= Mine) yield break;
-        foreach (var a in now.assets)
-            if (a.name.EndsWith(".apk")) { link = a.browser_download_url; size = a.size; Label = $"UPDATE TO {n}  ({size >> 20} MB)"; }
+        int n = 0;
+        // the way it is sent, or, where that is not told, where it ended up
+        for (int k = 0; k < 2 && n == 0; k++)
+        {
+            using var r = Ask(k);
+            yield return r.SendWebRequest();
+            n = Told(r);
+        }
+        if (n <= Mine) yield break;
+        string at = Builds + "download/build-" + n + "/schizo-axe.apk";
+        using var f = UnityWebRequest.Head(at);
+        f.timeout = 15;
+        yield return f.SendWebRequest();
+        if (f.result != UnityWebRequest.Result.Success || !long.TryParse(f.GetResponseHeader("Content-Length"), out size) || size < 1 << 20) yield break;
+        link = at;
+        Label = $"UPDATE TO {n}  ({size >> 20} MB)";
     }
 
     public void Tap()

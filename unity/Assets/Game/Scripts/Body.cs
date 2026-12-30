@@ -180,6 +180,6 @@ public class Body : MonoBehaviour
         if (!armed && !bare) arms.Strike(swing, transform, moves.Turn(Moves.Torso), down);
         arms.Lob(moves.ThrowStage, dt);
         if (bare && load == null) arms.Clear(moves.Guard);
-        if (load != null) arms.Press(load, moves.Yaw, moves.OnBox);
+        if (load != null) arms.Press(load, moves.Yaw, moves.OnBox, feet.Drop);
     }
 }

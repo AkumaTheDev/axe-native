@@ -241,6 +241,15 @@ public static partial class Build
         a.Tap();
         Need(a.At == Account.Step.In && a.Me != null, "signing in says " + a.At);
         Screen("31-account-in", new string[0], null, Vector2.zero);
+        // the newest build's number as GitHub tells it, both ways the game asks
+        for (int k = 0; k < 2; k++)
+        {
+            using var r = Updater.Ask(k);
+            var go = r.SendWebRequest();
+            for (int t = 0; t < 200 && !go.isDone; t++) System.Threading.Thread.Sleep(100);
+            Debug.Log($"AXE newest build, asked way {k}: {Updater.Told(r)} ({r.responseCode} {r.error})");
+            if (k == 1 || r.responseCode > 0) Need(Updater.Told(r) >= 28, "the game would not hear of a new build");
+        }
         // the coins: numbers as the two chains write them, and one that does not answer
         Need(Purse.ReadAxe("{\"result\":{\"value\":[{\"tokenAmount\":{\"amount\":\"1234567890000\",\"uiAmount\":1234567.89}},{\"tokenAmount\":{\"amount\":\"1000000\"}}]}}") == 1234568.89, "AXE is counted wrong");
         Need(Purse.ReadAxe("{\"result\":{\"value\":[]}}") == 0, "no AXE is not nothing");

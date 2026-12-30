@@ -29,7 +29,7 @@ public class Moves
     enum In { Right, Ahead, Look, Pitch, Sprint, Walk, Strafe, Jump, Swing, Punch, Throw, Pack, Ceiling, Told, Face }
 
     IntPtr me;
-    readonly float[] i = new float[16], o = new float[More + 32];
+    readonly float[] i = new float[16], o = new float[More + 40];
     bool warned;
 
     public Moves(float[] lengths)
@@ -160,6 +160,11 @@ public class Moves
     public float Beat => More_(18);
     public float Leg => More_(19);
     public bool Airborne => More_(20) > .5f;
+    // on a slope 00 poses his legs as on level ground (things/biped/anim.rs `rise`), and Feet sets them on the slope: how far the ground
+    // under a foot lies over that level, how high the level is there, and how steeply it rises along his way
+    public float Lie(int side) => More_(32 + side);
+    public float Grade => More_(34);
+    public float Level(int side) => More_(35 + side);
     public Vector3 Place(int part) => V(o[part * 7], o[part * 7 + 1], o[part * 7 + 2]);
     // the wall he runs along: the way out of it
     public Vector3 WallOut => V(More_(25), More_(26), 0);

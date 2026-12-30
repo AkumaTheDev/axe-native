@@ -1,7 +1,8 @@
 using UnityEngine;
 
-// The last touch on 00's feet. 00 sets a foot down level, its lowest corner on the ground: right on floors and stairs, but on
-// a slope the rest of the shoe hangs in the air. Here a standing shoe lies on the slope, and the knee follows.
+// His feet on the ground as it really is. 00 poses the legs as if every slope were level, so his stride is the same up a hill, down a
+// hill and over a rock. Here each foot is moved onto the slope and laid flat on it, the hips come down as far as the lower leg needs,
+// and the knees follow. source/plant.py tried this out on slopes of up to 40 degrees: a standing shoe is on the ground to the millimetre.
 // Also the soft contact shadow under each shoe.
 public class Feet
 {
@@ -11,11 +12,17 @@ public class Feet
     readonly Vector3[] heel = new Vector3[2], ball = new Vector3[2], tip = new Vector3[2];
     readonly Vector3[] normal = { Vector3.up, Vector3.up }, goal = new Vector3[2];
     readonly Quaternion[] turned = new Quaternion[2];
-    readonly float[] stands = new float[2];
+    readonly float[] stands = new float[2], rise = new float[2];
     readonly Renderer[] shade = new Renderer[2];
     readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
-    float drop;
-    const float Back = .05f, Length = .13f, Wide = .03f, Most = .035f, Steepest = 25, Hill = 52;
+    float drop, ahead, onGround, last;
+    Vector3 was;
+    // how far his hips have come down for the slope (m)
+    public float Drop => drop;
+    const float Back = .05f, Length = .13f, Wide = .03f, Steepest = 52;
+    // a shoe this near the ground (m) begins to turn to it; a leg stretches this much; the hips come down no further than this, and for
+    // each unit of slope by this much beforehand, so that they do not bob with every step
+    const float Near = .2f, Reach = .985f, Most = .24f, Before = .25f, Brisk = 2.2f;
     // what he stands on and runs into; the things on the shop's tables give way instead (Loose.cs)
     public const int World = ~(1 << 2 | Loose.Mask);
 
@@ -42,45 +49,68 @@ public class Feet
 
     public void Plant(Moves m, float dt)
     {
+        bool air = m.Airborne;
+        // from the air to the ground and back the feet go over in a moment, not at once
+        onGround = Mathf.MoveTowards(onGround, air ? 0 : 1, dt / .1f);
         float low = 0;
         for (int i = 0; i < 2; i++)
         {
-            stands[i] = Mathf.MoveTowards(stands[i], !m.Airborne && m.Planted(i) ? 1 : 0, dt / .07f);
+            stands[i] = Mathf.MoveTowards(stands[i], !air && m.Planted(i) ? 1 : 0, dt / .05f);
             Vector3 a = foot[i].position, h = foot[i].TransformPoint(heel[i]), b = toe[i].TransformPoint(ball[i]), t = toe[i].TransformPoint(tip[i]);
-            goal[i] = a; turned[i] = foot[i].rotation;
-            float w = Ik.Smooth(stands[i]);
-            // how the ground lies under the shoe; an edge of a rock is no slope
-            Vector3 along = Vector3.ProjectOnPlane(b - h, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, along) * Wide, n = Vector3.up;
-            bool hill = false;
-            if (Ground(h, out var gh) && Ground(b + side, out var gr) && Ground(b - side, out var gl))
+            // how high the shoe is over the level ground it is posed on, and how much it is the ground's
+            float level = m.Level(i), over = Mathf.Max(0, Mathf.Min(h.y, Mathf.Min(b.y, t.y)) - level), near = air ? 0 : 1 - Ik.Smooth(over / Near);
+            float lie = m.Lie(i), top = level + lie;
+            // the ground as it is drawn, felt from just over the place 00 knows of: a table over it is not meant
+            bool Under(Vector3 p, out RaycastHit hit) => Physics.Raycast(new Vector3(p.x, Mathf.Max(top, p.y - over) + .35f, p.z), Vector3.down, out hit, 1.1f, World, QueryTriggerInteraction.Ignore);
+            Vector3 along = Vector3.ProjectOnPlane(t - h, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, along) * Wide, n = Vector3.up;
+            bool gb = Under(b, out var mid);
+            if (!air && Under(h, out var gh) && Under(b + side, out var gr) && Under(b - side, out var gl))
             {
                 Vector3 c = Vector3.Cross((gr.point + gl.point) / 2 - gh.point, gr.point - gl.point);
                 if (c.y < 0) c = -c;
-                // the open ground may be steep: the shoe lies on all of it
-                hill = gh.collider.name == "Ground" && gr.collider.name == "Ground" && gl.collider.name == "Ground";
-                if (Vector3.Angle(c, Vector3.up) < (hill ? Hill : Steepest)) n = c.normalized;
+                // steeper than this it is an edge he stands over, not a slope
+                if (Vector3.Angle(c, Vector3.up) < Steepest) n = c.normalized;
             }
-            normal[i] = Vector3.Slerp(normal[i], n, Ik.Ease(.04f, dt)).normalized;
-            if (!m.Airborne)
+            normal[i] = Vector3.Slerp(normal[i], n, Ik.Ease(Mathf.Lerp(.06f, .02f, near), dt)).normalized;
+            // high in its swing a foot goes along the slope 00 told; near the ground it is this very ground it comes down on
+            float ground = gb && Mathf.Abs(mid.point.y - top) < .25f ? mid.point.y - level : lie;
+            float to = air ? 0 : Mathf.Lerp(lie * .6f, ground, near);
+            rise[i] = onGround >= 1 ? to : rise[i] + (to - rise[i]) * Ik.Ease(.03f, dt);
+            Quaternion tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal[i]), near * onGround);
+            Vector3 P(Vector3 p) => b + tilt * (p - b) + Vector3.up * rise[i];
+            float shift = 0;
+            if (!air)
             {
-                Quaternion tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal[i]), w);
-                Vector3 P(Vector3 p) => b + tilt * (p - b);
-                float gap = Mathf.Min(Gap(P(h)), Mathf.Min(Gap(b), Gap(P(t))));
-                // down only as far as it stands; up always, no shoe goes into the ground
-                float most = hill ? Most * 3 : Most, shift = gap > 1 ? 0 : gap > 0 ? -Mathf.Min(gap, most) * w : Mathf.Min(-gap, hill ? .35f : Most);
-                goal[i] = P(a) + Vector3.up * shift;
-                turned[i] = tilt * foot[i].rotation;
+                float gap = 9;
+                Vector3 ph = P(h), pb = P(b), pt = P(t);
+                if (Under(ph, out var g)) gap = Mathf.Min(gap, ph.y - g.point.y);
+                if (Under(pb, out g)) gap = Mathf.Min(gap, pb.y - g.point.y);
+                if (Under(pt, out g)) gap = Mathf.Min(gap, pt.y - g.point.y);
+                // no shoe goes into the ground, and one that stands lies on it
+                if (gap < 0) shift = Mathf.Min(-gap, .3f);
+                else if (gap < 1) shift = -Mathf.Clamp(gap - over, 0, .15f) * near;
             }
-            float leg = Vector3.Distance(thigh[i].position, shin[i].position) + Vector3.Distance(shin[i].position, a);
-            low = Mathf.Max(low, Vector3.Distance(thigh[i].position, goal[i]) - Mathf.Max(leg * .996f, Vector3.Distance(thigh[i].position, a)));
+            goal[i] = P(a) + Vector3.up * shift * onGround;
+            turned[i] = tilt * foot[i].rotation;
+            float leg = (Vector3.Distance(thigh[i].position, shin[i].position) + Vector3.Distance(shin[i].position, a)) * Reach;
+            Vector3 d = goal[i] - thigh[i].position;
+            // how far the hips have to come down for this leg to reach
+            float need = -d.y - Mathf.Sqrt(Mathf.Max(leg * leg - d.x * d.x - d.z * d.z, .0025f));
+            low = Mathf.Max(low, need * Ik.Smooth(stands[i]));
         }
-        // a leg that is too short for its slope takes the hips down a little
-        drop += (Mathf.Clamp(low, 0, Most * 2) - drop) * Ik.Ease(.05f, dt);
+        Vector3 at = m.At, went = at - was;
+        was = at;
+        went.y = 0;
+        float speed = dt > 1e-5f && went.magnitude < 1 ? went.magnitude / dt : 0;
+        last += (speed - last) * Ik.Ease(.1f, dt);
+        ahead += ((air ? 0 : Mathf.Abs(m.Grade) * Before * Mathf.Clamp01(last / Brisk)) - ahead) * Ik.Ease(.06f, dt);
+        low = Mathf.Min(Mathf.Max(low, ahead), Most);
+        drop += (low - drop) * Ik.Ease(low > drop ? .06f : air ? .1f : .4f, dt);
         hips.position -= Vector3.up * drop;
         for (int i = 0; i < 2; i++)
         {
-            Vector3 ahead = Vector3.ProjectOnPlane(turned[i] * Quaternion.Inverse(foot[i].rotation) * (toe[i].position - foot[i].position), Vector3.up).normalized;
-            Vector3 knee = shin[i].position - (thigh[i].position + foot[i].position) / 2 + ahead * .01f;
+            Vector3 toes = Vector3.ProjectOnPlane(turned[i] * Quaternion.Inverse(foot[i].rotation) * (toe[i].position - foot[i].position), Vector3.up).normalized;
+            Vector3 knee = shin[i].position - (thigh[i].position + foot[i].position) / 2 + toes * .01f;
             Ik.TwoBone(thigh[i], shin[i], foot[i], goal[i], knee);
             foot[i].rotation = turned[i];
         }

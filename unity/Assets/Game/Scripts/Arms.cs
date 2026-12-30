@@ -111,11 +111,13 @@ public class Arms
     public Vector3 Palm => hands.Point(0, onBall.seat);
 
     // both palms flat on the sides of the box he carries, where 00 has them: its hands are blocks, his have their own thickness
-    public void Press(Delivery.Crate c, float yaw, float w)
+    // sunk: how far his hips have come down on a slope, which the box has not
+    public void Press(Delivery.Crate c, float yaw, float w, float sunk)
     {
         if (w <= 0) return;
         // raised over a desk his hands go with it
-        if (c.away.sqrMagnitude > 1e-6f) for (int i = 0; i < 2; i++) hands.Nudge(i, c.away * w);
+        Vector3 up = c.away + Vector3.up * sunk;
+        if (up.sqrMagnitude > 1e-6f) for (int i = 0; i < 2; i++) hands.Nudge(i, up * w);
         Quaternion q = c.t.rotation * c.lie;
         q *= Quaternion.AngleAxis(Mathf.Round(Mathf.DeltaAngle(q.eulerAngles.y, yaw) / 90) * 90, Vector3.up);
         for (int i = 0; i < 2; i++)
