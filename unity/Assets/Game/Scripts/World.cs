@@ -332,6 +332,7 @@ public partial class World : MonoBehaviour
                     if (d < close) { close = d; hue = Hue[(int)g.w]; }
                     if (d < 1) glow += (1 - d) * (1 - d) * .8f;
                 }
+                glow *= Mathf.Clamp01(Mathf.Min(Mathf.Min(i, n - 1 - i), Mathf.Min(j, n - 1 - j)) / 2.5f);
                 col[q] = new Color(light, Mathf.Clamp01(litter), Mathf.Clamp01(glow), hue);
             }
         foreach (var it in s.hard)

@@ -60,7 +60,8 @@ public static partial class Build
         {
             Vector2 at = new Vector2(car_.At.x, car_.At.z), d = at - ring;
             Vector3 to;
-            if (d.magnitude < Roads.Ring + 9 && !(round && d.y > 11))
+            if (round && d.y > -1 && d.y < 24) to = new Vector3(ring.x - 2.1f, 0, ring.y + Mathf.Max(20, d.y + 8));
+            else if (d.magnitude < Roads.Ring + 9 && !round || round && d.y <= -1)
             {
                 // clockwise seen from above
                 float a = Mathf.Atan2(d.x, d.y) + 7.5f / 12.6f;
@@ -109,10 +110,17 @@ public static partial class Build
             Roll(38, 1, .7f);
             Debug.Log($"AXE road: spinning wheels throw {t.Thrown - had} clods");
             Need(t.Thrown - had > 10, "spinning wheels throw no soil");
-            CarShot("52-dirt", -4.2f, .7f, -5.4f, 0, 0, -1, 50, 1600, 900);
+            CarShot("52-dirt", -3.3f, .5f, -4.2f, 0, 0, -1.4f, 50, 1600, 900);
             Roll(50, .5f);
             CarShot("52-ruts", -1.2f, 2.3f, -7.5f, 0, -.4f, -1, 56, 1600, 900);
         }
+        // out in the country, where it has no kerbs
+        car_.Place(Beside(-78, -2.1f, .1f), Quaternion.LookRotation(WayAt(-78)).eulerAngles.y);
+        Roll(40);
+        Stand(Beside(-88, 6.5f, 0), 0);
+        World.Main.Fill(car_.At, him.moves);
+        Shot("50-country", Beside(-92, -1.6f, 1.6f), Beside(-66, 0, .4f), 58, 1600, 760);
+        Shot("50-country-edge", Beside(-84, 2.0f, 1.1f), Beside(-80, 4.6f, 0), 52, 1600, 900);
         car_.motor.Start(false); car_.Driven = false;
         World.Main.Fill(home, him.moves);
         car_.Place(home, yaw);

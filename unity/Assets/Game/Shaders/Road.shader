@@ -39,7 +39,6 @@ Shader "Axe/Road"
                 UNITY_SHADOW_COORDS(5)
                 UNITY_FOG_COORDS(6)
             };
-            static const float Tar = 4.35;
             Way vert (Corner v)
             {
                 Way o;
@@ -63,15 +62,18 @@ Shader "Axe/Road"
             float Dash (float v, float mark, float gap, float e) { float p = mark + gap, f = abs(frac(v / p) * p - p * .5); return lerp(saturate((mark * .5 - f) / max(e, 1e-4) + .5), mark / p, saturate(e / p * 1.5 - .5)); }
             half4 frag (Way i) : SV_Target
             {
-                float2 w = i.at.xz;
-                half kind = i.what.x, kerb = saturate(kind - 2), eye = saturate(kind - 3);
+                half kind = i.what.x;
+                // a kerb stands up: its stone is laid round it and not seen through from above
+                float2 w = kind > 2.5 && kind < 3.5 ? i.uv.yx * float2(1, 1.7) : i.at.xz;
+                float Tar = abs(i.uv.w);
+                half kerb = saturate(kind - 2), eye = saturate(kind - 3);
                 kerb = kerb - eye;
                 half4 d = tex2D(_Data, w * .385);
                 half3 c = tex2D(_MainTex, w * .385).rgb, b = UnpackNormal(tex2D(_BumpMap, w * .385));
                 half2 far = tex2D(_Data, w * .027 + .31).gb;
                 // older lengths, with cracks in them
                 half old = smoothstep(.50, .66, far.y * .6 + far.x * .4 + (d.g - .5) * .12);
-                c = lerp(c, tex2D(_Worn, w * .256).rgb, old * .85) * (.80 + .42 * far.x);
+                c = lerp(c, tex2D(_Worn, w * .256).rgb, old * .85) * (.50 + .26 * far.x) * half3(.96, 1, 1.05);
                 half rough = lerp(.80, .92, d.r) , stand = d.g, bump = lerp(2.2, 1.4, old);
                 float u = i.uv.x, v = i.uv.y, eu = max(fwidth(u), 1e-4), ev = max(fwidth(v), 1e-4), a = abs(u);
                 half ring = step(1.5, kind) * step(kind, 2.5), road = step(kind, 1.5);
@@ -94,7 +96,7 @@ Shader "Axe/Road"
                 yellow += road * i.what.y * saturate(i.uv.z * .2 - 4) * (Stripe(a - Tar + .26, .10, eu) + Stripe(a - Tar + .52, .10, eu));
                 // give way: two broken lines across the half that drives up
                 float ez = max(fwidth(i.uv.z), 1e-4);
-                half his = road * saturate(u * i.uv.w / eu + .5);
+                half his = road * saturate(u * sign(i.uv.w) / eu + .5);
                 white += his * Dash(u, .78, .39, eu) * (Stripe(i.uv.z - .30, .26, ez) + Stripe(i.uv.z - .82, .26, ez));
                 half worn = saturate((far.x - .30) * 1.6 + .55 - go * .22 + (.5 - stand) * .9);
                 half2 paint = saturate(half2(white, yellow)) * lerp(.35, .97, worn);
@@ -119,7 +121,7 @@ Shader "Axe/Road"
                 half r2 = rough * rough; r2 *= r2;
                 half q = nh * nh * (r2 - 1) + 1.0001, spot = r2 / (max(.1, lh * lh) * (rough + .5) * q * q * 4);
                 // seen flat along the ground a road shines in the light of the sky
-                half shine = (1 - rough) * (1 - rough) * .5 + pow(1 - nv, 5) * .22 * (1 - .6 * edge);
+                half shine = (1 - rough) * (1 - rough) * .35 + pow(1 - nv, 5) * .09 * (1 - .6 * edge);
                 half3 sky = DecodeHDR(UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, reflect(-look, n), 4.5), unity_SpecCube0_HDR);
                 half hollow = lerp(.70, 1, stand);
                 half3 o = c * (i.round * hollow + sun * nl) + sun * (nl * .04 * spot) + sky * (shine * hollow);

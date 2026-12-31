@@ -39,7 +39,7 @@ Shader "Axe/Skid"
                 // blocks across it, seen in soil
                 half block = lerp(1, .72 + .28 * smoothstep(.12, .3, abs(frac(i.uv.y * 9 + abs(u - .5)) - .5)), saturate(1.4 - fwidth(i.uv.y) * 9));
                 a *= lerp(.72, 1, groove) * lerp(lerp(.45, 1.1, stand), block * (.7 + .5 * soft), i.c.r);
-                half3 to = lerp(half3(.20, .20, .21), half3(.46, .37, .29), i.c.r);
+                half3 to = lerp(half3(.20, .20, .21), half3(.34, .26, .19), i.c.r);
                 half3 o = lerp(half3(1, 1, 1), to, saturate(a));
                 UNITY_APPLY_FOG_COLOR(i.fogCoord, o, half4(1, 1, 1, 1));
                 return half4(o, 1);

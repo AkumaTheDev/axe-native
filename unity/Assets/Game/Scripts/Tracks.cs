@@ -53,7 +53,7 @@ public class Tracks : MonoBehaviour
             Vector3 go = car.body.GetPointVelocity(at);
             float along = Vector3.Dot(go, ahead), fast = go.magnitude, press = Mathf.Clamp(t.load / (Car.Mass * 9.81f / 4), .3f, 1.7f), slides = fast < .3f && Mathf.Abs(t.spin) < 1 ? 0 : t.Slides;
             // a rolling tyre always slips a little; what is over that leaves rubber
-            float black = Mathf.InverseLerp(1.1f, 5, slides) * press, rut = Mathf.Clamp01(.30f + .5f * Mathf.InverseLerp(.8f, 5, slides)) * Mathf.Min(1, press);
+            float black = Mathf.InverseLerp(1.1f, 5, slides) * press, rut = Mathf.Clamp01(.62f + .5f * Mathf.InverseLerp(.6f, 4, slides)) * Mathf.Min(1, press);
             f.mud = soil ? Mathf.MoveTowards(f.mud, 1, fast * dt / 4) : Mathf.MoveTowards(f.mud, 0, Mathf.Max(fast, Mathf.Abs(t.spin * Car.Round)) * dt / 28);
             // red: rubber or soil; alpha: how strong
             float a = soil ? rut : Mathf.Max(black, f.mud * f.mud * .55f);
@@ -90,16 +90,16 @@ public class Tracks : MonoBehaviour
         }
         if (changed) { mesh.vertices = v; mesh.colors32 = c; mesh.uv = uv; }
         // (in the editor nothing moves by itself)
-        if (!Application.isPlaying) { clods.Simulate(dt, false, false); dust.Simulate(dt, false, false); }
+        if (!Application.isPlaying) { clods.Simulate(dt, false, false, false); dust.Simulate(dt, false, false, false); }
     }
 
     // clods go the way the rubber drags them: backwards from a spinning wheel, sideways from one that slides; a little always flies from fast ones
     void Throw(ref Foot f, Tyre t, Vector3 at, Vector3 n, Vector3 ahead, Vector3 side, Vector3 go, float along, float fast, float slides, float much, float dt)
     {
         float spins = t.spin * Car.Round - along, across = Vector3.Dot(go, side);
-        float hard = Mathf.InverseLerp(1.2f, 8, slides), rolls = Mathf.InverseLerp(5, 28, fast);
-        f.owed += (hard * 85 + rolls * 16) * much * dt;
-        f.owedDust += (hard * 13 + rolls * 7) * much * dt;
+        float hard = Mathf.InverseLerp(.7f, 5, slides), rolls = Mathf.InverseLerp(5, 28, fast);
+        f.owed += (hard * 190 + rolls * 26) * much * dt;
+        f.owedDust += (hard * 22 + rolls * 9) * much * dt;
         Vector3 drag = Vector3.ClampMagnitude(-ahead * (spins * .55f) + side * (across * .45f), 9), behind = at - ahead * (Car.Round * .55f) + n * .05f;
         for (int guard = 0; f.owed > 1 && guard < 5; f.owed--, guard++)
         {
@@ -108,7 +108,7 @@ public class Tracks : MonoBehaviour
             {
                 position = behind + side * Random.Range(-Wide, Wide),
                 velocity = go * Random.Range(.25f, .6f) + drag * Random.Range(.4f, 1.1f) + n * Random.Range(1f, 2.4f + 2.6f * hard) + Random.insideUnitSphere * .7f,
-                startSize3D = new Vector3(Random.Range(.6f, 1.3f), Random.Range(.4f, .9f), Random.Range(.6f, 1.2f)) * Mathf.Lerp(.012f, .055f, s * s * s),
+                startSize3D = new Vector3(Random.Range(.6f, 1.3f), Random.Range(.4f, .9f), Random.Range(.6f, 1.2f)) * Mathf.Lerp(.016f, .085f, s * s * s),
                 rotation3D = Random.insideUnitSphere * 180, angularVelocity3D = Random.insideUnitSphere * 500,
                 startLifetime = Random.Range(.5f, 1.1f),
             }, 1);
@@ -119,7 +119,7 @@ public class Tracks : MonoBehaviour
             {
                 position = behind + Random.insideUnitSphere * .1f, velocity = go * .22f + drag * .25f + n * Random.Range(.3f, 1.1f),
                 startSize = Random.Range(.16f, .34f), startLifetime = Random.Range(.7f, 1.5f), rotation = Random.value * 360,
-                startColor = new Color(.40f, .31f, .22f, .20f + .30f * hard),
+                startColor = new Color(.40f, .31f, .22f, .30f + .40f * hard),
             }, 1);
         f.owed = Mathf.Min(f.owed, 3); f.owedDust = Mathf.Min(f.owedDust, 2);
     }

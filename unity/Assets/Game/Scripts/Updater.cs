@@ -114,11 +114,13 @@ public class Updater : MonoBehaviour
         catch (System.Exception e) { Debug.LogException(e); broken = true; }
         if (broken) { Browser(); yield break; }
         if (!may) { Label = "ALLOW IT IN SETTINGS, THEN TAP AGAIN"; yield break; }
+        string told = null;
         for (; ; )
         {
             string state = tool.GetStatic<string>("state");
-            if (state.StartsWith("failed")) { Debug.LogError("AXE update " + state); Label = Why(state); yield break; }
-            Label = state == "asking" ? "TAP UPDATE" : "INSTALLING, THEN OPEN THE GAME AGAIN";
+            if (state.StartsWith("failed")) { Debug.LogError("AXE update " + state); Speed.Note("install: " + state); Label = Why(state); yield break; }
+            if (state != told) Speed.Note("install: " + (told = state));
+            Label = state == "asking" ? "TAP UPDATE" : "INSTALLING: WAIT, THE GAME CLOSES BY ITSELF";
             yield return new WaitForSecondsRealtime(.25f);
         }
     }

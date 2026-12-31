@@ -26,6 +26,7 @@ public class Speed : MonoBehaviour
         try { On = !Application.isEditor && Directory.Exists(Folder); } catch (Exception) { On = false; }
         enabled = On;
         if (!On) return;
+        main = this;
         path = Folder + "/" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt";
         Write($"build {Application.version}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height} at {Screen.currentResolution.refreshRateRatio.value:0} Hz, {SystemInfo.systemMemorySize} MB\n");
         swept = GC.CollectionCount(0);
@@ -55,5 +56,7 @@ public class Speed : MonoBehaviour
         System.Threading.Tasks.Task.Run(() => Write(line));
     }
 
+    static Speed main;
+    public static void Note(string what) { if (main) { var m = main; string s = $"{Time.unscaledTime:0} s: {what}\n"; System.Threading.Tasks.Task.Run(() => m.Write(s)); } }
     void Write(string line) { try { File.AppendAllText(path, line); } catch (Exception) { } }
 }

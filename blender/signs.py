@@ -1,7 +1,7 @@
 # The road signs, drawn after the Traffic Signs Regulations 2016 (Open Government Licence): sixteen on one sheet.   python3 -I signs.py
 import math,sys
 from PIL import Image,ImageDraw
-N=256;K=4;M=N*K;RED=(196,18,34);BLK=(16,16,18);WHT=(240,240,236);GREY=(118,122,124);YEL=(247,190,0)
+N=256;K=4;M=N*K;RED=(196,18,34);BLK=(16,16,18);WHT=(240,240,236);GREY=(72,75,77);YEL=(247,190,0)
 S=Image.new('RGB',(N*4,N*4),GREY)
 def put(k,im): S.paste(im.resize((N,N),Image.LANCZOS),(k%4*N,k//4*N))
 def new(bg): im=Image.new('RGB',(M,M),bg);return im,ImageDraw.Draw(im)
