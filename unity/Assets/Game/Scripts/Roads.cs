@@ -67,8 +67,20 @@ public static class Roads
     public static float Kerbed(bool east, int line, float along, float round)
     {
         float k = Mathf.Clamp01((Ring + 24 - round) / 2);
-        if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2));
+        if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
         return k;
+    }
+
+    // the pavement by the shop (Paving.cs): from here to there along the road, and west of its kerb to behind the shop; the kerb is let down
+    // at the crossing, straight across from the shop's door
+    public const float PaveFrom = 10.8f, PaveTo = 37.2f, PaveWest = -19.8f, Crossing = 17.4f;
+    public static readonly Vector2 PaveMid = new Vector2(-3, 24);
+    public static float PaveEdge(float z) { float x = X(0, z); return x - Wide(Round(x, z, out _)); }
+    // how far outside it this is
+    public static float Paved(float x, float z)
+    {
+        if (z < PaveFrom - 12 || z > PaveTo + 12 || x < PaveWest - 12 || x > 26) return 99;
+        return Mathf.Max(Mathf.Max(PaveWest - x, x - PaveEdge(z)), Mathf.Max(PaveFrom - z, z - PaveTo));
     }
 
     // how far outside the tarmac this is; below nothing on it, 99 where no road is near
@@ -134,6 +146,7 @@ public static class Roads
     {
         float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring - Foot;
         if (r < Ring) return best;
+        best = Mathf.Min(best, Paved(x, z));
         for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
         return best;
     }

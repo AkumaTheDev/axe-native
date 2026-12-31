@@ -204,6 +204,11 @@ public static partial class Build
             case "road":
                 m = New("Road"); m.mainTexture = Must("road_diff"); m.SetTexture("_BumpMap", Must("road_nor")); m.SetTexture("_Worn", Must("road_worn_diff")); m.SetTexture("_Data", Must("road_data"));
                 break;
+            // (the same surface with slabs on it; what is dirty where comes from the noise of the road's stones)
+            case "pave":
+                m = New("Road"); m.mainTexture = Must("pave_diff"); m.SetTexture("_BumpMap", Must("pave_nor")); m.SetTexture("_Worn", Must("road_data")); m.SetTexture("_Data", Must("pave_data"));
+                m.EnableKeyword("SLABS");
+                break;
             case "signs": m = new Material(Shader.Find("Standard")) { mainTexture = Must("signs_diff") }; m.SetFloat("_Glossiness", .25f); break;
             case "skid": m = New("Skid"); m.mainTexture = Must("road_data"); break;
             case "clod": m = new Material(Shader.Find("Standard")) { color = new Color(.13f, .095f, .06f) }; m.SetFloat("_Glossiness", .12f); break;

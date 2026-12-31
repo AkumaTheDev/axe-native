@@ -3,7 +3,7 @@ using UnityEngine;
 
 // The roads as they are seen and driven on (Roads.cs says where they run): lengths of tarmac laid out ahead of him and taken up behind him,
 // with their kerbs and cat's eyes, the rings of the roundabouts, and the signs beside them.
-public class Tarmac : MonoBehaviour
+public partial class Tarmac : MonoBehaviour
 {
     public Material road, sign;
     public static Tarmac Main;
@@ -49,14 +49,15 @@ public class Tarmac : MonoBehaviour
                 int a = Roads.Line(false, at.x, at.z), b = Roads.Line(true, at.x, at.z);
                 if (!laid.ContainsKey(Key(2, a, b))) { best = 0; kind = 2; line = a; part = b; }
             }
+            if (!laid.ContainsKey(Key(3, 0, 0)) && Vector2.Distance(new Vector2(at.x, at.z), Roads.PaveMid) < best) { best = 0; kind = 3; line = part = 0; }
             if (kind < 0) return false;
-            laid[Key(kind, line, part)] = kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
+            laid[Key(kind, line, part)] = kind == 3 ? Pave() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
             if (!all) return true;
         }
     }
 
     // ---- one mesh of everything that lies there. uv: metres to the right of the middle, metres along; second: what is painted on it (0 a
-    // broken line, 1 a longer one that warns, 2 a ring, 3 kerb, 4 a cat's eye), metres to the give-way line, half the tarmac here (its sign: which side drives up to that line), kerbed
+    // broken line, 1 a longer one that warns, 2 a ring, 3 kerb, 4 a cat's eye, 5 slabs), metres to the give-way line, half the tarmac here (its sign: which side drives up to that line), kerbed
     class Heap
     {
         public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
@@ -145,7 +146,9 @@ public class Tarmac : MonoBehaviour
                 float r = Roads.Round(mid.x, mid.y, out _), half = Roads.Wide(r), kerb = Roads.Kerbed(east, line, t, r);
                 Vector2 edge = mid + right * (s * half);
                 if (kerb < .02f || Vector2.Distance(edge, Cross_(mid)) < Roads.Ring + .1f) { last = -1; continue; }
-                last = Stone(h, edge, right * s, kerb, t, last, s > 0);
+                // (by the shop slabs lie behind it: Paving.cs)
+                bool slabs = !east && line == 0 && s < 0 && t - .6f > Roads.PaveFrom && t - .6f < Roads.PaveTo;
+                last = Stone(h, edge, right * s, kerb, t, last, s > 0, slabs);
             }
         }
         // cat's eyes between the marks in the middle
@@ -164,7 +167,7 @@ public class Tarmac : MonoBehaviour
     static Vector2 Cross_(Vector2 p) { Roads.Round(p.x, p.y, out var mid); return mid; }
 
     // one more joint of a kerb: its face, its top, and its back that goes into the ground
-    static int Stone(Heap h, Vector2 edge, Vector2 outward, float kerb, float along, int last, bool turn)
+    static int Stone(Heap h, Vector2 edge, Vector2 outward, float kerb, float along, int last, bool turn, bool slabs = false)
     {
         const float Thick = .17f;
         float y = Land.Bare(edge.x, edge.y), high = Roads.Kerb * kerb;
@@ -180,7 +183,7 @@ public class Tarmac : MonoBehaviour
         h.Add(foot + Vector3.up * high + o * Roads.Foot, Vector3.up, new Vector2(Roads.Foot, along), path);
         h.Add(foot + Vector3.up * -.25f + o * (Roads.Foot + .06f), o, new Vector2(Roads.Foot + .3f, along), path);
         if (last >= 0)
-            for (int j = 0; j < 6; j++) if (j == 3) continue; else if (turn) h.Quad(last + j, q + j, last + j + 1, q + j + 1); else h.Quad(q + j, last + j, q + j + 1, last + j + 1);
+            for (int j = 0; j < (slabs ? 3 : 6); j++) if (j == 3) continue; else if (turn) h.Quad(last + j, q + j, last + j + 1, q + j + 1); else h.Quad(q + j, last + j, q + j + 1, last + j + 1);
         return q;
     }
 

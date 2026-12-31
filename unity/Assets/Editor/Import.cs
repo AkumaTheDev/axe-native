@@ -76,7 +76,7 @@ public class Import : AssetPostprocessor
         bool nor = assetPath.Contains("_nor") || assetPath.Contains("/ware_") && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
-        bool data = assetPath.EndsWith("/road_data.png"), way = assetPath.EndsWith("/road_diff.jpg") || assetPath.EndsWith("/road_nor.jpg");
+        bool data = assetPath.EndsWith("/road_data.png") || assetPath.EndsWith("/pave_data.png"), way = assetPath.EndsWith("/road_diff.jpg") || assetPath.EndsWith("/road_nor.jpg") || assetPath.EndsWith("/pave_diff.jpg") || assetPath.EndsWith("/pave_nor.jpg");
         t.sRGBTexture = !nor && !rough && !splat && !data;
         bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
         if ((assetPath.EndsWith("shop_shell_floor_n.png") || assetPath.EndsWith("shop_out_blue_n.png"))) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }

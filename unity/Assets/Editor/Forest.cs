@@ -119,7 +119,7 @@ public static partial class Build
         w.trees = trees;
         w.ground = Mat("ground");
         w.tarmac = world.gameObject.AddComponent<Tarmac>();
-        w.tarmac.road = Mat("road"); w.tarmac.sign = Mat("signs");
+        w.tarmac.road = Mat("road"); w.tarmac.pave = Mat("pave"); w.tarmac.sign = Mat("signs");
         w.lookout = Lookout();
         w.fort = Fort();
         w.shop = Shop();

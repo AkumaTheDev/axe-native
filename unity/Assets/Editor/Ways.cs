@@ -49,6 +49,35 @@ public static partial class Build
         Shot("50-road-giveway", Beside(ring.y - Roads.Ring - 15, -2.2f, 1.7f), new Vector3(ring.x, Land.H(ring.x, ring.y) + .6f, ring.y), 60, 1600, 760);
         Shot("50-road-high", Beside(home.z - 30, 14, 26), Beside(home.z + 22, 0, 0), 56, 1600, 900);
 
+        // the pavement by the shop: whole, over the soil, level with its kerb, and he walks over it from the road to the shop's door
+        int gaps = 0, soiled = 0, stones = 0;
+        float step = 0;
+        for (float z = Roads.PaveFrom + .5f; z < Roads.PaveTo - .4f; z += .7f)
+            for (float x = z < Land.Shop.y - Land.ShopHalf.y - .3f ? Roads.PaveWest + .5f : z < 20 ? 0 : Land.Shop.x + Land.ShopHalf.x + .3f; x < Roads.PaveEdge(z) - .03f; x += .45f)
+            {
+                stones++;
+                float top = -1e9f, soil = -1e9f, h0 = Land.Bare(x, z);
+                foreach (var h in Physics.RaycastAll(new Vector3(x, h0 + 2, z), Vector3.down, 4, ~0, QueryTriggerInteraction.Ignore))
+                    if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else soil = Mathf.Max(soil, h.point.y); }
+                if (top < -1e8f) { if (gaps++ < 4) Debug.Log($"AXE pavement: a hole at ({x:0.0}, {z:0.0})"); }
+                else { step = Mathf.Max(step, Mathf.Abs(top - h0)); if (soil > top - .005f && soiled++ < 4) Debug.Log($"AXE pavement: soil {(soil - top) * 1000:0} mm over it at ({x:0.0}, {z:0.0})"); }
+            }
+        Debug.Log($"AXE pavement: {stones} places, {gaps} holes, {soiled} with soil on it, at most {step * 1000:0} mm off the ground he stands on");
+        Need(stones > 500 && gaps == 0 && soiled == 0, $"the pavement has {gaps} holes and soil on it at {soiled} places");
+        Need(step < .07f, $"the pavement lies {step * 1000:0} mm off the ground");
+        float over = Roads.PaveEdge(Roads.Crossing), shopY = Land.ShopHeight;
+        Shot("53-pave", new Vector3(over - 3.4f, shopY + 1.7f, 9), new Vector3(over - 4.4f, shopY + .5f, 24), 62, 1600, 900);
+        Shot("53-pave-door", new Vector3(over + 3, shopY + 1.8f, Roads.Crossing - 3.5f), new Vector3(1, shopY + .5f, 20), 60, 1600, 900);
+        Shot("53-pave-high", new Vector3(over + 9, shopY + 13, 2), new Vector3(3, shopY, 20), 56, 1600, 900);
+        Shot("53-pave-near", new Vector3(8.2f, shopY + .75f, 13), new Vector3(9.4f, shopY, 15.2f), 50, 1600, 900);
+        Shot("53-pave-cross", new Vector3(over + 1.9f, shopY + 1.0f, Roads.Crossing - 2.4f), new Vector3(over - .5f, shopY, Roads.Crossing + .2f), 52, 1600, 900);
+        Shot("53-pave-grate", new Vector3(over + 1.8f, shopY + .9f, -1.4f), new Vector3(over + .1f, shopY, .3f), 46, 1600, 900);
+        Stand(over + 1.2f, Roads.Crossing + .2f, -90);
+        Go(420, .7f, false, i => him.transform.position.x < 1);
+        Debug.Log($"AXE pavement: from the road he came to {him.transform.position}");
+        Need(him.transform.position.x < 1.2f, "he does not get over the pavement to the shop");
+        Stand(home.x - 4, home.z - 6, 0);
+
         // no sign stands where one drives
         int inWay = 0, stand = 0;
         foreach (var c in Tarmac.Main ? Tarmac.Main.GetComponentsInChildren<BoxCollider>() : World.Main.tarmac.GetComponentsInChildren<BoxCollider>()) { stand++; if (Roads.Off(c.transform.position.x, c.transform.position.z) < .45f) inWay++; }

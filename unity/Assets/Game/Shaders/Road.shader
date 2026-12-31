@@ -1,6 +1,6 @@
 // British tarmac: a scanned surface with every stone in it (Poly Haven, CC0), older cracked lengths, the dark smooth tracks the tyres make,
 // grit along the edges, and on it what the law wants painted: marks in the middle, lines along the edges, yellow ones past the shop, give-way
-// lines before a roundabout. The paint is worn away where the stones stand up. Kerbs and cat's eyes are of the same drawing (Tarmac.cs).
+// lines before a roundabout. With SLABS it is the pavement by the shop (Paving.cs). The paint is worn away where the stones stand up. Kerbs and cat's eyes are of the same drawing (Tarmac.cs).
 Shader "Axe/Road"
 {
     Properties
@@ -22,6 +22,7 @@ Shader "Axe/Road"
             #pragma fragment frag
             #pragma multi_compile_fwdbase nolightmap nodynlightmap nodirlightmap
             #pragma multi_compile_fog
+            #pragma shader_feature_local SLABS
             #pragma target 3.5
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
@@ -68,6 +69,38 @@ Shader "Axe/Road"
                 float Tar = abs(i.uv.w);
                 half kerb = saturate(kind - 2), eye = saturate(kind - 3);
                 kerb = kerb - eye;
+                #ifdef SLABS
+                // slabs 1.1 m long, their long joints across the way one walks (the scan has them upright: 6 beside each other, 3 in a row)
+                float2 t = i.at.zx * .303;
+                half4 d = tex2D(_Data, t);
+                half3 c = tex2D(_MainTex, t).rgb, b = UnpackNormal(tex2D(_BumpMap, t)).yxz;
+                half3 far = half3(tex2D(_Worn, i.at.xz * .031 + .13).gb, tex2D(_Worn, i.at.zx * .11).g);
+                float row = floor(t.x * 6 - .5), one = floor((-t.y - (frac(row * .5) < .25 ? .064 : .231)) * 3);
+                half tone = frac(sin(dot(float2(row, one), float2(12.9898, 78.233)) * .37) * 4375.85);
+                half stand = d.g, bump = .9, rough = lerp(.78, .95, d.r), eye = 0, edge = 0;
+                // new ones among the old, rain and feet have left them uneven in colour
+                c = lerp(dot(c, half3(.3, .59, .11)).xxx * half3(1.03, 1, .95), c, .45) * 1.85 * (.80 + .30 * tone) * (.70 + .52 * far.x);
+                half dirt = saturate((far.y - .42) * 2.2 + (far.z - .5) * .6);
+                c *= 1 - .34 * dirt;
+                // moss and grit in the joints
+                half joint = saturate((.62 - stand) * 2.4);
+                c = lerp(c, lerp(half3(.05, .045, .035), half3(.055, .075, .025), saturate((far.z - .42) * 5)), joint * .8);
+                // chewing gum, trodden flat
+                float2 gp = i.at.xz / .55, gc = floor(gp);
+                half3 g3 = frac(sin(float3(dot(gc, float2(127.1, 311.7)), dot(gc, float2(269.5, 183.3)), dot(gc, float2(419.2, 371.9))) * .13) * 4375.85);
+                float gr = length(gp - gc - .15 - .7 * g3.xy) * .55, ge = max(fwidth(gp.x) * .55, 1e-4);
+                half gum = saturate((.013 + .011 * g3.x - gr) / max(ge, .003) + .5) * saturate(.02 / ge) * step(g3.z, .42);
+                c = lerp(c, g3.y > .5 ? half3(.10, .10, .095) : half3(.36, .35, .33), gum * .7);
+                // the buff slabs with their blisters, six and six, where one crosses
+                float2 bp = i.at.xz / .0867, bf = frac(bp) - .5, bs = abs(frac(bp / 6) - .5) * 6;
+                float bl = length(bf), be = max(fwidth(bp.x), fwidth(bp.y));
+                half near_ = saturate(1.7 - be * 2.6), blister = step(.5, i.uv.w);
+                half dome = smoothstep(.37, .25, bl), side = smoothstep(.40, .33, bl) * smoothstep(.20, .27, bl);
+                half3 buff = half3(.40, .27, .135) * (.72 + .5 * far.x) * (.80 + .3 * d.g) * (1 - .25 * dirt);
+                buff *= lerp(1, .80 + .28 * dome, near_) * (1 - .6 * smoothstep(2.93, 2.98, max(bs.x, bs.y)) * near_);
+                c = lerp(c, buff, blister);
+                b.xy = lerp(b.xy, bf / max(bl, .05) * side * .9 * near_, blister);
+                #else
                 half4 d = tex2D(_Data, w * .385);
                 half3 c = tex2D(_MainTex, w * .385).rgb, b = UnpackNormal(tex2D(_BumpMap, w * .385));
                 half2 far = tex2D(_Data, w * .027 + .31).gb;
@@ -112,6 +145,14 @@ Shader "Axe/Road"
                 c = lerp(c, stone, kerb); rough = lerp(rough, .9, kerb); bump = lerp(bump, .5, kerb);
                 // ---- a cat's eye: a white rubber block with glass in it
                 c = lerp(c, half3(.42, .42, .40), eye);
+
+                // ---- the grates over the drains, along the kerb
+                float2 gd = float2(a - Tar + .30, frac(v / 26 + .5) * 26 - 13);
+                half iron = road * i.what.y * step(abs(gd.x), .235) * step(abs(gd.y), .30);
+                half slot = step(abs(gd.x), .19) * step(abs(gd.y), .255) * step(.45, abs(frac(gd.y / .085) - .5) * 2);
+                c = lerp(c, lerp(half3(.055, .052, .05) * (.7 + .6 * d.g), half3(.004, .004, .004), slot), iron);
+                rough = lerp(rough, .55, iron); bump *= 1 - .8 * iron;
+                #endif
 
                 half3 n = normalize(i.n + half3(b.x, 0, b.y) * (bump * (1 - eye)));
                 float3 look = normalize(_WorldSpaceCameraPos - i.at.xyz), l = _WorldSpaceLightPos0.xyz;
