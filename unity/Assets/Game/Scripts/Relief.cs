@@ -11,6 +11,9 @@ public partial class World
     readonly List<Renderer> walls = new List<Renderer>();
     readonly List<int> wallsIn = new List<int>();
     int wallsOf = -1;
+    // how much of it there was the last time (for the checks)
+    public int Tris { get; private set; }
+    static int WallTris(Renderer r, int i) => r.TryGetComponent(out MeshFilter f) && f.sharedMesh && i < f.sharedMesh.subMeshCount ? (int)f.sharedMesh.GetIndexCount(i) / 3 : 0;
 
     // the holes between the needles of a bough
     readonly Dictionary<Material, MaterialPropertyBlock> holes = new Dictionary<Material, MaterialPropertyBlock>();
@@ -27,10 +30,11 @@ public partial class World
     public void Relief(CommandBuffer to, Material mat, Camera cam)
     {
         Vector3 eye = cam.transform.position;
+        Tris = 0;
         GeometryUtility.CalculateFrustumPlanes(cam, view);
         bool Sees(Vector3 p, float r) { for (int i = 0; i < 4; i++) if (view[i].GetDistanceToPoint(p) < -r) return false; return true; }
         foreach (var s in squares.Values)
-            if (s.box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, s.box)) to.DrawMesh(s.mesh, s.body.transform.localToWorldMatrix, mat, 0, 0);
+            if (s.box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, s.box)) { to.DrawMesh(s.mesh, s.body.transform.localToWorldMatrix, mat, 0, 0); Tris += Cells * Cells * 2; }
         for (int kind = 0; kind < 4; kind++)
         {
             int n = 0;
@@ -45,12 +49,13 @@ public partial class World
                 }
             }
             var k = greens.kinds[greens.tree + kind];
+            if (n > 0) for (int i = 0; i < k.mesh.Length; i++) Tris += Greens.Count(k.mesh[i], 0) * n;
             if (n > 0) for (int i = 0; i < k.mesh.Length; i++) to.DrawMeshInstanced(k.mesh[i], 0, mat, 0, many, n, Holes(k.mat[Mathf.Min(i, k.mat.Length - 1)]));
         }
         foreach (var s in squares.Values)
         {
             if (s.box.SqrDistance(eye) > 26 * 26) continue;
-            foreach (var it in s.hard) if (Sees(it.m.GetColumn(3), 3)) to.DrawMesh(greens.kinds[it.kind].mesh[0], it.m, mat, 0, 0);
+            foreach (var it in s.hard) if (Sees(it.m.GetColumn(3), 3)) { var k = greens.kinds[it.kind]; var m = k.plain ? k.plain : k.mesh[0]; to.DrawMesh(m, it.m, mat, 0, 0); Tris += (int)m.GetIndexCount(0) / 3; }
         }
         // the large pieces of the buildings
         if (wallsOf != sites.Count)
@@ -64,7 +69,7 @@ public partial class World
             var r = walls[w];
             if (!r || !r.enabled) continue;
             var box = r.bounds;
-            if (box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, box)) for (int i = 0; i < wallsIn[w]; i++) to.DrawRenderer(r, mat, i, 0);
+            if (box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, box)) for (int i = 0; i < wallsIn[w]; i++) { to.DrawRenderer(r, mat, i, 0); Tris += WallTris(r, i); }
         }
     }
 }

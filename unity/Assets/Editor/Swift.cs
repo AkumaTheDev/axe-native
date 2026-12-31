@@ -74,6 +74,19 @@ public static partial class Build
             }
         }
         Debug.Log($"AXE speed: thousands of triangles in a picture, and those that throw a shadow: {string.Join(", ", kinds.OrderByDescending(k => k.Value.lit).Select(k => $"{k.Key} {k.Value.lit / views / 1000f:0.0}/{k.Value.cast / views / 1000f:0.0}"))}; all {kinds.Values.Sum(k => k.lit) / views / 1000} / {kinds.Values.Sum(k => k.cast) / views / 1000}");
+        int relief = 0;
+        foreach (var p in new[] { home, On(80), On(120) + Vector3.right * 14, On(200) + Vector3.left * 20 })
+        {
+            World.Main.Fill(p, him.moves);
+            eye.transform.position = new Vector3(p.x, Land.H(p.x, p.z) + 1.9f, p.z);
+            for (int a = 0; a < 360; a += 90)
+            {
+                eye.transform.rotation = Quaternion.Euler(6, a, 0);
+                using (var b = new UnityEngine.Rendering.CommandBuffer()) World.Main.Relief(b, eye.GetComponent<Rush>().mat, eye);
+                relief += World.Main.Tris / 16;
+            }
+        }
+        Debug.Log($"AXE speed: riding, the blur draws {relief / 1000}k triangles of the forest");
         World.Main.Fill(home, him.moves);
 
         // the car at its four finenesses, as large as on the phone

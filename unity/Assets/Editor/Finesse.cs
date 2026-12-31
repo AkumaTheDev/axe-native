@@ -11,6 +11,31 @@ public static partial class Build
     const float Points = 1200 / (2 * .4877f);
     static readonly float[] Away = { 3, 4.5f, 6.5f, 9, 12.5f, 17, 23, 31, 42 };
 
+    // the lightest version by itself
+    static Mesh Plain(Mesh m, string name)
+    {
+        if (m.lodCount < 2) return null;
+        var range = m.GetLod(0, m.lodCount - 1);
+        var all = new int[range.indexCount];
+        using (var data = Mesh.AcquireReadOnlyMeshData(m))
+        {
+            int first = data[0].GetSubMesh(0).indexStart + (int)range.indexStart;
+            if (m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16) { var t = data[0].GetIndexData<ushort>(); for (int i = 0; i < all.Length; i++) all[i] = t[first + i]; }
+            else { var t = data[0].GetIndexData<int>(); for (int i = 0; i < all.Length; i++) all[i] = t[first + i]; }
+        }
+        var use = all.Distinct().OrderBy(i => i).ToArray();
+        var at = new Dictionary<int, int>();
+        for (int i = 0; i < use.Length; i++) at[use[i]] = i;
+        var v = m.vertices; var u = m.uv;
+        var p = new Mesh { name = name + "_plain" };
+        p.SetVertices(use.Select(i => v[i]).ToArray());
+        if (u.Length == v.Length) p.SetUVs(0, use.Select(i => u[i]).ToArray());
+        p.SetTriangles(all.Select(i => at[i]).ToArray(), 0);
+        p.RecalculateBounds();
+        AssetDatabase.CreateAsset(p, $"{Out}{name}_plain.asset");
+        return p;
+    }
+
     static void Finesse(IEnumerable<Greens.Kind> kinds)
     {
         bool fog = RenderSettings.fog;
@@ -45,7 +70,7 @@ public static partial class Build
             float half = b.extents.magnitude * 1.05f;
             Color32[] Take(float away, int level, float turn, float moved)
             {
-                foreach (var r in rs) r.forceMeshLod = Mathf.Min(level, r.GetComponent<MeshFilter>().sharedMesh.lodCount - 1);
+                foreach (var r in rs) r.forceMeshLod = (short)Mathf.Min(level, r.GetComponent<MeshFilter>().sharedMesh.lodCount - 1);
                 int n = Mathf.Clamp(Mathf.CeilToInt(half * 2 * Points / away), 8, 900);
                 Quaternion q = Quaternion.Euler(12, turn, 0);
                 cam.transform.SetPositionAndRotation(b.center - q * Vector3.forward * 40 + q * Vector3.right * (moved * away / Points), q);
@@ -87,6 +112,7 @@ public static partial class Build
                 says += $" {k.mesh.Sum(m => Greens.Count(m, l))} from {good} m";
             }
             k.from = from.ToArray();
+            if (k.mesh.Length == 1 && k.name.StartsWith("rock") || k.name.StartsWith("dead")) k.plain = Plain(k.mesh[0], k.name);
             Debug.Log($"AXE finesse {k.name}: {k.mesh.Sum(m => Greens.Count(m, 0))} triangles,{(says == "" ? " always" : says)}");
             Object.DestroyImmediate(o);
         }

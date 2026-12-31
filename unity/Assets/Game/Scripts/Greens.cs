@@ -20,6 +20,8 @@ public class Greens : MonoBehaviour
         // from how far off (m, for one of its own size) each of its lighter versions cannot be told from it: measured in pictures as fine as a
         // phone's (Editor/Finesse.cs)
         public float[] from = new float[0];
+        // its lightest version by itself: for the blur's small picture (Relief.cs), which has no colours
+        public Mesh plain;
         // how big it is round its foot
         public float round = 1;
     }
