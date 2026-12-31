@@ -56,7 +56,8 @@ public static partial class Build
             for (float x = z < Land.Shop.y - Land.ShopHalf.y - .3f ? Roads.PaveWest + .5f : z < 20 ? 0 : Land.Shop.x + Land.ShopHalf.x + .3f; x < Roads.PaveEdge(z) - .03f; x += .45f)
             {
                 stones++;
-                float top = -1e9f, soil = -1e9f, h0 = Land.Bare(x, z);
+                // (at the kerb he stands on the stone, level with its back; the land's own height only eases up under it)
+                float top = -1e9f, soil = -1e9f, h0 = Land.Bare(Mathf.Min(x, Roads.PaveEdge(z) - .36f), z);
                 foreach (var h in Physics.RaycastAll(new Vector3(x, h0 + 2, z), Vector3.down, 4, ~0, QueryTriggerInteraction.Ignore))
                     if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else soil = Mathf.Max(soil, h.point.y); }
                 if (top < -1e8f) { if (gaps++ < 4) Debug.Log($"AXE pavement: a hole at ({x:0.0}, {z:0.0})"); }
