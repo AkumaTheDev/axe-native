@@ -119,6 +119,13 @@ public class Hands
         var h = onRim[side] ??= Take(side, new[] { HandMap.Bar.Of(sides[side].map.Seat(Thick), Vector3.up, Vector3.right, Thick, Thick, Thick, .2f, .2f) });
         // the palm lies on it from outside and a little from his side of it
         Grab(side, mid, (ahead * .8f - out_ * .45f).normalized, along, h, (out_ * .55f + Vector3.down * .8f - ahead * .1f).normalized, w);
+        // where the wrist would not bend far enough the palm has come off it: the arm brings it back
+        for (int i = 0; i < 4 && w > .99f; i++)
+        {
+            Vector3 left = mid - Point(side, h.seat);
+            if (left.sqrMagnitude < 4e-6f) break;
+            Nudge(side, left);
+        }
         Close(side, h, w);
         off = Vector3.Distance(Point(side, h.seat), mid);
     }

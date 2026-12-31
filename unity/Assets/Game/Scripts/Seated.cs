@@ -140,5 +140,5 @@ public static partial class Seated
     // x, ahead, up, turned, leaning, tipped, nod, head tipped; the left thigh up, out, its knee; the right one's
     public const int Wide = 14;
     // how far his eyes turn his head in the car, how far the wheel takes his hands along, how high on it they lie, and the wheel itself
-    public const float Turns = 14, Most = 28, High = -20, RimRound = .172f;
+    public const float Turns = 14, Most = 22, High = -20, RimRound = .172f;
 }

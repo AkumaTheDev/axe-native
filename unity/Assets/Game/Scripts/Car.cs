@@ -217,7 +217,7 @@ public partial class Car : MonoBehaviour
         }
         wheelTurn = Steer * 5.4f;
         wheel.localRotation = Rim * Quaternion.AngleAxis(-wheelTurn, Vector3.forward) * Quaternion.Inverse(Rim);
-        wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column + new Vector3(0, -.06f, -.08f) * Ik.Smooth(ToHim);
+        wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column + new Vector3(0, -.05f, -.05f) * Ik.Smooth(ToHim);
         Heard_(dt);
         Swing(dt);
         Light(dt);
