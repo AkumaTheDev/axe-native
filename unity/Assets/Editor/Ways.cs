@@ -204,6 +204,8 @@ public static partial class Build
                     foreach (var h in Physics.RaycastAll(new Vector3(px, y + 2, pz), Vector3.down, 4, ~0, QueryTriggerInteraction.Ignore))
                         if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else earth = Mathf.Max(earth, h.point.y); }
                     if (top < -1e8f) { if (o < 0) holes++; else bare++; if (holes + bare < 5) Debug.Log($"AXE ring {a} {b}: nothing at ({x:0.0}, {z:0.0}) from its middle, {o:0.00} outside"); continue; }
+                    // (the last hand's breadth of the footway may go under the soil)
+                    if (o > .95f) continue;
                     if (earth > top + .002f && soil++ < 3) Debug.Log($"AXE ring {a} {b}: soil {(earth - top) * 1000:0} mm over it at ({x:0.0}, {z:0.0}), {o:0.00} outside");
                     if ((o < 0 || o > .35f) && Mathf.Abs(top - y) > .06f && off++ < 3) Debug.Log($"AXE ring {a} {b}: {(top - y) * 1000:0} mm off its height at ({x:0.0}, {z:0.0}), {o:0.00} outside");
                 }
@@ -213,7 +215,7 @@ public static partial class Build
             Shot($"55-ring-{a}{b}-high", mid + new Vector3(-6, 40, -34), mid + new Vector3(0, 0, -1), 62, 1600, 1000);
             if (a != 0 || b != 0) continue;
             // where he stood when he saw the gap, and the other three corners
-            foreach (var (name, x, z, tx, tz) in new[] { ("sw", -27f, -1f, -9f, -15f), ("nw", -17f, 1f, -9f, 16f), ("ne", 17f, 0f, 12f, 17f), ("se", 5f, -29f, 14f, -13f) })
+            foreach (var (name, x, z, tx, tz) in new[] { ("sw", -27f, -1f, -9f, -15f), ("nw", -17f, 1f, -9f, 16f), ("ne", 17f, 0f, 12f, 17f), ("se", 5f, -29f, 14f, -13f), ("pave", -4f, -21f, -13f, -17f) })
             {
                 Vector3 At(float u, float v) => new Vector3(c.x + u, Land.H(c.x + u, c.y + v), c.y + v);
                 Shot($"55-ring-{name}", At(x, z) + Vector3.up * 3.2f, At(tx, tz) + Vector3.up * .2f, 60, 1600, 760);

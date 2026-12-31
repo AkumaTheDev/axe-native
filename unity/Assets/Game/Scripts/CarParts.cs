@@ -71,7 +71,7 @@ public partial class Car
     float popped, bumped;
     int changes;
     // the revs one hears. A lower gear is only heard to go in when he brakes; else the engine glides over to its new revs without a knock
-    float heard;
+    float heard, rolled;
     bool glides;
     // with no foot on anything it rolls out: the box finds its gears by itself, and nothing of that is heard
     public bool Rolls => Mathf.Abs(wantGo) < .05f && Brake <= .15f && motor.On && !motor.Starting && !Revving;
@@ -79,9 +79,10 @@ public partial class Car
     public float Hear(float dt)
     {
         // rolling out the tone only sinks, evenly, until the gas or the brake is touched; it rises only when a hill makes the car faster
+        rolled = Rolls ? rolled + dt : 0;
         if (Rolls)
         {
-            heard = motor.Revs < heard ? Mathf.MoveTowards(heard, motor.Revs, dt * 2400) : Pull.z > .25f ? Mathf.MoveTowards(heard, motor.Revs, dt * 500) : heard;
+            heard = motor.Revs < heard ? Mathf.MoveTowards(heard, motor.Revs, dt * 2400) : rolled > 1.5f && Pull.z > .25f ? Mathf.MoveTowards(heard, motor.Revs, dt * 500) : heard;
             glides = heard < motor.Revs - 5;
             return heard;
         }

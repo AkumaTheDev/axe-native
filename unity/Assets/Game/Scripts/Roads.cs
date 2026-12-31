@@ -110,7 +110,7 @@ public static class Roads
     public static float Off(float x, float z)
     {
         float r = Round(x, z, out _);
-        return r < Isle ? Isle - r : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : Mouth(x, z);
+        return r < Isle ? Isle - r : Mathf.Max(Isle - r, Mouth(x, z));
     }
 
     // where a road runs into a ring, or into another road, the corner between them is rounded: this far before it their edges leave their own line
@@ -176,9 +176,10 @@ public static class Roads
     // (hold: how much of this is a place's own level plot, which the road's banks leave alone)
     public static float H(float x, float z, float wild, float hold)
     {
-        float Bank(float beyond) => (1 - S(beyond / Ease)) * (1 - hold * S(beyond / 3));
         const float Reach = Half + Verge + Ease + 3;
         float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r < Ring + 22 ? Mouth(x, z) : 99;
+        // (a place's plot begins behind the footway, also where that goes round a corner)
+        float Bank(float beyond) => (1 - S(beyond / Ease)) * (1 - hold * S(Mathf.Min(beyond, beside - Verge) / 3));
         for (int k = 0; k < 2; k++)
         {
             if (!On(k == 1, x, z, Reach, out var p)) continue;
@@ -192,7 +193,7 @@ public static class Roads
         if (r < Ring + 22)
         {
             // the ring lies level; its island is a low mound
-            float w = (1 - S((r - Ring - 1) / 18)) * (1 - hold * S((r - Ring - 1) / 3)), own = Level(mid) - Half * .018f;
+            float w = (1 - S((r - Ring - 1) / 18)) * (1 - hold * S((Mathf.Min(r - Ring, beside) - 1) / 3)), own = Level(mid) - Half * .018f;
             if (r < Isle) own += Kerb * S((Isle - r + .05f) / .35f) + .45f * S((Isle - r) / Isle);
             else if (beside > 0) own += Kerb * S((beside + .05f) / .35f);
             level = all > 0 ? Mathf.Lerp(level, own, r < Ring ? 1 : w) : own;
