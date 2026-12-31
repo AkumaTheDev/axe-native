@@ -191,14 +191,24 @@ public class Tiger : MonoBehaviour
         want.y = 0;
         bool goes = pace > .05f && want.sqrMagnitude > 1e-4f;
         float off = goes ? Mathf.DeltaAngle(Yaw, Quaternion.LookRotation(want).eulerAngles.y) : 0;
+        // what stands right before it takes from its pace all that would go into it: it comes to rest there, or goes along it, and does not run
+        // up against it anew in every picture
+        float free = 1;
+        if (goes && !Airborne)
+        {
+            Vector3 nose = Quaternion.Euler(0, Yaw, 0) * Vector3.forward, back = Walls(At + nose * .05f);
+            float into = back.sqrMagnitude > 1e-8f ? Mathf.Max(0, -Vector3.Dot(back.normalized, nose)) : 0;
+            if (into > .15f) free = into > .95f ? 0 : 1 - into * into;
+        }
         // it does not spin on the spot: it walks round, and the faster it goes the wider
-        float most = Mathf.Lerp(120, 85, Speed / Gallop) * (Airborne ? .35f : 1) * Mathf.Clamp01(.25f + Speed / Walk * .75f);
+        float most = Mathf.Lerp(120, 85, Speed / Gallop) * (Airborne ? .35f : 1) * Mathf.Clamp01(Mathf.Max(.25f + Speed / Walk * .75f, free < 1 ? .6f : 0));
         float rate = Mathf.Clamp(off * 4, -most, most);
         turning += (rate - turning) * Ik.Ease(.11f, dt);
         if (!goes && Mathf.Abs(turning) < 1) turning = 0;
-        Yaw += turning * Mathf.Clamp01(Speed / .5f + (Airborne ? 1 : 0)) * dt;
+        // (held up by something it still turns away from it)
+        Yaw += turning * Mathf.Clamp01(Speed / .5f + (Airborne || free < 1 ? 1 : 0)) * dt;
         float sharp = Mathf.Clamp01((Mathf.Abs(off) - 50) / 90);
-        float aim = goes ? Mathf.Lerp(pace, Mathf.Min(pace, Trot * .7f), sharp) : 0;
+        float aim = goes ? Mathf.Lerp(pace, Mathf.Min(pace, Trot * .7f), sharp) * free : 0;
         if (!Airborne) Speed = Mathf.MoveTowards(Speed, aim, (aim > Speed ? Mathf.Lerp(6.5f, 11, Speed / Trot) : Mathf.Lerp(6, 14, Speed / Gallop)) * dt);
         if (Speed < .02f && !goes) Speed = 0;
 
@@ -222,7 +232,7 @@ public class Tiger : MonoBehaviour
             at += way * (far / n);
             Vector3 aside = Walls(at);
             at += aside;
-            if (aside != Vector3.zero) { float lost = Vector3.Dot(aside, way); if (lost < 0) Speed = Mathf.Max(0, Speed + lost / dt * .5f); }
+            if (aside != Vector3.zero) { float lost = Vector3.Dot(aside, way); if (lost < 0 && Speed > aim) Speed = Mathf.Max(aim, Speed + lost / dt * .5f); }
             // a bank or a step too high for it is a wall
             if (!Airborne && Ground(at + way * (.55f * Big), 2, out var front) && front.point.y > height + StepUp + .25f && front.normal.y < .75f) { at = was; Speed = 0; break; }
         }
@@ -310,7 +320,8 @@ public class Tiger : MonoBehaviour
                     // what it can step on lies under it, not in its way
                     if (way.y > .72f) continue;
                     way.y = 0;
-                    if (way.sqrMagnitude > .04f) push += way.normalized * deep;
+                    // (only as far as nothing else has pushed it that way already)
+                    if (way.sqrMagnitude > .04f) { way.Normalize(); push += way * Mathf.Max(0, deep - Vector3.Dot(push, way)); }
                 }
             }
             if (push.sqrMagnitude < 1e-8f) break;
