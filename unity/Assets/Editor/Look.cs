@@ -327,10 +327,13 @@ public static partial class Build
             if (!app && parts.Length > 0 && !parts.Contains(part.Key)) continue;
             few = app && !parts.Contains(part.Key);
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            // the parked car stands in the lane that the tiger and he run along: it is there only where it is wanted
+            if (who.car) who.car.gameObject.SetActive(part.Key is "first" or "fine" or "button" or "car" or "sit");
             // one that breaks off does not keep the others from being looked at; there is no app then either
             try { part.Value(); } catch (Exception e) { Debug.LogException(e); Need(false, $"part {part.Key} broke off: {e.Message}"); Physics.simulationMode = calm; Player.Main = null; }
             Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
         }
+        if (who.car) who.car.gameObject.SetActive(true);
         Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
         Debug.Log("AXE " + heaviest);
         Debug.Log($"AXE checked {needs} times, {Directory.GetFiles(shots).Length} pictures");
