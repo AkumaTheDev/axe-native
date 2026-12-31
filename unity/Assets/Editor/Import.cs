@@ -57,7 +57,7 @@ public class Import : AssetPostprocessor
         t.SetTextureSettings(s);
         t.wrapMode = TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
-        t.anisoLevel = way ? 8 : 4;
+        t.anisoLevel = 4;
         t.maxTextureSize = 4096;
         t.npotScale = TextureImporterNPOTScale.None;
         t.alphaIsTransparency = false;
@@ -83,7 +83,7 @@ public class Import : AssetPostprocessor
         if (light || assetPath.EndsWith("shop_shell_floor_s.png") || assetPath.EndsWith("ware_floor_s.jpg")) t.sRGBTexture = false;
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
-        t.anisoLevel = 4;
+        t.anisoLevel = way ? 8 : 4;
         t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light && !data;
