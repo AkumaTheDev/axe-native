@@ -82,6 +82,8 @@ for L,lod in enumerate(LOD):
         m=int(z[k+'_s'][0]);f=z[k+'_f'].astype(int);v=z[k+'_pos'].astype('f8');w=z[k+'_bw'];b=z[k+'_ids'][z[k+'_bi'][np.arange(len(w)),w.argmax(1)]];tb=b[f[:,0]]
         # one of the three looks its trim can have: forged carbon, as it comes
         keep=np.array([not names[q].startswith('extra') for q in tb])
+        # its own number plate gives way to a British one (Plate.cs)
+        if mats[m]['t']=='vehicle_genericmud_car': print('plate gone',lod,{names[root(q)] for q in tb});keep[:]=False
         if mats[m]['t']=='rs5_badge_r':
             p=pieces(f,v)
             for q in np.unique(p):

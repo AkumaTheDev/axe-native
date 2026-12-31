@@ -66,6 +66,17 @@ public static partial class Build
         CarShot("36-car-signs", .3f, .55f, 3.7f, 0, .2f, 2, 34);
         CarShot("36-car-signs-back", -.3f, .75f, -3.9f, 0, .3f, -2, 34);
         CarShot("36-car-wheel", -2.3f, .1f, 2.0f, -.82f, -.06f, 1.45f, 30);
+        // its number: one that could be given out in Britain today
+        var plate = car_.GetComponent<Plate>();
+        var dice = new System.Random(7);
+        for (int i = 0; i < 500; i++) { string n = Plate.New(DateTime.Now.AddDays(i * 9), dice); if (!Plate.Good(n)) { Need(false, "a number plate reads " + n); break; } }
+        Need(Plate.Age(new DateTime(2026, 12, 31)) == 76 && Plate.Age(new DateTime(2027, 2, 1)) == 76 && Plate.Age(new DateTime(2027, 3, 1)) == 27 && Plate.Age(new DateTime(2024, 9, 1)) == 74, "the plate's half year is wrong");
+        plate.Say("SK76 RXV");
+        CarShot("36-plate-back", -.5f, .7f, -3.6f, 0, .33f, -2.3f, 30);
+        CarShot("36-plate-front", .5f, .5f, 3.7f, 0, .07f, 2.3f, 30);
+        CarShot("36-exhausts", -.9f, .1f, -3.7f, 0, 0, -2.2f, 34);
+        CarShot("36-paint", 2.2f, .9f, 1.6f, .7f, .3f, .3f, 34);
+        CarShot("36-behind", 0, 1.35f, -5.7f, 0, .4f, 0, 62);
         CarShot("36-car-far", 9, 2.4f, 13, 0, .3f, 0, 40);
         foreach (Car.Part p in Enum.GetValues(typeof(Car.Part))) car_.Move(p, 1);
         Roll(150);
@@ -114,6 +125,21 @@ public static partial class Build
             Need(all > 30, $"it does not turn at {want * 3.6f:0} km/h");
             Need(slid < 35, $"it spins in a bend at {want * 3.6f:0} km/h");
         }
+        // standing with the engine on it stands: level, and on a bank as steep as the forest's
+        foreach (float bank in new[] { 0f, 9f })
+        {
+            strip.transform.rotation = Quaternion.Euler(-bank, 0, bank * .5f);
+            Physics.SyncTransforms();
+            car_.Place(up + Vector3.up * .6f, 20); car_.motor.Start(true);
+            Car_(240, 0);
+            Vector3 lo = car_.At, hi = lo, top0 = car_.transform.up;
+            float tilt = 0;
+            Car_(180, 0, 0, false, i => { lo = Vector3.Min(lo, car_.At); hi = Vector3.Max(hi, car_.At); tilt = Mathf.Max(tilt, Vector3.Angle(car_.transform.up, top0)); });
+            Debug.Log($"AXE car: standing on a bank of {bank:0} degrees it shakes by {(hi - lo).magnitude * 1000:0.00} mm and {tilt:0.000} degrees");
+            Need((hi - lo).magnitude < .0015f && tilt < .02f, $"on a bank of {bank:0} degrees the standing car shakes by {(hi - lo).magnitude * 1000:0.0} mm, {tilt:0.00} degrees");
+        }
+        strip.transform.rotation = Quaternion.identity;
+        Physics.SyncTransforms();
         // the handbrake brings the tail round
         car_.Place(up, 0); car_.motor.Start(true);
         Car_(120, 0);

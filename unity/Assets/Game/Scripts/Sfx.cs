@@ -251,7 +251,19 @@ public static class Sfx
             {
                 Made("catch", .16f, d => { Burst(d, 0, .02f, .8f, Pass.Band, 2600); Burst(d, .045f, .05f, .6f, Pass.Band, 900); Tone(d, 210, 120, .05f, .3f, .08f); }),
                 Made("shut", .45f, d => { Tone(d, 118, 46, .12f, 1, .32f); Burst(d, 0, .09f, .9f, Pass.Low, 420); Burst(d, .012f, .03f, .35f, Pass.Band, 1900); Burst(d, .05f, .16f, .18f, Pass.Band, 300); }),
-                Made("starter", .62f, d => { for (int k = 0; k < 9; k++) { Burst(d, k * .062f, .055f, .55f, Pass.Band, 620 + k * 26); Burst(d, k * .062f, .05f, .35f, Pass.Low, 190); } }),
+                // the starter turns the engine over: a soft whirr that swells and dies down, six strokes in it, and no hard edge anywhere
+                Made("starter", .95f, d =>
+                {
+                    float low = 0, turn = 0;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate, env = Mathf.SmoothStep(0, 1, t / .16f) * Mathf.SmoothStep(0, 1, (.92f - t) / .34f), stroke = .62f + .38f * Mathf.Sin(2 * Mathf.PI * 10.5f * t);
+                        turn += (168 + 26 * Mathf.Sin(2 * Mathf.PI * 10.5f * t + .7f) + 60 * t) / Rate;
+                        low += (Random.value * 2 - 1 - low) * .07f;
+                        float w = Mathf.Sin(2 * Mathf.PI * turn) * .5f + Mathf.Sin(4 * Mathf.PI * turn + .4f) * .22f + Mathf.Sin(6 * Mathf.PI * turn) * .1f;
+                        d[i] = env * stroke * (w * .55f + low * 1.1f);
+                    }
+                }),
                 Made("bump", .5f, d => { Tone(d, 96, 38, .1f, 1, .3f); Burst(d, 0, .16f, 1, Pass.Low, 700); Burst(d, .004f, .22f, .5f, Pass.Band, 1350); Burst(d, .06f, .3f, .22f, Pass.Band, 2700); }),
             };
         }

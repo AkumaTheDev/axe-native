@@ -23,6 +23,8 @@ public class Greens : MonoBehaviour
     public Kind[] kinds;
     [System.NonSerialized] public int grass, clump, fern, dry, fir, rock, stone, weed, shroom, tree, picture;
     const int Most = 480;
+    // left out for a moment (Trial.cs)
+    public static System.Func<string, bool> Hides;
     Matrix4x4[][] at;
     int[] count;
     Camera cam;
@@ -58,6 +60,7 @@ public class Greens : MonoBehaviour
         int n = count[k];
         if (n == 0) return;
         count[k] = 0;
+        if (Hides != null && Hides(kinds[k].name)) return;
         var kind = kinds[k];
         for (int i = 0; i < kind.mesh.Length; i++)
         {

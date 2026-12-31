@@ -13,7 +13,10 @@ public class Lens : MonoBehaviour
     public Shader shader;
     public Camera eye;
     public int At { get; private set; } = First;
-    public float Fine => Steps[At];
+    public float Fine => Hold > 0 ? Hold : Steps[At];
+    // Trial.cs: a fineness it is held at, and how often each point at an edge is looked at
+    public static float Hold;
+    public static int Samples = 4;
     // what the chip took for a picture of late, and what the game itself took (ms)
     public float Chip { get; private set; }
     public float Self { get; private set; }
@@ -44,12 +47,12 @@ public class Lens : MonoBehaviour
     void Size()
     {
         int h = Mathf.RoundToInt(Screen.height * Fine / 8) * 8, w = Mathf.RoundToInt((float)Screen.width / Screen.height * h / 8) * 8;
-        if (whole && whole.width == w && whole.height == h) return;
+        if (whole && whole.width == w && whole.height == h && whole.antiAliasing == Samples) return;
         var was = whole;
         eye.targetTexture = whole = Sheet(w, h);
         if (was) { was.Release(); Destroy(was); }
     }
-    public static RenderTexture Sheet(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "world" };
+    public static RenderTexture Sheet(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = Samples, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "world" };
 
     void Update()
     {

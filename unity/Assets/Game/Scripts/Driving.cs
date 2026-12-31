@@ -159,7 +159,7 @@ public partial class Player
                 if (on >= 1) { Next(Trip.Shuts); car.Move(Car.Part.DriverDoor, 0); }
                 break;
             case Trip.Shuts:
-                if (Door_.shut || tripAt > 1.6f) { Next(Trip.Sits); car.ShutAll(); car.Driven = true; car.motor.Start(true); Sfx.Car(2, car.At); }
+                if (Door_.shut || tripAt > 1.6f) { Next(Trip.Sits); car.ShutAll(); car.Driven = true; car.motor.Start(true); Sfx.Car(2, car.At, .5f); }
                 break;
             case Trip.Sits:
                 car.Driven = true;

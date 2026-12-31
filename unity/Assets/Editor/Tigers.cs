@@ -282,6 +282,24 @@ public static partial class Build
         for (int i = 0; i < 240; i++) { Go(1); if (i > 60) for (int k = 0; k < 4; k++) { off = Mathf.Max(off, Mathf.Abs(cat.Gap(k))); slid = Mathf.Max(slid, cat.Slid(k)); } }
         Debug.Log($"AXE tiger stands: paws {off * 1000:0} mm off the ground, {slid * 1000:0} mm aside at most");
         Need(off < .018f, $"the standing tiger's paws are {off * 1000:0} mm off the ground");
+        // and its knees are still: no flicking from one picture to the next
+        {
+            Transform Bone(string n) => cat.bones.First(b => b.name == n + "_00");
+            var knees = new[] { "l_tibiaRibbon", "r_tibiaRibbon", "l_tibiaRibbonFront", "r_tibiaRibbonFront" }.Select(Bone).ToArray();
+            var a = new Vector3[4]; var b_ = new Vector3[4];
+            var flicks = new List<float>();
+            for (int i = 0; i < 300; i++)
+            {
+                Go(1);
+                float worst = 0;
+                for (int k = 0; k < 4; k++) { Vector3 p = knees[k].position; if (i > 1) worst = Mathf.Max(worst, (p - 2 * a[k] + b_[k]).magnitude); b_[k] = a[k]; a[k] = p; }
+                if (i > 1) flicks.Add(worst);
+            }
+            flicks.Sort();
+            float often = flicks[(int)(flicks.Count * .9f)], most = flicks[flicks.Count - 1];
+            Debug.Log($"AXE tiger stands: a knee flicks by {often * 1000:0.00} mm, {most * 1000:0.0} at most");
+            Need(often < .0012f, $"the standing tiger's knee flicks by {often * 1000:0.0} mm with every picture");
+        }
         Beside("92-tiger-a-side", 3, 1.1f, .2f, .6f); Beside("92-tiger-a-front", .9f, 1, 3, .6f); Beside("92-tiger-a-face", .5f, 1.1f, 2.1f, .95f, 26);
 
         // on and off, from each side and from behind and before it

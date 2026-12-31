@@ -29,6 +29,9 @@ public class Speed : MonoBehaviour
         path = Folder + "/" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt";
         Write($"build {Application.version}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height} at {Screen.currentResolution.refreshRateRatio.value:0} Hz, {SystemInfo.systemMemorySize} MB\n");
         swept = GC.CollectionCount(0);
+        if (PlayerPrefs.GetString("trial", "") == Application.version) return;
+        var t = gameObject.AddComponent<Trial>();
+        t.player = player; t.lens = lens; t.write = s => System.Threading.Tasks.Task.Run(() => Write(s));
     }
 
     void Update()

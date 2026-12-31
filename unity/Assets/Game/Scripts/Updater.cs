@@ -117,10 +117,23 @@ public class Updater : MonoBehaviour
         for (; ; )
         {
             string state = tool.GetStatic<string>("state");
-            if (state.StartsWith("failed")) { Debug.LogError("AXE update " + state); Label = "NOT INSTALLED, TAP TO TRY AGAIN"; yield break; }
+            if (state.StartsWith("failed")) { Debug.LogError("AXE update " + state); Label = Why(state); yield break; }
             Label = state == "asking" ? "TAP UPDATE" : "INSTALLING, THEN OPEN THE GAME AGAIN";
             yield return new WaitForSecondsRealtime(.25f);
         }
+    }
+
+    // what Android says about it, in plain words
+    static string Why(string state)
+    {
+        string s = state.ToUpperInvariant();
+        if (s.Contains("STORAGE") || s.Contains("SPACE") || s.Contains("ENOSPC")) return "PHONE IS FULL: FREE 1 GB, THEN TAP";
+        if (s.Contains("ABORTED")) return "NOT INSTALLED, TAP TO TRY AGAIN";
+        int at = s.IndexOf("INSTALL_FAILED_", System.StringComparison.Ordinal);
+        string code = at >= 0 ? s.Substring(at + 15) : s.Length > 8 ? s.Substring(7) : "";
+        int end = code.IndexOfAny(new[] { ':', '\n', '(' });
+        code = (end > 0 ? code.Substring(0, end) : code).Replace('_', ' ').Trim();
+        return "NOT INSTALLED: " + (code.Length > 26 ? code.Substring(0, 26) : code);
     }
 
     // an unusual phone: its browser does the rest

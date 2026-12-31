@@ -72,8 +72,9 @@ public class Tyre
             // once it slides it bends no further
             if (b > .5f) { bent *= .5f / b; b = .5f; }
             Vector2 p = b > 1e-6f ? bent / (b * Length) * (k * most) : Vector2.zero;
-            // it dampens its own shaking when it hardly rolls
-            p += Vector2.ClampMagnitude(slip * (load * .06f), most * .25f) * Mathf.Clamp01(1 - rolls / 4);
+            // it dampens its own shaking when it hardly rolls, and most of all when it stands: with less the whole car swung on its tyres and
+            // did not stop (61 mm after six seconds, tried out by itself)
+            p += Vector2.ClampMagnitude(slip * (load * Mathf.Lerp(1.2f, .06f, rolls / 1.2f)), most * .25f) * Mathf.Clamp01(1 - rolls / 4);
             p = Vector2.ClampMagnitude(p, most);
             sum += p;
             spin += (drive - p.x * round) / inertia * h;

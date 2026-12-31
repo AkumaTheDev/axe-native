@@ -14,12 +14,15 @@ public class CarVoice : MonoBehaviour
     // set by the game, read by the sound's own thread
     volatile float revs, gas, loud, inside;
     volatile int popWant = -1;
+    volatile float shiftWant;
     float popLoud;
     double phase;
     int rate = 48000;
     readonly int[] now = new int[6], then = new int[6];
     float gasNow, loudNow, low, popAt;
     int popIs = -1;
+    // the change of gear: how long ago (s), how hard, and the thud of the box itself
+    float shiftAt = 9, shiftHard, thud, thudLow;
     uint dice = 7;
 
     void Awake() { rate = AudioSettings.outputSampleRate; }
@@ -49,6 +52,8 @@ public class CarVoice : MonoBehaviour
 
     // revs: turns a minute; gas 0..1; loud 0..1 by how far off one is; inside: 1 when heard from the driver's seat
     public void Say(float revs, float gas, float loud, float inside) { this.revs = revs; this.gas = gas; this.loud = loud; this.inside = inside; }
+    // the next gear goes in; hard: 0 at a stroll .. 1 under full gas
+    public void Shift(float hard) { shiftWant = Mathf.Max(.05f, hard); }
     public void Pop(int which, float loud) { popLoud = loud; popWant = which; }
 
     // the recorded turn nearest to these turns a second, and now and then one of its neighbours, so that a steady engine does not buzz
@@ -72,11 +77,13 @@ public class CarVoice : MonoBehaviour
         float r = revs, hz = Mathf.Max(r, 300) / 120, step = 1f / rate, wantLoud = r < 200 ? 0 : loud, wantGas = gas;
         // under the slowest recorded turns of the pulled engine it idles
         float idle = Mathf.Clamp01((1250 - r) / 350);
+        if (shiftWant > 0) { shiftHard = shiftWant; shiftWant = 0; shiftAt = 0; thud = 0; }
         if (popWant >= 0) { popIs = popWant; popWant = -1; popAt = 0; }
         for (int i = 0; i < n; i++)
         {
             gasNow += (wantGas - gasNow) * .0009f;
-            loudNow += (wantLoud - loudNow) * .0006f;
+            // it swells when it is started, and does not come in at a stroke
+            loudNow += (wantLoud - loudNow) * (wantLoud > loudNow ? .00005f : .00025f);
             phase += hz * step;
             if (phase >= 1)
             {
@@ -103,6 +110,21 @@ public class CarVoice : MonoBehaviour
                 var x = pops[popIs];
                 int q = (int)popAt;
                 if (q + 1 < x.Length) { s += (x[q] + (x[q + 1] - x[q]) * (popAt - q)) * popLoud; popAt += popRate[popIs] * step; } else popIs = -1;
+            }
+            if (shiftAt < .5f)
+            {
+                // the gas is cut for the blink the box needs, and bites again; under it the knock of the gears going in
+                float cut = shiftAt < .02f ? shiftAt / .02f : shiftAt < .085f ? 1 : Mathf.Clamp01(1 - (shiftAt - .085f) / .06f), bite = Mathf.Exp(-(shiftAt - .1f) * (shiftAt - .1f) * 900);
+                s *= 1 - cut * (.45f + .4f * shiftHard) + bite * .35f * shiftHard;
+                float k = shiftAt - .045f;
+                if (k > 0)
+                {
+                    dice = dice * 1664525 + 1013904223;
+                    thudLow += (((dice >> 16) / 32768f - 1) - thudLow) * .11f;
+                    float rise = Mathf.Min(1, k / .004f);
+                    s += rise * (Mathf.Sin(2 * Mathf.PI * (74 * k + 1.5f * (1 - Mathf.Exp(-k * 30)))) * Mathf.Exp(-k * 24) * (.16f + .3f * shiftHard) + thudLow * Mathf.Exp(-k * 55) * (.25f + .45f * shiftHard));
+                }
+                shiftAt += step;
             }
             s *= loudNow;
             // from inside the high tones stay outside

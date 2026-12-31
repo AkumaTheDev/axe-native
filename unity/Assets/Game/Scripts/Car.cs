@@ -43,7 +43,7 @@ public partial class Car : MonoBehaviour
     [System.NonSerialized] public float ToHim;
     Vector3 wheelAt;
     float wantSteer, wantGo, still, wheelTurn;
-    bool wantHand;
+    bool wantHand, holds;
     public int Standing { get; private set; }
 
     public void Setup()
@@ -117,7 +117,9 @@ public partial class Car : MonoBehaviour
         Pull = Vector3.Lerp(Pull, Vector3.ClampMagnitude(felt, 14), Ik.Ease(.12f, dt));
 
         // the pedals
-        HandOn = wantHand;
+        // come to a stand with no foot on anything it holds itself, as the real one does (Audi hold assist), until the gas is touched
+        holds = Driven && Mathf.Abs(wantGo) < .05f && (holds ? fast < 1.5f : fast < .35f);
+        HandOn = wantHand || holds;
         bool on = motor.On && !motor.Starting;
         if (wantGo > .05f && motor.Back && ahead > -1.2f) motor.Reverse(false);
         if (wantGo < -.05f && !motor.Back && ahead < .6f && on) motor.Reverse(true);
@@ -158,7 +160,7 @@ public partial class Car : MonoBehaviour
         // it takes some of the gas away when the wheels only dig
         float held = HandOn ? 1 : Mathf.Lerp(1, .25f, Mathf.InverseLerp(2.2f, 7, slips));
         float drive = motor.Step(Gas * held, spin, slips > 5, dt);
-        if (HandOn && fast < 1 && !Driven) drive = 0;
+        if (HandOn && fast < 1 && !Driven || holds) drive = 0;
         float heavier = Motor.Weight * motor.Ratio * motor.Ratio / 4 * (motor.On && !motor.Changing ? .5f : .05f);
 
         float apart = tyres[0].spin - tyres[1].spin, behind = tyres[2].spin - tyres[3].spin;
@@ -171,6 +173,7 @@ public partial class Car : MonoBehaviour
             // rolling, a wheel is never braked harder than its rubber can hold, so it does not lock and still steers
             if (fast > 3 && t.Grounded) stop = Mathf.Min(stop, Mathf.Max(.02f, mu * t.load * Round * (Mathf.Abs(t.spin * Round) < Mathf.Abs(ahead) * .8f ? .5f : 1.0f)));
             if (HandOn && i > 1) stop += Hand * .5f;
+            if (holds) stop += Brakes * .2f;
             Vector3 at = t.Grounded ? t.hit.point : transform.TransformPoint(t.at), way = Quaternion.AngleAxis(t.turn, up) * transform.forward;
             Vector3 there = body.GetPointVelocity(at);
             if (t.Grounded && t.hit.rigidbody) there -= t.hit.rigidbody.GetPointVelocity(at);

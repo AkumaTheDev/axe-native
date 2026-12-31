@@ -30,7 +30,7 @@ public class Motor
         return Mathf.Lerp(1, .74f, (x - 6.4f) / 1.9f);
     }
 
-    public void Start(bool on) { if (on == On) return; On = on; starts = on ? .9f : 0; gear = 1; if (!on) Pull = 0; }
+    public void Start(bool on) { if (on == On) return; On = on; starts = on ? 1.15f : 0; gear = 1; if (!on) Pull = 0; }
     public bool Starting => On && starts > 0;
     public void Reverse(bool back) { gear = back ? 0 : Mathf.Max(1, gear); }
 
@@ -39,7 +39,7 @@ public class Motor
     {
         Changed = Mathf.MoveTowards(Changed, 0, dt * 6);
         if (!On) { Revs = Mathf.MoveTowards(Revs, 0, dt * 2600); return Pull = 0; }
-        if (starts > 0) { starts -= dt; Revs = starts > .35f ? 260 : Mathf.Lerp(1650, Idle, 1 - starts / .35f); return Pull = 0; }
+        if (starts > 0) { starts -= dt; Revs = starts > .55f ? 0 : starts > .35f ? Mathf.Lerp(1500, 420, (starts - .35f) / .2f) : Mathf.Lerp(1500, Idle, 1 - starts / .35f); return Pull = 0; }
         float wheels = Mathf.Abs(spin * Ratio) * 60 / (2 * Mathf.PI);
         // from a stand the clutch slips until the wheels have caught up
         float want = Mathf.Max(wheels, Mathf.Lerp(Idle, Launch, gas));
@@ -59,6 +59,8 @@ public class Motor
         Pull = gas * full - (1 - gas) * brake * Mathf.Sign(spin * Ratio);
         return Pull * Ratio * .93f;
     }
-    void To(int g) { gear = g; changing = Change; held = 0; Changed = 1; }
+    void To(int g) { gear = g; changing = Change; held = 0; Changed = 1; Changes++; }
+    // how often it has changed gear
+    public int Changes { get; private set; }
     public void Rest() { gear = 1; changing = 0; Revs = On ? Idle : 0; }
 }

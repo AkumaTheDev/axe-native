@@ -42,6 +42,14 @@ public static partial class Build
         return mats[key] = m;
     }
 
+    static Material PlateMat()
+    {
+        if (mats.TryGetValue("plate", out var m) && m) return m;
+        m = new Material(Load<Shader>("Shaders/Plate.shader")) { name = "plate" };
+        AssetDatabase.CreateAsset(m, Out + "plate.mat");
+        return mats["plate"] = m;
+    }
+
     // on open ground in his sight, the driver's side towards him, and room in front of it
     static void MakeCar(Player p)
     {
@@ -161,9 +169,28 @@ public static partial class Build
                 q.receiveShadows = false;
             }
         }
-        car.shell = lods.SelectMany(x => x).ToArray();
+        // its number plates: behind on the boot, in front on the grille (the places are measured on the model)
+        var plates = root.AddComponent<Plate>();
+        Renderer Plated(string name, Transform on, Vector3 p, Quaternion turn)
+        {
+            var o = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            UnityEngine.Object.DestroyImmediate(o.GetComponent<Collider>());
+            o.name = name; o.layer = 2;
+            o.transform.SetParent(on, false);
+            o.transform.SetPositionAndRotation(frame.TransformPoint(p), frame.rotation * turn);
+            o.transform.localScale = new Vector3(.520f, .111f, 1);
+            var r = o.GetComponent<MeshRenderer>();
+            r.sharedMaterial = PlateMat();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            foreach (var l in lods.Take(3)) l.Add(r);
+            return r;
+        }
+        plates.back = Plated("plate_back", at_["boot"], new Vector3(0, .335f, -2.372f), Quaternion.Euler(15.5f, 0, 0));
+        plates.front = Plated("plate_front", at_["body"], new Vector3(0, .068f, 2.408f), Quaternion.Euler(0, 180, 0));
+        // (what the lamps are told goes to all but the plates, which have their own picture)
+        car.shell = lods.SelectMany(x => x).Where(r => !r.name.StartsWith("plate_")).ToArray();
         var group = root.AddComponent<LODGroup>();
-        group.SetLODs(new[] { new LOD(.70f, lods[0].ToArray()), new LOD(.20f, lods[1].ToArray()), new LOD(.075f, lods[2].ToArray()), new LOD(.006f, lods[3].ToArray()) });
+        group.SetLODs(new[] { new LOD(.17f, lods[0].ToArray()), new LOD(.09f, lods[1].ToArray()), new LOD(.04f, lods[2].ToArray()), new LOD(.006f, lods[3].ToArray()) });
         group.RecalculateBounds();
         group.localReferencePoint = Vector3.up * .5f;
         group.size = 2;

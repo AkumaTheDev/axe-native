@@ -367,7 +367,8 @@ public class Tiger : MonoBehaviour
     // each paw on the ground that is really there
     void Paws(float dt)
     {
-        float need = 0, on = 1 - Ik.Smooth(air);
+        // how much lower the hips must come for the leg that needs it most; below nothing: how much higher they could go
+        float need = -9, on = 1 - Ik.Smooth(air);
         bool one = false;
         foreach (var l in leg) one |= l.step < 1;
         for (int i = 0; i < 4; i++)
@@ -387,7 +388,7 @@ public class Tiger : MonoBehaviour
             Vector3 spot;
             if (l.step < 1)
             {
-                l.step = Mathf.Min(1, l.step + dt / .24f);
+                l.step = Mathf.Min(1, l.step + dt / .42f);
                 l.at = Vector3.Lerp(l.from, flat, Ik.Smooth(l.step));
                 lift += Mathf.Sin(l.step * Mathf.PI) * .045f * Big;
                 spot = l.at;
@@ -402,14 +403,16 @@ public class Tiger : MonoBehaviour
             Vector3 ankle = want + tilt * (l.ankle.position - toe), knee = l.knee.position - (l.hip.position + l.ankle.position) / 2;
             Quaternion turn = tilt * l.ankle.rotation;
             float leg_ = Vector3.Distance(l.hip.position, l.knee.position) + Vector3.Distance(l.knee.position, l.ankle.position);
-            if (l.held) need = Mathf.Max(need, Vector3.Distance(l.hip.position, ankle) - leg_ * .985f);
+            if (l.held) need = Mathf.Max(need, Vector3.Distance(l.hip.position, ankle) - leg_ * .975f);
             Ik.TwoBone(l.hip, l.knee, l.ankle, ankle, knee);
             l.ankle.rotation = turn;
             if (l.held) l.slid = new Vector2(l.toe.position.x - l.at.x, l.toe.position.z - l.at.z).magnitude;
             l.gap = l.toe.position.y - (g.point.y + g.normal.y * l.rest) - lift * on;
         }
         // a leg too short for its hole takes the body down
-        drop += (Mathf.Clamp(drop + need, 0, .17f * Big) * (need > 0 ? 1 : .0f) - drop) * Ik.Ease(need > 0 ? .05f : .35f, dt);
+        // (it settles at one height: let up as soon as no leg was short it went up and down with every picture, and a nearly straight knee
+        // flicks to and fro by centimetres for that)
+        drop += (Mathf.Clamp(drop + need, 0, .17f * Big) - drop) * Ik.Ease(Speed < .1f ? .12f : need > 0 ? .05f : .35f, dt);
     }
     public float Slid(int i) => leg[i].slid;
     public float Gap(int i) => leg[i].gap;
