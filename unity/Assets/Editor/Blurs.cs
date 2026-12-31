@@ -138,23 +138,23 @@ public static partial class Build
         QualitySettings.lodBias = bias;
         UnityEngine.Object.DestroyImmediate(p);
         tree.gameObject.SetActive(true);
-        // how much of it is in both, how light the one is to the other, and how far apart they are to the eye (of 255)
+        // how much of it is in both, how light the one is to the other, and how far apart they are, as a share of how much the tree stands out
         (float share, float light, float apart) Like(Color32[] x, Color32[] y, Color32[] no, int least)
         {
-            int two = 0, one = 0;
-            long lx = 0, ly = 0, gap = 0;
+            int two = 0, one = 0, own = 0;
+            long lx = 0, ly = 0, gap = 0, stands = 0;
             int Gap(Color32 u, Color32 v) => Mathf.Abs(u.r - v.r) + Mathf.Abs(u.g - v.g) + Mathf.Abs(u.b - v.b);
             bool On(Color32 u, Color32 v) => Gap(u, v) > least;
-            for (int i = 0; i < x.Length; i++) { bool g1 = On(x[i], no[i]), g2 = On(y[i], no[i]); if (g1 || g2) { one++; gap += Gap(x[i], y[i]); } if (g1 && g2) { two++; lx += x[i].r + x[i].g + x[i].b; ly += y[i].r + y[i].g + y[i].b; } }
-            return (two / (float)Mathf.Max(1, one), ly / (float)Mathf.Max(1, lx), gap / 3f / Mathf.Max(1, one));
+            for (int i = 0; i < x.Length; i++) { bool g1 = On(x[i], no[i]), g2 = On(y[i], no[i]); if (g1) { own++; stands += Gap(x[i], no[i]); } if (g1 || g2) { one++; gap += Gap(x[i], y[i]); } if (g1 && g2) { two++; lx += x[i].r + x[i].g + x[i].b; ly += y[i].r + y[i].g + y[i].b; } }
+            return (two / (float)Mathf.Max(1, one), ly / (float)Mathf.Max(1, lx), gap / (float)Mathf.Max(1, one) / Mathf.Max(1, stands / (float)Mathf.Max(1, own)));
         }
         foreach (var o in others) o.SetActive(true);
         var (same, tone, _) = Like(a, b, none, 40);
         // (in the mist out there it stands out much less)
         var (away, dim, apart) = Like(real, flat, empty, 12);
-        Debug.Log($"AXE tree {tree.name}: near and further off {same * 100:0} % the same, light {tone:0.00}; it and its picture {away * 100:0} %, light {dim:0.00}, {apart:0.0} of 255 apart");
+        Debug.Log($"AXE tree {tree.name}: near and further off {same * 100:0} % the same, light {tone:0.00}; it and its picture {away * 100:0} %, light {dim:0.00}, {apart * 100:0} % apart of what it stands out by");
         Need(same > .72f, $"a tree changes its shape when he comes near (only {same * 100:0} % stay)");
-        // (measured: 5.3 to 6.6 for each colour, by which of the four trees it is, most of it boughs seen from up to 45 degrees beside; the tree itself stands out of the mist by 9)
-        Need(away > .5f && dim > .96f && dim < 1.04f && apart < 7.5f, $"a tree far away is not like its picture ({away * 100:0} %, light {dim:0.00}, {apart:0.0} apart)");
+        // (measured: 46 to 49 % for all four trees and before any background; in plain colour it went from 5 to 11 with what stood behind)
+        Need(away > .5f && dim > .96f && dim < 1.04f && apart < .55f, $"a tree far away is not like its picture ({away * 100:0} %, light {dim:0.00}, {apart * 100:0} % apart)");
     }
 }

@@ -193,10 +193,15 @@ public static partial class Build
         Play(10);
     }
 
+    // all that can keep him from getting on
+    static string Bars() => $"seat {who.seat}, trip {who.trip}, laden {who.Laden}, down {who.Down}, holds {him.moves.Holds}, he flies {him.flight.Airborne}, throws {him.moves.ThrowStage}, near {cat.Near(him.moves.At)}, "
+        + $"it flies {cat.Airborne}, stage {him.moves.Stage}, he at {him.moves.At}, it at {cat.At}, ground {H(him.moves.At.x, him.moves.At.z):0.00}";
+
     // on his way to its side and up, step by step as Player does it
     static int Climb(Action<int> each = null)
     {
-        Need(who.GetOn(), "he cannot get on the tiger");
+        string bars = Bars();
+        Need(who.GetOn(), "he cannot get on the tiger: " + bars);
         int n = 0;
         for (; n < 240 && who.seat != Player.Seat.Sits && who.seat != Player.Seat.None; n++)
         {

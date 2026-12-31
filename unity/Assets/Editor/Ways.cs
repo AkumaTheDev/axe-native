@@ -167,6 +167,11 @@ public static partial class Build
         World.Main.Fill(home, him.moves);
         car_.Place(home, yaw);
         Roll(60);
+        // out of the car and on to the tiger
+        cat = who.tiger;
+        cat.Setup();
+        var (lane, along) = Lane(33, 1.6f);
+        for (int i = 0; i < 2; i++) { Set(lane, along, new Vector3(-1.5f, 0, .3f), 60); Debug.Log($"AXE after the road, {i}: {(who.Mountable ? "he can get on" : "he cannot get on")}: {Bars()}"); Play(60); }
         Physics.simulationMode = mode;
         Player.Main = null;
     }
