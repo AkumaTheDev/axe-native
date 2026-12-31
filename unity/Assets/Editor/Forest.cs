@@ -78,6 +78,7 @@ public static partial class Build
             var m = all[i] = new Mesh { name = name, indexFormat = one.Sum(c => c.mesh.vertexCount) > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             m.CombineMeshes(one, true, true);
             m.RecalculateBounds();
+            MeshLodUtility.GenerateMeshLods(m, 3);
             AssetDatabase.CreateAsset(m, $"{Out}{name}_{i}.asset");
         }
         return all;
@@ -109,6 +110,7 @@ public static partial class Build
         for (int i = 0; i < 3; i++) { var k = kinds[kinds.Count - 6 + i]; k.swap = 5; k.low = kinds.Count - 3 + i; }
         Add(34, false, "shroom_0", "shroom_1", "shroom_2", "shroom_3", "shroom_4");
         Add(999, false, "tree0_far", "tree1_far", "tree2_far", "tree3_far");
+        Finesse(kinds);
         kinds.AddRange(Pictures());
         foreach (var k in kinds) k.throws = k.name.StartsWith("fern") ? 13 : k.name.StartsWith("weed") ? 17 : k.name.StartsWith("rock_moss_set_02") ? 15 : 34;
         Debug.Log("AXE plants: " + string.Join(", ", kinds.Select(k => $"{k.name} {k.mesh.Sum(m => (int)m.GetIndexCount(0) / 3)}")));

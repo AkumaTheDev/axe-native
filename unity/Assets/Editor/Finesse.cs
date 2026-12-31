@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+// Lighter versions of what grows, for farther off. Each is photographed beside the real one from nearer and nearer, as large as a phone shows
+// it, and is used only from where the two differ no more than one picture does from itself moved by half a point.
+public static partial class Build
+{
+    // points across a metre that is a metre away: 1200 lines high, a view of 52 degrees
+    const float Points = 1200 / (2 * .4877f);
+    static readonly float[] Away = { 3, 4.5f, 6.5f, 9, 12.5f, 17, 23, 31, 42 };
+
+    static void Finesse(IEnumerable<Greens.Kind> kinds)
+    {
+        bool fog = RenderSettings.fog;
+        RenderSettings.fog = false;
+        var shadows = QualitySettings.shadows;
+        QualitySettings.shadows = ShadowQuality.Disable;
+        var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
+        cam.orthographic = true;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(.42f, .45f, .40f);
+        cam.cullingMask = 1 << 30;
+        cam.nearClipPlane = .1f; cam.farClipPlane = 80;
+        cam.allowHDR = false;
+        foreach (var k in kinds)
+        {
+            var o = new GameObject("t") { layer = 30 };
+            var rs = new List<MeshRenderer>();
+            Bounds b = default;
+            for (int i = 0; i < k.mesh.Length; i++)
+            {
+                var p = new GameObject("p", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 30 };
+                p.transform.SetParent(o.transform, false);
+                p.GetComponent<MeshFilter>().sharedMesh = k.mesh[i];
+                var r = p.GetComponent<MeshRenderer>();
+                r.sharedMaterial = k.mat[i];
+                rs.Add(r);
+                if (i == 0) b = r.bounds; else b.Encapsulate(r.bounds);
+            }
+            int levels = Mathf.Min(3, k.mesh.Max(m => m.lodCount) - 1);
+            var from = new List<float>();
+            string says = "";
+            float half = b.extents.magnitude * 1.05f;
+            Color32[] Take(float away, int level, float turn, float moved)
+            {
+                foreach (var r in rs) r.forceMeshLod = Mathf.Min(level, r.GetComponent<MeshFilter>().sharedMesh.lodCount - 1);
+                int n = Mathf.Clamp(Mathf.CeilToInt(half * 2 * Points / away), 8, 900);
+                Quaternion q = Quaternion.Euler(12, turn, 0);
+                cam.transform.SetPositionAndRotation(b.center - q * Vector3.forward * 40 + q * Vector3.right * (moved * away / Points), q);
+                cam.orthographicSize = n * away / Points / 2; cam.aspect = 1;
+                var rt = RenderTexture.GetTemporary(n, n, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 2);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                var t = new Texture2D(n, n, TextureFormat.RGB24, false);
+                t.ReadPixels(new Rect(0, 0, n, n), 0, 0);
+                cam.targetTexture = null; RenderTexture.active = null;
+                RenderTexture.ReleaseTemporary(rt);
+                var c = t.GetPixels32();
+                Object.DestroyImmediate(t);
+                return c;
+            }
+            float Off(Color32[] x, Color32[] y) { double s = 0; for (int i = 0; i < x.Length; i++) { int d = x[i].g - y[i].g, e = x[i].r - y[i].r; s += d * d + e * e; } return Mathf.Sqrt((float)(s / x.Length)); }
+            for (int l = 1; l <= levels; l++)
+            {
+                float good = 0;
+                for (int a = Away.Length - 1; a >= 0; a--)
+                {
+                    if (from.Count > 0 && Away[a] < from[from.Count - 1]) break;
+                    if (Away[a] > k.far * 1.4f) continue;
+                    bool same = true;
+                    float worst = 0;
+                    foreach (float turn in new[] { 20f, 140f, 260f })
+                    {
+                        var real = Take(Away[a], 0, turn, 0);
+                        float d = Off(real, Take(Away[a], l, turn, 0)), still = Off(real, Take(Away[a], 0, turn, .5f));
+                        worst = Mathf.Max(worst, d / Mathf.Max(still, .01f));
+                        if (d > still) { same = false; break; }
+                    }
+                    if (!same) { says += $" (at {Away[a]} m {worst:0.0})"; break; }
+                    good = Away[a];
+                }
+                if (good == 0) break;
+                from.Add(good);
+                says += $" {k.mesh.Sum(m => Greens.Count(m, l))} from {good} m";
+            }
+            k.from = from.ToArray();
+            Debug.Log($"AXE finesse {k.name}: {k.mesh.Sum(m => Greens.Count(m, 0))} triangles,{(says == "" ? " always" : says)}");
+            Object.DestroyImmediate(o);
+        }
+        Object.DestroyImmediate(cam.gameObject);
+        RenderSettings.fog = fog;
+        QualitySettings.shadows = shadows;
+    }
+}

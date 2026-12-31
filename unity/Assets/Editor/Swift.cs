@@ -79,17 +79,42 @@ public static partial class Build
         // the car at its four finenesses, as large as on the phone
         if (!Ready()) return;
         var g = car_.GetComponent<LODGroup>();
-        for (int l = 0; l < 3; l++)
+        Debug.Log($"AXE speed: the car is {(car_.gameObject.activeInHierarchy ? "there" : "put away")}, {car_.shell.Count(r => r.enabled)} of {car_.shell.Length} pieces on, {g.GetLODs().Length} finenesses, drawn on layer {car_.shell[0].gameObject.layer}, seen by {eye.cullingMask:x}");
+        car_.gameObject.SetActive(true);
+        // how much each fineness differs from the finest where the car is, beside how much the finest differs from itself moved by half a point
+        const int w = 1600, h = 720;
+        foreach (var (name, x, y, z, fov) in new[] { ("drive", 0f, 1.9f, -6.2f, 52f), ("near", 1.5f, 1.4f, -3.6f, 52f), ("side", 4.2f, 1.1f, 1.2f, 52f), ("far", 3f, 1.8f, -11f, 52f) })
         {
-            g.ForceLOD(l);
-            CarShot("90-car-drive-" + l, 0, 1.9f, -6.2f, 0, .5f, 2, 52, 1600, 720);
-            CarShot("90-car-side-" + l, 4.2f, 1.1f, 1.2f, 0, .1f, 0, 52, 1600, 720);
+            Color32[] Take(string file, float moved)
+            {
+                eye.fieldOfView = fov;
+                eye.transform.position = By(x, y, z); eye.transform.LookAt(By(0, .1f, 0));
+                eye.transform.Rotate(0, moved * fov / h, 0);
+                var t = Photo(w, h);
+                if (file != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, file + ".jpg"), t.EncodeToJPG(93));
+                var c = t.GetPixels32(); UnityEngine.Object.DestroyImmediate(t); return c;
+            }
+            foreach (var r in car_.shell) r.enabled = false;
+            var none = Take(null, 0);
+            foreach (var r in car_.shell) r.enabled = true;
+            g.ForceLOD(0);
+            var real = Take($"90-car-{name}-0", 0); var moved_ = Take(null, .5f);
+            float Off(Color32[] a, Color32[] b)
+            {
+                double s = 0; int n = 0;
+                for (int i = 0; i < a.Length; i++) if (Mathf.Abs(real[i].g - none[i].g) + Mathf.Abs(real[i].r - none[i].r) > 12) { n++; int d = a[i].g - b[i].g, e = a[i].r - b[i].r; s += d * d + e * e; }
+                return Mathf.Sqrt((float)(s / Mathf.Max(1, n)));
+            }
+            string says = "";
+            for (int l = 1; l < 3; l++) { g.ForceLOD(l); says += $", number {l} by {Off(real, Take($"90-car-{name}-{l}", 0)):0.0}"; }
+            Debug.Log($"AXE speed: the car seen {name}: half a point moved it differs by {Off(real, moved_):0.0}{says}");
         }
         g.ForceLOD(-1);
         Rush.Goes(him, car_);
-        int tris = Rush.Along.Sum(r => r.GetComponent<MeshFilter>() ? (int)Enumerable.Range(0, r.GetComponent<MeshFilter>().sharedMesh.subMeshCount).Sum(i => (long)r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(i)) / 3 : 0);
+        int tris = 0;
+        foreach (var r in Rush.Along) if (r.transform.IsChildOf(car_.transform)) { var m = r.GetComponent<MeshFilter>().sharedMesh; for (int i = 0; i < m.subMeshCount; i++) tris += (int)m.GetIndexCount(i) / 3; }
         Debug.Log($"AXE speed: the blur draws {tris} triangles of the car");
-        Need(tris > 10000 && tris < 60000, $"the blur draws {tris} triangles of the car");
+        Need(tris > 10000 && tris < 40000, $"the blur draws {tris} triangles of the car");
         Rush.Along.Clear();
     }
 }

@@ -17,6 +17,9 @@ public class Greens : MonoBehaviour
         // drawn up to here; past `swap` as the plainer kind `low`
         public float far = 24, swap;
         public int low = -1;
+        // from how far off (m, for one of its own size) each of its lighter versions cannot be told from it: measured in pictures as fine as a
+        // phone's (Editor/Finesse.cs)
+        public float[] from = new float[0];
         // how big it is round its foot
         public float round = 1;
     }
@@ -27,7 +30,8 @@ public class Greens : MonoBehaviour
     const int Most = 480;
     // left out for a moment (Trial.cs)
     public static System.Func<string, bool> Hides;
-    // two heaps of each: those near enough for their shadow to be seen, and the rest
+    // two heaps of each: those near enough for their shadow to be seen, and the rest; and those once more for each lighter version
+    const int Levels = 4;
     Matrix4x4[][] at;
     int[] count;
     Camera cam;
@@ -43,10 +47,10 @@ public class Greens : MonoBehaviour
         int Of(string n) { int i = System.Array.FindIndex(kinds, k => k.name == n); if (i < 0) throw new System.Exception("nothing called " + n); return i; }
         grass = Of("grass_0"); clump = Of("clump_0"); fern = Of("fern_02_0"); dry = Of("dry_0"); fir = Of("fir_a"); rock = Of("rock_moss_set_01_0"); stone = Of("rock_moss_set_02_0");
         weed = Of("weed_a_near"); shroom = Of("shroom_0"); tree = Of("tree0_far"); picture = Of("picture0");
-        at = new Matrix4x4[kinds.Length * 2][];
-        for (int i = 0; i < at.Length; i++) at[i] = new Matrix4x4[Most];
-        count = new int[kinds.Length * 2];
-        each = new int[kinds.Length * 2];
+        at = new Matrix4x4[kinds.Length * 2 * Levels][];
+        for (int i = 0; i < at.Length; i++) if (i < kinds.Length * 2 || i / (kinds.Length * 2) <= kinds[i % kinds.Length].from.Length) at[i] = new Matrix4x4[Most];
+        count = new int[at.Length];
+        each = new int[at.Length];
     }
 
     public void Begin(Camera c)
@@ -64,20 +68,22 @@ public class Greens : MonoBehaviour
     }
     void Flush(int heap)
     {
-        int n = count[heap], k = heap % kinds.Length;
+        int n = count[heap], k = heap % kinds.Length, level = heap / (kinds.Length * 2);
+        bool casts = heap / kinds.Length % 2 == 0;
         if (n == 0) return;
         count[heap] = 0;
         if (Hides != null && Hides(kinds[k].name)) return;
         var kind = kinds[k];
         for (int i = 0; i < kind.mesh.Length; i++)
         {
-            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, shadowCastingMode = kind.shadow && heap == k ? ShadowCastingMode.On : ShadowCastingMode.Off };
+            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, forceMeshLod = Mathf.Min(level, kind.mesh[i].lodCount - 1), shadowCastingMode = kind.shadow && casts ? ShadowCastingMode.On : ShadowCastingMode.Off };
             Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[heap], n);
-            int t = (int)kind.mesh[i].GetIndexCount(0) / 3 * n;
+            int t = Count(kind.mesh[i], level) * n;
             Tris += t; each[heap] += t;
         }
         Drawn += n;
     }
+    public static int Count(Mesh m, int level) => m.lodCount < 2 ? (int)m.GetIndexCount(0) / 3 : (int)m.GetLod(0, Mathf.Min(level, m.lodCount - 1)).indexCount / 3;
     public void End() { for (int k = 0; k < count.Length; k++) Flush(k); }
 
     static bool Sees(Plane[] view, Vector3 p, float r)
@@ -99,7 +105,15 @@ public class Greens : MonoBehaviour
             if (!Sees(view, new Vector3(it.m.m03, it.m.m13 + k.round * .5f, it.m.m23), k.shadow && d < 400 ? k.round + 2.5f : k.round)) continue;
             int as_ = k.low >= 0 && d > k.swap * k.swap ? k.low : it.kind;
             float throws = k.throws + k.round;
-            Put(k.shadow && d > throws * throws ? as_ + kinds.Length : as_, it.m);
+            var use = kinds[as_];
+            int level = 0;
+            if (use.from.Length > 0)
+            {
+                // a larger one keeps its fineness farther off; and no two change at just the same distance
+                float big = it.m.m00 * it.m.m00 + it.m.m10 * it.m.m10 + it.m.m20 * it.m.m20, odd = Mathf.Repeat(it.m.m03 * 7.3f + it.m.m23 * 3.7f, 1) * .3f + 1;
+                while (level < use.from.Length && d > use.from[level] * use.from[level] * big * odd) level++;
+            }
+            Put(level * kinds.Length * 2 + (k.shadow && d > throws * throws ? as_ + kinds.Length : as_), it.m);
         }
     }
     public void Tree(int kind, in Matrix4x4 m, Plane[] view) { if (Sees(view, new Vector3(m.m03, m.m13 + 6, m.m23), 8)) Put(tree + kind, m); }
