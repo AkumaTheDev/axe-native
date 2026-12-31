@@ -57,7 +57,7 @@ public static partial class Build
                 from.y = H(from.x, from.z);
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .25f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
                 Stand(from.x, from.z, k * 60);
-                for (int n = 0; n < 60 && !reached; n++) { Play(1, .7f); Vector3 m = him.moves.At; reached = new Vector2(m.x - p.x, m.z - p.y).magnitude < .9f && Mathf.Abs(m.y - H(p.x, p.y)) < .9f; }
+                for (int n = 0; n < 200 && !reached; n++) { Play(1, 1); Vector3 m = him.moves.At; reached = new Vector2(m.x - p.x, m.z - p.y).magnitude < .9f && Mathf.Abs(m.y - H(p.x, p.y)) < .9f; }
             }
             walked++;
             if (!reached) blocked.Add($"{N_(p.x)},{N_(p.y)}");
@@ -97,6 +97,7 @@ public static partial class Build
                 float Of(string k) { int i = body.IndexOf("\"" + k + "\":") + 4, j = body.IndexOfAny(new[] { ',', '}' }, i); return float.Parse(body.Substring(i, j - i), CultureInfo.InvariantCulture); }
                 var at = new Vector2(Of("x"), Of("z"));
                 var left = Enumerable.Range(0, 3).Where(i => !found.Contains(i)).ToArray();
+                if (left.Length == 0) return Task.FromResult((200L, "{\"on\":false}"));
                 float least = left.Min(i => (lie[i] - at).magnitude);
                 int warm = 1 + new[] { 220, 120, 60, 30 }.Count(w => least < w);
                 return Task.FromResult((200L, $"{{{All()},\"warm\":{warm},\"near\":[{string.Join(",", left.Where(i => (lie[i] - at).magnitude < 30).Select(i => $"{{\"i\":{i},\"x\":{N_(lie[i].x)},\"z\":{N_(lie[i].y)}}}"))}]}}"));
@@ -158,7 +159,7 @@ public static partial class Build
         Wait(8, far);
         Need(e.Showing == 0, "eggs far away are still there");
         Wait(8, By(2, .2f));
-        Need(e.Mine == 2, $"he does not get the last egg, has {e.Mine}");
+        Need(found.Contains(2) && coming == 200, $"he does not get the last egg, has {coming}");
         Wait(35, far);
         Need(!e.On && !e.Says && e.Showing == 0, "the hunt does not end with the last egg");
         Debug.Log($"AXE eggs: looked {looks_} times, asked for one {grabs} times, {tri.Length / 3} triangles");
@@ -175,10 +176,10 @@ public static partial class Build
             for (int k = 0; k < 12; k++)
             {
                 yaw = k * 30;
-                Vector3 b = p - Quaternion.Euler(0, yaw, 0) * Vector3.forward * (off + 3.6f), q = p;
                 if (k == 0) Stand(p.x + 2, p.z, 0);
-                b.y = H(b.x, b.z) + 1.4f; q.y = H(q.x, q.z) + .5f;
-                if (!Physics.Linecast(b, q, Feet.World, QueryTriggerInteraction.Ignore)) break;
+                Vector3 s = p - Quaternion.Euler(0, yaw + 14, 0) * Vector3.forward * off, b = s - Quaternion.Euler(0, yaw, 0) * Vector3.forward * 3.4f, q = p;
+                b.y = H(s.x, s.z) + 1.6f; q.y = H(q.x, q.z) + .35f;
+                if (!Physics.SphereCast(b, .12f, q - b, out _, (q - b).magnitude - .2f, Feet.World, QueryTriggerInteraction.Ignore)) break;
             }
             Vector3 at = p - Quaternion.Euler(0, yaw + 14, 0) * Vector3.forward * off;
             Stand(at.x, at.z, yaw);

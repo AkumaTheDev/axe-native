@@ -46,7 +46,7 @@ public class Eggs : MonoBehaviour
     public string Title => told > clock - 3.5f ? "Egg found" : "Egg hunt";
     public string Big => told > clock - 3.5f ? "+" + Purse.Say(Value) : !In ? Many + " eggs" : Enough ? Mine + " found" : Warm > 0 ? Heat[Warm] : "...";
     public string Under => !In ? "Sign in to hunt, " + Purse.Say(Value) + " each" : note != null && heard > clock - 4 ? note : Enough ? "All you can get this time" : $"{Left} left, {Mine} yours, {Clock(Mathf.Max(0, ends - (int)(clock - heard)))}";
-    public float Share => In && !Enough ? Warm / 5f : 0;
+    public float Share => In && !Enough && told <= clock - 3.5f ? Warm / 5f : 0;
     static string Clock(int s) => s >= 172800 ? s / 86400 + " days" : s >= 3600 ? s / 3600 + " h " + s % 3600 / 60 + " min" : s >= 60 ? s / 60 + " min" : s + " s";
 
     void Update()
