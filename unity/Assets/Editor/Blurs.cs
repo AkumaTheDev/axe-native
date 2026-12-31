@@ -154,7 +154,7 @@ public static partial class Build
         var (away, dim, apart) = Like(real, flat, empty, 12);
         Debug.Log($"AXE tree {tree.name}: near and further off {same * 100:0} % the same, light {tone:0.00}; it and its picture {away * 100:0} %, light {dim:0.00}, {apart * 100:0} % apart of what it stands out by");
         Need(same > .72f, $"a tree changes its shape when he comes near (only {same * 100:0} % stay)");
-        // (measured: 46 to 49 % for all four trees and before any background; in plain colour it went from 5 to 11 with what stood behind)
+        // (measured: 46 to 50 % for all four trees and before any background; in plain colour it went from 5 to 11 with what stood behind)
         Need(away > .5f && dim > .96f && dim < 1.04f && apart < .55f, $"a tree far away is not like its picture ({away * 100:0} %, light {dim:0.00}, {apart * 100:0} % apart)");
     }
 }
