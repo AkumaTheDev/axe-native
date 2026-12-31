@@ -299,13 +299,15 @@ public static partial class Build
             seen.Add(g);
         }
         Physics.SyncTransforms();
-        int runs = 0, through = 0;
+        int runs = 0, through = 0, shut = 0;
         var where = new List<string>();
         for (int a = a0; a <= a1; a++)
             for (int b = b0; b <= b1; b++)
             {
                 Vector3 from = W(a * 1.85f + .35f, .05f, b * 1.9f + .3f);
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .32f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+                // not from the inside of something hollow and closed, where nobody can be: its top is met from above, but not from below
+                if (Physics.Linecast(from + Vector3.up * 3.1f, from + Vector3.up * .5f, out var top, Feet.World, QueryTriggerInteraction.Ignore) && !Physics.Raycast(from + Vector3.up * .5f, Vector3.up, top.point.y - from.y - .4f, Feet.World, QueryTriggerInteraction.Ignore)) { shut++; continue; }
                 for (int k = 0; k < 4; k++)
                 {
                     beat = Tick;
@@ -329,7 +331,7 @@ public static partial class Build
             }
         beat = Tick;
         foreach (var g in seen) Object.DestroyImmediate(g);
-        Debug.Log($"AXE ran at {name} {runs} times, through it {through}: {string.Join(" ", where.Distinct().Take(14))}");
+        Debug.Log($"AXE ran at {name} {runs} times ({shut} places closed in), through it {through}: {string.Join(" ", where.Distinct().Take(14))}");
         Need(runs > least, name + "'s walls were not tried");
         Need(through == 0, "he walks through things in " + name);
     }

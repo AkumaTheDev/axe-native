@@ -344,7 +344,8 @@ public partial class Tarmac : MonoBehaviour
                 Put(c - s * (Roads.Ring + 1.8f), 5, 1, 1.0f, 1.0f, 1.9f);
                 // (a road with street lights is a 30 without being told again; past the shop it is a zone of 20, over both its ends)
                 bool zone = !east && line == 0 && here == 0 && s < 0;
-                if (zone) Put(c - Roads.Ring - 21, 10, 2, .62f, .84f, 2.1f);
+                // (just before the clothes store, not in its door)
+                if (zone) Put(Roads.Crossing + 9.6f, 10, 2, .62f, .84f, 2.1f);
                 else Put(c + s * (Roads.Ring + 21), 0, 0, .6f, .6f, 2.1f);
                 if (!east && line == 0 && here == 0) Put(-44, s > 0 ? 10 : 0, s > 0 ? 2 : 0, s > 0 ? .62f : .6f, s > 0 ? .84f : .6f, 2.1f);
                 // a speed camera, told of before one comes to it

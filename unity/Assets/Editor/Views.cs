@@ -14,7 +14,7 @@ public static partial class Build
     static FollowCam view;
     static readonly List<GameObject> walls = new List<GameObject>();
     static int looks, innards, walled, unseen, raised;
-    static string firstBad;
+    static string firstBad, blind = "";
 
     static void Bake_()
     {
@@ -97,16 +97,16 @@ public static partial class Build
         string who = Inside(at, view.transform.rotation);
         int solid = him.car ? Feet.World & ~(1 << Car.Layer) : Feet.World;
         bool stuck = Physics.CheckSphere(at + view.transform.forward * .06f, .05f, solid, QueryTriggerInteraction.Ignore) || Physics.Linecast(view.Pivot, at, solid, QueryTriggerInteraction.Ignore);
-        if (view.Hides > 0) unseen++;
+        if (view.Hides > 0) { unseen++; blind += when.Substring(when.IndexOf(", turned") + 8).Replace(" tipped ", "") + " "; }
         if (view.Lift > .05f) raised++;
         if (who != null) innards++;
         if (stuck) walled++;
         if (who != null || stuck) firstBad ??= $"{when}: {(who != null ? "inside " + who : "in a wall")}, {(at - view.Pivot).magnitude:0.00} m away, gave way {view.Lift:0.0}, hides {view.Hides}";
     }
-    static void Begin_() { looks = innards = walled = unseen = raised = 0; firstBad = null; }
+    static void Begin_() { looks = innards = walled = unseen = raised = 0; firstBad = null; blind = ""; }
     static void Say_(string when, float mayHide = .04f)
     {
-        Debug.Log($"AXE view, {when}: {looks} looks, {innards} into a body, {walled} into a wall, {raised} raised, {unseen} with somebody hidden{(firstBad == null ? "" : "; first " + firstBad)}");
+        Debug.Log($"AXE view, {when}: {looks} looks, {innards} into a body, {walled} into a wall, {raised} raised, {unseen} with somebody hidden{(firstBad == null ? "" : "; first " + firstBad)}{(blind == "" ? "" : "; hidden at " + blind)}");
         Need(innards == 0, $"{when} the camera sees the inside of a body {innards} times in {looks}; {firstBad}");
         Need(walled == 0, $"{when} the camera is in a wall {walled} times in {looks}; {firstBad}");
         Need(unseen <= looks * mayHide, $"{when} somebody has to be hidden {unseen} times in {looks}");

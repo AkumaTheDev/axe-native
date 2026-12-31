@@ -26,7 +26,8 @@ public static partial class Build
         {
             case "floor": m.SetTexture("_GlossTex", Tex("ware_floor_s")); Polish(.78f, .05f); break;
             case "slab": m.SetTexture("_BumpMap", Tex("pave_nor")); Polish(.12f, .01f); break;
-            case "clad": Polish(.55f, .05f); break;
+            // outside: it does not mirror the room behind it
+            case "clad": m.SetTexture("_Room", null); Polish(.12f, 0); break;
             case "wall": Polish(.22f, .02f); break;
             case "lamp": m.SetFloat("_Shine", 2.4f); break;
             case "sign": m.SetFloat("_Cut", .4f); m.SetFloat("_Pull", .01f); m.SetFloat("_Shine", 1.1f); m.SetOverrideTag("RenderType", "TransparentCutout"); Polish(.4f, .04f); break;
@@ -160,6 +161,7 @@ public static partial class Build
         Need(!who.Fitting, "he can try clothes on in the doorway");
         Player.Main = null;
 
+        Need(!Physics.CheckBox(W(0, 1.5f, -9.2f), new Vector3(1.9f, 1, 2.2f), Quaternion.Euler(0, spot.turn, 0), Feet.World, QueryTriggerInteraction.Ignore), "something stands in front of the store's door");
         Shot("80-store-front", W(0, 1.9f, -15), W(0, 2.5f, -6), 62, 1280, 592);
         Shot("80-store-corner", W(-10.5f, 2.2f, -13.5f), W(0, 2.3f, -5), 62, 1280, 592);
         Shot("80-store-back", W(10, 4, 11), W(0, 2, 0), 62, 1280, 592);
@@ -169,6 +171,8 @@ public static partial class Build
         Shot("82-trainers-close", W(-5.7f, 1.45f, -1.2f), W(-7.3f, 1.35f, -1.8f), 50, 1280, 592);
         Shot("83-clothes", W(3.6f, 1.6f, 1.9f), W(7.2f, 1.3f, -2), 70, 1280, 592);
         Shot("83-clothes-close", W(5.7f, 1.55f, -3.2f), W(7.2f, 1.4f, -4.0f), 50, 1280, 592);
+        Stand(W(-5.6f, .02f, 1), Yaw(0));
+        Play(10);
         Shot("83-figures", W(0, 1.5f, -4.6f), W(0, 1.2f, -2), 55, 1280, 592);
         Shot("84-till", W(1.2f, 1.6f, .8f), W(0, 1.4f, 5), 66, 1280, 592);
         Shot("84-caps", W(-3.2f, 1.6f, 2.4f), W(-5.2f, 1.5f, 6), 62, 1280, 592);
