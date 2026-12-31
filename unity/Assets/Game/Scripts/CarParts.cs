@@ -80,7 +80,14 @@ public partial class Car
         // the gases that still burn in the pipes bang when it changes up under full gas, and when the gas is let go at high revs
         if (motor.Changes != changes) { changes = motor.Changes; if (Driven) voice.Shift(Mathf.Clamp01(Gas * Mathf.InverseLerp(1500, 6500, motor.Revs) * 1.2f)); }
         popped -= dt;
-        if (popped < 0 && motor.Revs > 5200 && (motor.Changed > .9f && Gas > .8f || Gas < .1f && Driven && Random.value < dt * 5)) { voice.Pop(Random.Range(0, 8), Random.Range(.25f, .6f)); popped = Random.Range(.12f, .5f); }
+        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f || Gas < .1f && Driven && Random.value < dt * 5))
+        {
+            float hard = Random.Range(.25f, .6f);
+            voice.Pop(Random.Range(0, 8), hard);
+            // not every bang shows a flame
+            if (exhaust && Random.value < .65f) exhaust.Spit(Mathf.InverseLerp(.1f, .6f, hard));
+            popped = Random.Range(.09f, .5f);
+        }
         bumped -= dt;
     }
     void OnCollisionEnter(Collision c)

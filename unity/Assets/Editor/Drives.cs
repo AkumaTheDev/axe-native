@@ -25,7 +25,41 @@ public static partial class Build
             each?.Invoke(i);
         }
     }
-    // single bright points on the car, brighter than all that is two points about them: the sky in its thin rims (Car.shader)
+    // on the hand brake the gas only turns the engine; its pipes smoke, and spit fire that is gone at once
+    static void Pipes_(Vector3 home, float yaw)
+    {
+        var x = car_.exhaust;
+        var rnd = UnityEngine.Random.state;
+        UnityEngine.Random.InitState(5);
+        car_.Driven = true; car_.motor.Start(true);
+        Roll(120);
+        int idle = x.Puffs;
+        Roll(60);
+        idle = x.Puffs - idle;
+        CarShot("36-smoke-idle", -2.3f, .75f, -4.4f, 0, .1f, -2.3f, 44);
+        Vector3 at = car_.At;
+        int puffs = x.Puffs;
+        float most = 0;
+        Roll(60, 1, 0, true, i => most = Mathf.Max(most, car_.motor.Revs));
+        puffs = x.Puffs - puffs;
+        CarShot("36-smoke-gas", -2.3f, .75f, -4.4f, 0, .1f, -2.3f, 44);
+        Need(most > 7000 && (car_.At - at).magnitude < .06f, $"on the hand brake it revs to {most:0} and moves {(car_.At - at).magnitude * 100:0} cm");
+        Need(idle > 5 && puffs > idle, $"its pipes smoke with {idle} puffs in a second, with gas {puffs}");
+        x.Spit(1); x.Spit(1);
+        Roll(3, 0, 0, true);
+        float burns = x.Fire;
+        CarShot("36-backfire", -2.0f, .5f, -4.3f, 0, 0, -2.4f, 44);
+        CarShot("36-backfire-side", -3.4f, .3f, -2.9f, 0, 0, -2.6f, 40);
+        Roll(20, 0, 0, true);
+        Debug.Log($"AXE car: on the hand brake {most:0} turns; {idle} puffs a second, {puffs} with gas; its pipes burn {burns:0.00}, a little later {x.Fire:0.00}");
+        Need(burns > .3f && x.Fire == 0 && x.flames.All(f => !f.enabled), "the fire from its pipes does not come and go");
+        car_.motor.Start(false); car_.Driven = false;
+        UnityEngine.Random.state = rnd;
+        car_.Place(home, yaw);
+        Roll(60);
+    }
+
+    // lone bright points on the car, brighter than all that is two points about them: the sky in its thin rims (Car.shader)
     static void Dots(string where, float x, float y, float z, float tx, float ty, float tz)
     {
         const int w = 1600, h = 720;
@@ -41,14 +75,20 @@ public static partial class Build
         for (int v = 4; v < h - 4; v++)
             for (int u = 4; u < w - 4; u++)
             {
-                int i = v * w + u, about = 0;
+                int i = v * w + u, about = 0, top = 0, like = 0, l = Light(with[i]);
                 if (!Its(i)) continue;
                 its++;
                 bool alone = true;
-                for (int k = 0; k < 9 && alone; k++) { if (k == 4) continue; int j = i + (k % 3 - 1) * 2 + (k / 3 - 1) * 2 * w; alone = Its(j); about += Light(with[j]); }
-                if (alone && Light(with[i]) > about / 8 + 45) dots++;
+                for (int k = 0; k < 9 && alone; k++)
+                {
+                    if (k == 4) continue;
+                    int a = k % 3 - 1, b = k / 3 - 1, j = i + a * 2 + b * 2 * w, far = Light(with[j]);
+                    alone = Its(j); about += far; top = Mathf.Max(top, far);
+                    if (Light(with[i + a + b * w]) > l - 22) like++;
+                }
+                if (alone && like <= 2 && l > about / 8 + 45 && l > top + 22) dots++;
             }
-        Debug.Log($"AXE car, {where}: {dots} bright points in {its} ({dots * 1000f / Mathf.Max(1, its):0.0} in a thousand)");
+        Debug.Log($"AXE car, {where}: {dots} lone bright points in {its} ({dots * 1000f / Mathf.Max(1, its):0.0} in a thousand)");
     }
     static Vector3 By(float x, float y, float z) => car_.transform.TransformPoint(new Vector3(x, y, z) * Car.Big);
     static void CarShot(string name, float x, float y, float z, float ax, float ay, float az, float fov = 40, int w = 1200, int h = 760) => Shot(name, By(x, y, z), By(ax, ay, az), fov, w, h);
@@ -102,6 +142,7 @@ public static partial class Build
         CarShot("36-exhausts", -.9f, .1f, -3.7f, 0, 0, -2.2f, 34);
         Dots("behind it", -1.1f, .55f, -3.9f, .2f, .15f, -2.2f); Dots("before it", 1.7f, .8f, 4.4f, 0, .2f, 1.6f); Dots("beside it", -3.6f, 1.0f, -1.6f, -.6f, .3f, 0);
         CarShot("36-paint", 2.2f, .9f, 1.6f, .7f, .3f, .3f, 34);
+        Pipes_(home, yaw);
         CarShot("36-behind", 0, 1.35f, -5.7f, 0, .4f, 0, 62);
         CarShot("36-car-far", 9, 2.4f, 13, 0, .3f, 0, 40);
         foreach (Car.Part p in Enum.GetValues(typeof(Car.Part))) car_.Move(p, 1);

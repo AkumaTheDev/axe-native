@@ -34,12 +34,19 @@ public class Motor
     public bool Starting => On && starts > 0;
     public void Reverse(bool back) { gear = back ? 0 : Mathf.Max(1, gear); }
 
+    // (free: with the clutch down it only turns the engine: he stands on the hand brake and plays with the gas)
     // spin: how fast the driven wheels turn (rad/s). Gives the turning force at each axle pair together, before it is shared out
-    public float Step(float gas, float spin, bool slips, float dt)
+    public float Step(float gas, float spin, bool slips, float dt, bool free = false)
     {
         Changed = Mathf.MoveTowards(Changed, 0, dt * 6);
         if (!On) { Revs = Mathf.MoveTowards(Revs, 0, dt * 2600); return Pull = 0; }
         if (starts > 0) { starts -= dt; Revs = starts > .55f ? 0 : starts > .35f ? Mathf.Lerp(1500, 420, (starts - .35f) / .2f) : Mathf.Lerp(1500, Idle, 1 - starts / .35f); return Pull = 0; }
+        if (free)
+        {
+            Revs = Mathf.MoveTowards(Revs, Mathf.Lerp(Idle, Red - 500, gas), dt * (gas > .1f ? 11000 : 7000));
+            changing = 0;
+            return Pull = 0;
+        }
         float wheels = Mathf.Abs(spin * Ratio) * 60 / (2 * Mathf.PI);
         // from a stand the clutch slips until the wheels have caught up
         float want = Mathf.Max(wheels, Mathf.Lerp(Idle, Launch, gas));

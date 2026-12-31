@@ -69,6 +69,34 @@ public static partial class Build
         throw new Exception("no place for the car");
     }
 
+    // fire and smoke in the two pipes under its tail; the skin of the fire is the jetpack's
+    static void Pipes(Car car, Transform frame)
+    {
+        var x = car.exhaust = car.gameObject.AddComponent<Exhaust>();
+        var hull = AssetDatabase.LoadAssetAtPath<Mesh>(Out + "flame.asset");
+        if (!hull) throw new Exception("no fire for the car's pipes");
+        x.flames = new Renderer[2];
+        for (int i = 0; i < 2; i++)
+        {
+            var o = new GameObject("Backfire", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 };
+            o.transform.SetParent(frame, false);
+            o.transform.localPosition = new Vector3((i * 2 - 1) * .35f, -.08f, -2.40f);
+            o.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            o.transform.localScale = Vector3.one * .85f;
+            o.GetComponent<MeshFilter>().sharedMesh = hull;
+            var r = x.flames[i] = o.GetComponent<MeshRenderer>();
+            r.sharedMaterial = Mat("flame");
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.enabled = false;
+        }
+        var l = x.glow = new GameObject("Backfire glow", typeof(Light)).GetComponent<Light>();
+        l.transform.SetParent(frame, false);
+        l.transform.localPosition = new Vector3(0, -.05f, -2.7f);
+        l.type = LightType.Point; l.color = new Color(1, .62f, .28f); l.range = 3; l.enabled = false;
+        x.smoke = Bits("Exhaust", null, "smoke", -.03f);
+        x.sparks = Bits("Exhaust sparks", null, "spark", .3f);
+    }
+
     static Car Drivable(Vector3 at, float yaw)
     {
         var b = File.ReadAllBytes(CarAt + "car.bytes");
@@ -231,6 +259,7 @@ public static partial class Build
         car.tracks.mark = Mat("skid");
         car.tracks.clods = Bits("Clods", "Cube.fbx", "clod", 1);
         car.tracks.dust = Bits("Dust", null, "smoke", .1f);
+        Pipes(car, frame);
         var voice = new GameObject("Engine", typeof(AudioSource), typeof(CarVoice));
         voice.transform.SetParent(root.transform, false);
         var src = voice.GetComponent<AudioSource>();

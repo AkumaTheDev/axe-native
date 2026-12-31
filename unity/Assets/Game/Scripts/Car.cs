@@ -15,6 +15,7 @@ public partial class Car : MonoBehaviour
     public Transform wheel;
     public BoxCollider[] hull;
     public CarVoice voice;
+    public Exhaust exhaust;
     public Tracks tracks;
     // what each of its materials looks like (Car.shader)
     public Vector4[] look, work;
@@ -34,6 +35,8 @@ public partial class Car : MonoBehaviour
     public float Gas { get; private set; }
     public float Brake { get; private set; }
     public bool HandOn { get; private set; }
+    // on the hand brake, standing: the gas only turns the engine
+    public bool Revving { get; private set; }
     public bool Backing => motor.Back && Gas > 0;
     public bool Driven;
     public Vector3 At => transform.position;
@@ -160,7 +163,8 @@ public partial class Car : MonoBehaviour
         foreach (var t in tyres) { spin += t.spin * t.share; if (t.Grounded) slips = Mathf.Max(slips, Mathf.Abs(t.spin * Round) - Mathf.Abs(ahead)); fastest = Mathf.Max(fastest, Mathf.Abs(t.spin)); }
         // it takes some of the gas away when the wheels only dig
         float held = HandOn ? 1 : Mathf.Lerp(1, .25f, Mathf.InverseLerp(2.2f, 7, slips));
-        float drive = motor.Step(Gas * held, spin, slips > 5, dt);
+        Revving = wantHand && Driven && fast < .6f && !motor.Back;
+        float drive = motor.Step(Gas * held, spin, slips > 5, dt, Revving);
         if (HandOn && fast < 1 && !Driven || holds) drive = 0;
         float heavier = Motor.Weight * motor.Ratio * motor.Ratio / 4 * (motor.On && !motor.Changing ? .5f : .05f);
 
@@ -233,6 +237,7 @@ public partial class Car : MonoBehaviour
         wheel.localRotation = Rim * Quaternion.AngleAxis(-wheelTurn, Vector3.forward) * Quaternion.Inverse(Rim);
         wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column + new Vector3(0, -.05f, -.05f) * Ik.Smooth(ToHim);
         if (tracks) tracks.Show(this, dt);
+        if (exhaust) exhaust.Show(this, dt);
         Heard_(dt);
         Swing(dt);
         Light(dt);
