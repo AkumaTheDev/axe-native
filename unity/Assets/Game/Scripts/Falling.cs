@@ -11,6 +11,10 @@ public partial class ChopTree
     Vector3 fall, pivot;
     float age, rests, sinks, wasSpin, leaned;
     bool landed, torn, loud;
+    // how far its longest boughs reach out; when it last leaned on another tree
+    float crown, leant;
+    // what it met on its way, for checks
+    public string Met = "";
     readonly HashSet<Object> struck = new HashSet<Object>();
     readonly Vector3[] was = new Vector3[Points];
     const int Points = 9;
@@ -62,6 +66,14 @@ public partial class ChopTree
         // while it still turns on its own stump, the stump is not in its way: what is cut out between them has room for it
         low ??= Own(transform);
         Stumped(false);
+        crown = 0;
+        foreach (var f in top.GetComponentsInChildren<MeshFilter>())
+        {
+            if (!f.sharedMesh) continue;
+            var bb = f.sharedMesh.bounds; Vector3 k = f.transform.lossyScale;
+            crown = Mathf.Max(crown, Mathf.Max(bb.extents.x * k.x, bb.extents.z * k.z));
+        }
+        crown = Mathf.Min(crown, 4.5f * Size);
         body = top.gameObject.AddComponent<Rigidbody>();
         // green fir: 800 kg to the cubic metre, a trunk that tapers, and its boughs
         float len = Long - cut, m = 800 * Mathf.PI * thick * thick * len * .42f + 40 * len * Size;
@@ -175,22 +187,26 @@ public partial class ChopTree
     {
         if (body.isKinematic || dt <= 0) return;
         var p = Player.Main;
+        float lean = Lean;
+        bool leans = false;
         for (int i = 0; i < Points; i++)
         {
             Vector3 a = was[i], b = Along(i);
             was[i] = b;
             Vector3 v = (b - a) / dt;
             float speed = v.magnitude;
-            if (speed < .7f) continue;
+            // lying against something it hardly moves, but it weighs on it all the same
+            bool weighs = lean > 6 && age - leant > .12f;
+            if (speed < .7f && !weighs) continue;
             Vector3 next = i + 1 < Points ? Along(i + 1) : b;
             float r = Round(Vector3.Distance(b, transform.position)), wide = r + (i > 2 ? .30f : .03f);
             // panes, from where this bit was to where it is, and a little ahead: the boughs come first
             if (Glass.Strike(a, b + v.normalized * wide, 1, v)) body.angularVelocity *= .995f;
             // the boughs reach far beyond the trunk: where that comes to rest on a wall, they go through the windows in it
             float up = Mathf.Lerp(Low + .3f, 13.4f, i / (Points - 1f));
-            if (up > 3.2f && speed > 1.6f)
+            if (up > 3.2f && speed > 1)
             {
-                float bough = 2.1f * Size * Mathf.Clamp01((14.5f - up) / 9), hangs = .8f;
+                float bough = crown * .85f * Mathf.Clamp01((14.5f - up) / 10), hangs = .8f;
                 Glass.Strike(b, b + v.normalized * bough, 1, v);
                 Glass.Strike(b, b + (v.normalized + Vector3.down * hangs).normalized * bough, 1, v);
             }
@@ -203,14 +219,15 @@ public partial class ChopTree
                 var who = Person.Of(c);
                 if (who) { if (speed > 1.5f && struck.Add(who)) { who.Fall(v * .55f); who.Wound(c, b, v, Mathf.Min(140, speed * 16), .8f); } continue; }
                 var t = c.GetComponentInParent<ChopTree>();
-                if (t && t != this && struck.Add(t)) Bump(t, b, v, i);
+                if (t && t != this && t.Stands && (weighs || !struck.Contains(t))) { leans = true; Bump(t, b, v, lean, struck.Add(t)); }
             }
-            if (!p || p.Down || struck.Contains(p)) continue;
+            if (!p || p.Down || speed < .7f || struck.Contains(p)) continue;
             Vector3 low = p.transform.position + Vector3.up * .3f, high = low + Vector3.up * .85f;
             if (Gap(low, high, b, next) > r + .24f) continue;
             struck.Add(p);
             p.Knock(new Vector3(v.x, Mathf.Clamp(v.y, -1.5f, 2), v.z) * .7f + Vector3.up * .4f);
         }
+        if (leans) leant = age;
     }
     // how near two lines come to each other, tried at a few places
     static float Gap(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
@@ -227,13 +244,13 @@ public partial class ChopTree
 
     // green wood breaks at some 40 N to the square millimetre: a trunk's strength goes with the third power of how thick it is, and with what the
     // axe has left of it. The blow is stopped within a tenth of a second
-    void Bump(ChopTree t, Vector3 at, Vector3 v, int i)
+    void Bump(ChopTree t, Vector3 at, Vector3 v, float lean, bool first)
     {
         float up = Mathf.Max(.4f, at.y - t.transform.position.y - t.cut), arm = Mathf.Max(1, Vector3.Distance(at, pivot));
-        float heavy = body.inertiaTensor.x / (arm * arm), pushes = heavy * v.magnitude / .1f * up, left = Mathf.Max(.05f, 1 - t.Through), bears = 40e6f * .785f * t.thick * t.thick * t.thick * left * left * left;
-        t.Needles(16, 0);
-        Sfx.Breaks(at, .45f);
-        if (pushes < bears) { t.Shiver(at, Mathf.Clamp(.4f + pushes / bears, .4f, 1)); return; }
+        float heavy = body.inertiaTensor.x / (arm * arm), pushes = heavy * v.magnitude / .1f * up + body.mass * 9.81f * body.centerOfMass.y * Size * Mathf.Sin(lean * Mathf.Deg2Rad) / arm * up, left = Mathf.Max(.05f, 1 - t.Through), bears = 40e6f * .785f * t.thick * t.thick * t.thick * left * left * left;
+        if (first) { t.Needles(16, 0); Sfx.Breaks(at, .45f); }
+        if (first || pushes >= bears) Met += $" {t.thick * 200:0} cm at {up:0.0} m, leaning {lean:0}, {pushes / bears:0.0} of what it bears;";
+        if (pushes < bears) { if (first) t.Shiver(at, Mathf.Clamp(.4f + pushes / bears, .4f, 1)); return; }
         Vector3 way = new Vector3(v.x, 0, v.z).normalized;
         t.Topple(way * (t.thick * 2));
         body.angularVelocity *= .8f;

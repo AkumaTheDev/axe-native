@@ -77,6 +77,7 @@ public partial class Wear
             hips.position = Vector3.Lerp(hips.position, from, first);
             for (int i = 0; i < posed.Length; i++) posed[i].rotation = Quaternion.Slerp(posed[i].rotation, stood[i], first);
         }
+        Short = 0;
         for (int i = 0; i < 2; i++) Arm(car, hands, i, trunk, c, on, grip, first, dt);
     }
 
@@ -129,7 +130,7 @@ public partial class Wear
         Vector3 r = car.wheel.parent.rotation * Car.Rim * new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0), n = car.wheel.parent.rotation * Car.Rim * Vector3.forward;
         Vector3 mid = car.wheel.position + r * (Seated.RimRound * Car.Big), along = Vector3.Cross(n, r) * s;
         hands.Rim(i, mid, r, n, along, k, out float off);
-        if (i == 0) Short = off; else Short = Mathf.Max(Short, off);
+        Short = Mathf.Max(Short, off);
     }
 }
 

@@ -184,7 +184,7 @@ public static partial class Build
         });
         float Fast(ChopTree x) { var b = x.top.GetComponent<Rigidbody>(); return b && !b.isKinematic ? b.angularVelocity.magnitude : 0; }
         Shot("19-two-after", base_ + right * 13 + Vector3.up * 3, base_ + to * 4 + Vector3.up * 2, 66, 1280, 592);
-        Debug.Log($"AXE two trees: {pair.x.thick * 200:0} cm onto {pair.y.thick * 200:0} cm, leaning {pair.x.Lean:0} and {pair.y.Lean:0}, the second {(pair.y.Stands ? "stands" : "fell")}, fastest {worst:0.0} rad/s");
+        Debug.Log($"AXE two trees: {pair.x.thick * 200:0} cm onto {pair.y.thick * 200:0} cm, leaning {pair.x.Lean:0} and {pair.y.Lean:0}, the second {(pair.y.Stands ? "stands" : "fell")}, fastest {worst:0.0} rad/s; it met{pair.x.Met}");
         Need(!pair.y.Stands, "a tree half cut through holds one that falls on it");
         Need(worst < 5, "a tree is thrown about");
         // into the shop's windows
@@ -197,7 +197,7 @@ public static partial class Build
         for (int i = 0; i < 12 && near.x.Stands; i++) near.x.Hit(near.x.transform.position + aim.normalized * 1.1f);
         Weigh(420);
         int left = Enumerable.Range(0, win.Count).Count(i => win.Of(i) == null);
-        Debug.Log($"AXE a tree {aim.magnitude:0.0} m from the shop, {near.x.Long:0.0} m long, falls on it: {whole - left} windows broken, it leans {near.x.Lean:0}");
+        Debug.Log($"AXE a tree {aim.magnitude:0.0} m from the shop, {near.x.Long:0.0} m long, falls on it: {whole - left} windows broken, it leans {near.x.Lean:0}, met{near.x.Met}");
         Shot("19-shop", near.x.transform.position - aim.normalized * 4 + Vector3.Cross(Vector3.up, aim.normalized) * 7 + Vector3.up * 3, near.x.transform.position + aim * .8f + Vector3.up * 1.5f, 62, 1280, 592);
         if (aim.magnitude < near.x.Long * .75f) Need(whole > left, "a tree falls on the windows and breaks none");
         Physics.simulationMode = mode;

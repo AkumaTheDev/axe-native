@@ -141,7 +141,6 @@ public partial class Player
 
     void Driving(float dt)
     {
-        tripAt += dt;
         Vector2 stick = trip == Trip.Sits ? hud.Stick : Vector2.zero;
         // the cross is the gas, the square the brake and backwards, the circle the handbrake
         float go = trip != Trip.Sits ? 0 : hud.Held("cross") ? 1 : hud.Held("square") ? -1 : 0;
@@ -152,6 +151,7 @@ public partial class Player
     // one step of being in it; a check drives with this too
     public void Wheel(float steer, float go, bool hand, float dt)
     {
+        tripAt += dt;
         switch (trip)
         {
             case Trip.In:
@@ -167,7 +167,7 @@ public partial class Player
                 break;
             case Trip.Opens:
                 car.Move(Car.Part.DriverDoor, 1);
-                if (Door_.open > .97f || tripAt > 1.6f) Next(Trip.Out);
+                if (Door_.open > .97f || tripAt > 1.6f) { Next(Trip.Out); ground = Beside_(StepsAt); turned = car.Yaw; }
                 break;
             case Trip.Out:
                 on = Mathf.Clamp01(on - dt / OutTime);

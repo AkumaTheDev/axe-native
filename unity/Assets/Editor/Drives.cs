@@ -137,7 +137,11 @@ public static partial class Build
         });
         Debug.Log($"AXE car: nine seconds through the forest, {(car_.At - home).magnitude:0} m far, {car_.Speed * 3.6f:0} km/h, hardest jolt {jolt / 9.81f:0.0} g, deepest {worst:0.00} m under the ground line");
         Need(worst < .45f, "it sinks into the ground");
-        Need((car_.At - home).magnitude > 15, "it does not get away from where it stands");
+        if ((car_.At - home).magnitude < 15)
+        {
+            string ahead_ = string.Join(", ", Physics.OverlapBox(car_.At + car_.transform.forward * 1.5f + Vector3.up * .5f, new Vector3(1.6f, .8f, 3.2f), car_.transform.rotation, ~0, QueryTriggerInteraction.Ignore).Where(c => c.name != "Ground" && !c.transform.IsChildOf(car_.transform)).Select(c => $"{c.name} {c.bounds.size} at {c.bounds.center}"));
+            Need(false, $"it does not get away from where it stands: {ahead_}; the lane is {World.Main.lane}");
+        }
         CarShot("38-forest", 3.4f, 1.6f, 5.2f, 0, .3f, 0, 46);
         car_.motor.Start(false); car_.Driven = false;
         car_.Place(home, yaw);
@@ -148,6 +152,8 @@ public static partial class Build
 
     // ---- getting in, sitting, getting out, and whether anything of him goes through anything of it
     static Mesh bared;
+    // which bone each point of his skin mostly follows
+    static int[] owner;
     static readonly Dictionary<string, int> through = new Dictionary<string, int>();
     class Bits_ { public Vector3[] v; public int[] t; public string name; }
     static List<Bits_> CarBits() => car_.shell.Where(r => r.name.EndsWith("_0") && !r.name.StartsWith("wheel_")).Select(r =>
@@ -184,7 +190,7 @@ public static partial class Build
                 for (int x = a.x; x <= z.x; x++) for (int y = a.y; y <= z.y; y++) for (int w = a.z; w <= z.z; w++)
                 {
                     if (!grid.TryGetValue(new Vector3Int(x, y, w), out var l)) continue;
-                    foreach (int e in l) if (Pierces(v[edges[e]], v[edges[e + 1]], p, q, r)) { n++; string k = when + " " + b.name; through[k] = through.TryGetValue(k, out var m) ? m + 1 : 1; }
+                    foreach (int e in l) if (Pierces(v[edges[e]], v[edges[e + 1]], p, q, r)) { n++; string k = when + " " + him.skin.bones[owner[edges[e]]].name + " in " + b.name; through[k] = through.TryGetValue(k, out var m) ? m + 1 : 1; }
                 }
             }
         return n;
@@ -216,8 +222,9 @@ public static partial class Build
         var mesh = him.skin.sharedMesh;
         var w = mesh.boneWeights;
         var bones = him.skin.bones;
+        owner = w.Select(x => x.boneIndex0).ToArray();
         var arm = bones.Select(b => { for (var t = b; t; t = t.parent) if (t.name.StartsWith("upper_arm") || t.name.StartsWith("shoulder")) return true; return false; }).ToArray();
-        var arms = w.Select(x => arm[x.boneIndex0] && x.weight0 > .5f).ToArray();
+        var arms = w.Select(x => (arm[x.boneIndex0] ? x.weight0 : 0) + (arm[x.boneIndex1] ? x.weight1 : 0) + (arm[x.boneIndex2] ? x.weight2 : 0) + (arm[x.boneIndex3] ? x.weight3 : 0) > .5f).ToArray();
         var tri = mesh.triangles;
         var set = new HashSet<(int, int)>();
         for (int i = 0; i < tri.Length; i += 3) for (int k = 0; k < 3; k++) { int a = tri[i + k], b = tri[i + (k + 1) % 3]; set.Add((Mathf.Min(a, b), Mathf.Max(a, b))); }

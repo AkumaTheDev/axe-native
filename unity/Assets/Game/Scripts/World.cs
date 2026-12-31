@@ -170,11 +170,12 @@ public partial class World : MonoBehaviour
 
     // where the car stands and the way before it: from here to there no rock and no young fir (x, z, x, z)
     public Vector4 lane;
-    bool InLane(float x, float z)
+    float Wide(int kind) { var b = greens.kinds[kind].mesh[0].bounds; return new Vector2(b.extents.x + Mathf.Abs(b.center.x), b.extents.z + Mathf.Abs(b.center.z)).magnitude; }
+    bool InLane(float x, float z, float round)
     {
         Vector2 a = new Vector2(lane.x, lane.y), d = new Vector2(lane.z, lane.w) - a, p = new Vector2(x, z);
         if (d.sqrMagnitude < 1) return false;
-        return (a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude) - p).magnitude < 2.8f;
+        return (a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude) - p).magnitude < 1.6f + round;
     }
 
     void Plant(Square s, Land.Tree[] round)
@@ -201,7 +202,7 @@ public partial class World : MonoBehaviour
             Vector3 up = Vector3.up;
             if (tilt < 0) { up = new Vector3(Height(s, x - .2f, z) - Height(s, x + .2f, z), .4f, Height(s, x, z - .2f) - Height(s, x, z + .2f)).normalized; tilt = -tilt; }
             var q = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(d.In(-tilt, tilt), d.One * 360, d.In(-tilt, tilt));
-            if ((hard || kind == greens.fir || kind == greens.fir + 1) && InLane(x, z)) return;
+            if ((hard || kind == greens.fir || kind == greens.fir + 1) && InLane(x, z, Wide(kind) * size)) return;
             float reach = greens.kinds[kind].far * thin * Mathf.Clamp(size, .6f, 1.4f);
             var it = new Item { kind = (short)kind, reach = reach * reach, m = Matrix4x4.TRS(new Vector3(x, y, z), q, Vector3.one * size) };
             s.items.Add(it);
