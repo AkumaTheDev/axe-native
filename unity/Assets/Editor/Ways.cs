@@ -204,10 +204,10 @@ public static partial class Build
                     foreach (var h in Physics.RaycastAll(new Vector3(px, y + 2, pz), Vector3.down, 4, ~0, QueryTriggerInteraction.Ignore))
                         if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else earth = Mathf.Max(earth, h.point.y); }
                     if (top < -1e8f) { if (o < 0) holes++; else bare++; if (holes + bare < 5) Debug.Log($"AXE ring {a} {b}: nothing at ({x:0.0}, {z:0.0}) from its middle, {o:0.00} outside"); continue; }
-                    // (the last hand's breadth of the footway may go under the soil)
+                    // (the last hand's breadth of the footway may go under the soil; its back edge lies up to 7 cm over it in the sharpest corner)
                     if (o > .95f) continue;
                     if (earth > top + .002f && soil++ < 3) Debug.Log($"AXE ring {a} {b}: soil {(earth - top) * 1000:0} mm over it at ({x:0.0}, {z:0.0}), {o:0.00} outside");
-                    if ((o < 0 || o > .35f) && Mathf.Abs(top - y) > .06f && off++ < 3) Debug.Log($"AXE ring {a} {b}: {(top - y) * 1000:0} mm off its height at ({x:0.0}, {z:0.0}), {o:0.00} outside");
+                    if ((o < 0 || o > .35f) && Mathf.Abs(top - y) > .08f && off++ < 3) Debug.Log($"AXE ring {a} {b}: {(top - y) * 1000:0} mm off its height at ({x:0.0}, {z:0.0}), {o:0.00} outside");
                 }
             Debug.Log($"AXE ring {a} {b}: {seen} places, {holes} holes in the tarmac, {bare} in the kerb and footway, soil over {soil}, {off} off their height");
             Need(holes == 0 && bare == 0, $"the roundabout {a} {b} has {holes} holes and {bare} gaps in its kerb");
