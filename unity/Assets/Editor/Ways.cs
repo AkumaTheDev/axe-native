@@ -181,7 +181,8 @@ public static partial class Build
     // what stands by a London road: lamps, bollards, the camera, where they belong
     static void Streets()
     {
-        var all = World.Main.tarmac.GetComponentsInChildren<BoxCollider>();
+        // (the shops hang on the same root: only what the road itself put up)
+        var all = World.Main.tarmac.GetComponentsInChildren<BoxCollider>().Where(c => c.name is "Street light" or "Bollard" or "Speed camera" or "Sign").ToArray();
         Vector3[] At(string n) => all.Where(c => c.name == n).Select(c => c.transform.position).ToArray();
         Vector3[] lamps = At("Street light"), posts = At("Bollard"), eyes = At("Speed camera"), signs = At("Sign");
         float Kerb(Vector3 p) => Roads.Off(p.x, p.z);
