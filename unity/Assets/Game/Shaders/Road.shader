@@ -77,7 +77,9 @@ Shader "Axe/Road"
                 half3 far = half3(tex2D(_Worn, i.at.xz * .031 + .13).gb, tex2D(_Worn, i.at.zx * .11).g);
                 float row = floor(t.x * 6 - .5), one = floor((-t.y - (frac(row * .5) < .25 ? .064 : .231)) * 3);
                 half tone = frac(sin(dot(float2(row, one), float2(12.9898, 78.233)) * .37) * 4375.85);
-                half stand = d.g, bump = .9, rough = lerp(.78, .95, d.r), eye = 0, edge = 0;
+                half stand = d.g, bump = .9, rough = lerp(.78, .95, d.r), edge = 0;
+                float u = 0, v = 0;
+                eye = 0;
                 // new ones among the old, rain and feet have left them uneven in colour
                 c = lerp(dot(c, half3(.3, .59, .11)).xxx * half3(1.03, 1, .95), c, .45) * 1.85 * (.80 + .30 * tone) * (.70 + .52 * far.x);
                 half dirt = saturate((far.y - .42) * 2.2 + (far.z - .5) * .6);

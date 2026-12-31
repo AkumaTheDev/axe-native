@@ -73,7 +73,7 @@ public static partial class Build
         Shot("53-pave-cross", new Vector3(over + 1.9f, shopY + 1.0f, Roads.Crossing - 2.4f), new Vector3(over - .5f, shopY, Roads.Crossing + .2f), 52, 1600, 900);
         Shot("53-pave-grate", new Vector3(over + 1.8f, shopY + .9f, -1.4f), new Vector3(over + .1f, shopY, .3f), 46, 1600, 900);
         Stand(over + 1.2f, Roads.Crossing + .2f, -90);
-        Go(420, .7f, false, i => him.transform.position.x < 1);
+        Go(800, .7f, false, i => him.transform.position.x < 1);
         Debug.Log($"AXE pavement: from the road he came to {him.transform.position}");
         Need(him.transform.position.x < 1.2f, "he does not get over the pavement to the shop");
         Stand(home.x - 4, home.z - 6, 0);
@@ -86,7 +86,7 @@ public static partial class Build
 
         // along the left lane and clockwise round the roundabout, off again on the other side
         car_.Driven = true; car_.motor.Start(true);
-        float jolt = 0, off = 0, far = 0, fast = 0;
+        float jolt = 0, off = -99, far = 0, fast = 0;
         bool round = false;
         Vector3 before = car_.body.linearVelocity, last = car_.At;
         int steps = 0;

@@ -34,7 +34,7 @@ public partial class Tarmac
                 int a = j * (cols + 1) + i, c = a + cols + 1;
                 if (Hidden(at[a]) && Hidden(at[a + 1]) && Hidden(at[c]) && Hidden(at[c + 1])) continue;
                 float blister = i > Main && i < cols && Mathf.Abs(at[a].z + Row / 2 - Roads.Crossing) < 1.2f ? 1 : 0;
-                h.Quad(Put(c, blister), Put(a, blister), Put(c + 1, blister), Put(a + 1, blister));
+                h.Quad(Put(a, blister), Put(c, blister), Put(a + 1, blister), Put(c + 1, blister));
             }
         // where it ends it goes down into the soil
         void Skirt(int a, int b, Vector3 out_)

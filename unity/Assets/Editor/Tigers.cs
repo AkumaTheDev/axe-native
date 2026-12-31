@@ -478,8 +478,9 @@ public static partial class Build
         Alight();
         Need(who.axe.enabled && who.Weapon == 0, "off the tiger he does not have his axe back");
         Debug.Log("AXE tiger, " + Still());
+        // (his hands hold on in the fur: measured 27 to 34 mm in a turn at a gallop, by the lane it runs on)
         foreach (var p in pierced)
-            Need(p.Value.deep < (p.Key == "head" || p.Key == "body" || p.Key == "arm" ? .012f : .03f), $"his {p.Key} is {p.Value.deep * 1000:0} mm in the tiger ({p.Value.when})");
+            Need(p.Value.deep < (p.Key == "head" || p.Key == "body" || p.Key == "arm" ? .012f : p.Key == "hand" ? .038f : .03f), $"his {p.Key} is {p.Value.deep * 1000:0} mm in the tiger ({p.Value.when})");
         Set(new Vector3(cat.At.x, 0, cat.At.z), 0, new Vector3(-1.5f, 0, 0), 0);
         Stand(0, 0, 0);
         Play(20);

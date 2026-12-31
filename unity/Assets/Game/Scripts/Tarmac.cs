@@ -108,7 +108,7 @@ public partial class Tarmac : MonoBehaviour
         {
             float t = t0 + i * Length / Along, k = Roads.Slope(east, line, t), n = 1 / Mathf.Sqrt(1 + k * k);
             Vector2 mid = At(t), right = east ? new Vector2(k, -1) * n : new Vector2(1, -k) * n;
-            float r = Roads.Round(mid.x, mid.y, out var ring), half = Roads.Wide(r), kerb = Roads.Kerbed(east, line, t, r);
+            float r = Roads.Round(mid.x, mid.y, out var ring), half = Roads.Wide(r), kerb = Roads.Kerbed(east, line, t, r, true);
             // how sharply it bends: a warning line in the middle there, and before a roundabout
             float bend = Mathf.Abs(Roads.Slope(east, line, t + 6) - Roads.Slope(east, line, t - 6)) / 12;
             inside[i] = r < Roads.Ring - 1.3f;

@@ -63,11 +63,12 @@ public static class Roads
     }
     // half the tarmac here: it opens like a trumpet towards a roundabout
     public static float Wide(float round) => Half + 2.4f * S((Ring + 13 - round) / 13);
+    // (painted: where its yellow lines run, on past where it is let down)
     // is there a kerb: round the roundabouts, and past the shop (0 to 1, let down at its ends)
-    public static float Kerbed(bool east, int line, float along, float round)
+    public static float Kerbed(bool east, int line, float along, float round, bool painted = false)
     {
         float k = Mathf.Clamp01((Ring + 24 - round) / 2);
-        if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
+        if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (painted ? 1 : 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
         return k;
     }
 
