@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 // The roads: laid without holes, driven along and round a roundabout by the left, and what the tyres leave on them and beside them.
@@ -85,6 +86,7 @@ public static partial class Build
         Debug.Log($"AXE road: {stand} signs stand about, {inWay} of them in the way");
         Need(inWay == 0 && stand > 8, $"{inWay} of {stand} signs stand on the road");
 
+        Streets();
         // along the left lane and clockwise round the roundabout, off again on the other side
         car_.Driven = true; car_.motor.Start(true);
         float jolt = 0, off = -99, far = 0, fast = 0;
@@ -174,5 +176,39 @@ public static partial class Build
         for (int i = 0; i < 2; i++) { Set(lane, along, new Vector3(-1.5f, 0, .3f), 60); Debug.Log($"AXE after the road, {i}: {(who.Mountable ? "he can get on" : "he cannot get on")}: {Bars()}"); Play(60); }
         Physics.simulationMode = mode;
         Player.Main = null;
+    }
+
+    // what stands by a London road: lamps, bollards, the camera, where they belong
+    static void Streets()
+    {
+        var all = World.Main.tarmac.GetComponentsInChildren<BoxCollider>();
+        Vector3[] At(string n) => all.Where(c => c.name == n).Select(c => c.transform.position).ToArray();
+        Vector3[] lamps = At("Street light"), posts = At("Bollard"), eyes = At("Speed camera"), signs = At("Sign");
+        float Kerb(Vector3 p) => Roads.Off(p.x, p.z);
+        Debug.Log($"AXE street: {lamps.Length} street lights, {posts.Length} bollards {posts.Min(Kerb):0.00} to {posts.Max(Kerb):0.00} m behind the kerb, {eyes.Length} speed cameras, {signs.Length} signs");
+        Need(lamps.Length >= 5 && lamps.All(p => Kerb(p) > .45f && Kerb(p) < 1), $"{lamps.Length} street lights, not all beside the road");
+        Need(posts.Length >= 6 && posts.All(p => Kerb(p) > .5f && Kerb(p) < .65f), $"{posts.Length} bollards, not all half a metre behind the kerb");
+        Need(posts.All(p => Mathf.Abs(p.z - Roads.Crossing) >= 1.5f), "a bollard stands in the crossing");
+        foreach (var a in all) foreach (var b in all)
+            if (a != b && a.GetInstanceID() < b.GetInstanceID()) Need((a.transform.position - b.transform.position).magnitude > .6f, $"{a.name} and {b.name} stand in each other at {a.transform.position}");
+        // no tree through a lantern
+        Physics.SyncTransforms();
+        int through = lamps.Count(p => Physics.OverlapCapsule(p + Vector3.up * 1.5f, p + Vector3.up * 7.8f, .25f).Any(c => c.name != "Street light" && c.name != "Ground"));
+        Need(through == 0, $"{through} street lights stand in something");
+        float y = Land.ShopHeight, over = Roads.PaveEdge(Roads.Crossing);
+        Shot("54-street", new Vector3(over + 5.5f, y + 1.7f, 2), new Vector3(over - 1, y + 2.2f, 26), 64, 1600, 900);
+        Shot("54-street-path", new Vector3(over - 1.9f, y + 1.65f, 9.5f), new Vector3(over - .9f, y + 1.3f, 24), 58, 1600, 900);
+        Shot("54-street-bollard", new Vector3(over - 2.2f, y + 1.1f, 20), new Vector3(Roads.PaveEdge(21) - .5f, y + .5f, 21.4f), 44, 1200, 900);
+        var lamp_ = lamps.OrderBy(p => Mathf.Abs(p.z - 26) + Mathf.Abs(p.x - over)).First();
+        Shot("54-street-light", lamp_ + new Vector3(5.5f, 1.6f, -6), lamp_ + Vector3.up * 4.6f, 66, 900, 1200);
+        // the camera and what tells of it are farther than what lies about him
+        float t = Roads.Cross(0, 0).y - Roads.Ring - Tarmac.Watch;
+        World.Main.tarmac.Lay(Beside(t, 0, 0), true);
+        Shot("54-street-camera", Beside(t - 9, -1.2f, 1.7f), Beside(t + 2, -4.6f, 2.1f), 52, 1600, 900);
+        Shot("54-street-camera-face", Beside(t + 7, -2.6f, 1.8f), Beside(t, -5.5f, 2.6f), 40, 1200, 900);
+        Shot("54-street-told", Beside(t - Tarmac.Told - 8, -2, 1.6f), Beside(t - Tarmac.Told, -5.3f, 2.2f), 46, 1200, 900);
+        Need(World.Main.tarmac.GetComponentsInChildren<BoxCollider>().Any(c => c.name == "Speed camera" && Mathf.Abs(c.transform.position.z - t) < 2), "no speed camera stands south of the shop");
+        Shot("54-street-zone", Beside(-52, -2, 1.6f), Beside(-44, -5.3f, 2.2f), 46, 1200, 900);
+        World.Main.tarmac.Lay(him.transform.position, true);
     }
 }

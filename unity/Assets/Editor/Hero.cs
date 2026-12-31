@@ -108,6 +108,7 @@ public static partial class Build
         hud.keyShader = Load<Shader>("Shaders/Key.shader");
         hud.keyGlow = Load<Texture2D>("Textures/hud_keys.png");
         hud.weapons = Tex("hud_weapons");
+        hud.burger = Tex("hud_burger");
         hud.medium = Load<Font>("Fonts/Roboto-Medium.ttf");
         hud.strong = Load<Font>("Fonts/Roboto-Bold.ttf");
         hud.mono = Load<Font>("Fonts/DroidSansMono.ttf");

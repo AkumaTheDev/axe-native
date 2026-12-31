@@ -95,6 +95,8 @@ public class Account : MonoBehaviour
         Run(login.Back, Step.Out);
     }
 
+    public void Shut() => Open = false;
+
     public void Tap()
     {
         // the browser was closed without an answer: he may ask again

@@ -9,6 +9,9 @@ def new(bg): im=Image.new('RGB',(M,M),bg);return im,ImageDraw.Draw(im)
 def digit(d,c,x,y,w,h,s,f=BLK):
     def arc(b,a0,a1): d.arc(b,a0,a1,fill=f,width=int(s))
     if c=='0': d.ellipse((x,y,x+w,y+h),fill=f);d.ellipse((x+s,y+s*.95,x+w-s,y+h-s*.95),fill=WHT)
+    if c=='2':
+        r=w/2;q=[(x+r+math.cos(math.radians(a))*(r-s/2),y+r*1.06+math.sin(math.radians(a))*(r-s/2)*1.06) for a in range(195,391,5)]+[(x+s*.62,y+h-s*.5)]
+        d.line(q,fill=f,width=int(s),joint='curve');d.rectangle((x-w*.02,y+h-s*.95,x+w,y+h),fill=f)
     if c=='3':
         r=w/2;arc((x,y,x+w,y+h*.54),200,450);arc((x-w*.02,y+h*.46-s*.45,x+w*1.02,y+h),-90,160)
     if c=='4': d.polygon([(x+w*.55,y),(x+w*.55+s,y),(x+s*1.05,y+h*.62),(x-s*.05,y+h*.62)],fill=f);d.rectangle((x-s*.05,y+h*.60,x+w*1.02,y+h*.60+s*.9),fill=f);d.rectangle((x+w*.55,y+h*.0,x+w*.55+s,y+h),fill=f)
@@ -38,7 +41,8 @@ put(4,im)
 im,d=tri(True)
 # GIVE WAY, in strokes
 G={'G':[[(1,.2),(.8,0),(.2,0),(0,.2),(0,.8),(.2,1),(.8,1),(1,.8),(1,.55),(.6,.55)]],'I':[[(.5,0),(.5,1)]],'V':[[(0,0),(.5,1),(1,0)]],'E':[[(1,0),(0,0),(0,1),(1,1)],[(0,.5),(.85,.5)]],'W':[[(0,0),(.25,1),(.5,.25),(.75,1),(1,0)]],'A':[[(0,1),(.5,0),(1,1)],[(.2,.66),(.8,.66)]],'Y':[[(0,0),(.5,.5),(1,0)],[(.5,.5),(.5,1)]]}
-def word(t,x,y,w,h,gap,s):
+def word(t,x,y,w,h,gap,s,on=None):
+    d=on or globals()['d']
     for c in t:
         q=w*(.3 if c=='I' else 1.25 if c=='W' else 1)
         for l in G[c]:
@@ -53,4 +57,39 @@ def bend(k,s):
     d.line(p,fill=BLK,width=w,joint='curve');x,y=p[-1];b=math.radians(20);tx,ty=s*math.cos(b),-math.sin(b);nx,ny=-ty,tx;h=M*.072
     d.polygon([(x+nx*h,y+ny*h),(x-nx*h,y-ny*h),(x+tx*h*1.5,y+ty*h*1.5)],fill=BLK);put(k,im)
 bend(6,-1);bend(7,1)
+# ---- London: 20 on its own, a speed camera ahead (diagram 880), the start of a 20 zone (674); the last two are taller than wide and squeezed here
+limit(8,'20')
+def roundel(d,cx,cy,r,t):
+    d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=RED);q=r*.77;d.ellipse((cx-q,cy-q,cx+q,cy+q),fill=WHT);w,h,s=r*.51,r*.80,r*.144
+    digit(d,t[0],cx-w-r*.044,cy-h/2,w,h,s);digit(d,t[1],cx+r*.044,cy-h/2,w,h,s)
+def tall(k,high,bg,paint):
+    im=Image.new('RGB',(M,int(M*high)),bg);paint(im,ImageDraw.Draw(im),M,M*high);put(k,im.resize((M,M),Image.LANCZOS))
+BLUE=(0,84,164)
+def cam(im,d,w,h):
+    e=w*.025;d.rounded_rectangle((e,e,w-e,h-e),w*.07,outline=WHT,width=int(w*.02))
+    x0,y0,x1,y1=w*.13,h*.07,w*.87,h*.44;d.rounded_rectangle((x0,y0,x1,y1),w*.05,fill=WHT)
+    X=lambda v:x0+(x1-x0)*v;Y=lambda v:y0+(y1-y0)*v
+    # the old bellows camera, side on
+    d.rounded_rectangle((X(.12),Y(.20),X(.56),Y(.84)),w*.03,fill=BLK);d.rectangle((X(.22),Y(.12),X(.42),Y(.22)),fill=BLK)
+    r=(X(.40)-X(.20))/2;cx,cy=X(.34),Y(.52);d.ellipse((cx-r*1.25,cy-r*1.25,cx+r*1.25,cy+r*1.25),fill=WHT);d.ellipse((cx-r*.85,cy-r*.85,cx+r*.85,cy+r*.85),fill=BLK)
+    for i in range(4): g=.585+i*.07;m=.34-.045*i;d.rectangle((X(g),Y(m),X(g+.05),Y(1.04-m)),fill=BLK)
+    d.rectangle((X(.56),Y(.42),X(.80),Y(.62)),fill=BLK)
+    roundel(d,w/2,h*.71,w*.37,'30')
+tall(9,1.66,BLUE,cam)
+G.update({'Z':[[(0,0),(1,0),(0,1),(1,1)]],'O':[[(.2,0),(.8,0),(1,.2),(1,.8),(.8,1),(.2,1),(0,.8),(0,.2),(.2,0)]],'N':[[(0,1),(0,0),(1,1),(1,0)]]})
+def zone(im,d,w,h):
+    e=w*.02;d.rounded_rectangle((e,e,w-e,h-e),w*.05,outline=BLK,width=int(w*.018))
+    roundel(d,w/2,h*.38,w*.40,'20');word('ZONE',w*.17,h*.755,w*.125,h*.125,w*.055,w*.038,d)
+tall(10,1.36,WHT,zone)
+# plain colours for what stands by the road, four by four in the thirteenth: yellow, black, white, dark glass / lamp glass, column grey
+im,d=new(GREY)
+for i,c in enumerate([YEL,(20,21,23),WHT,(14,17,22),(206,212,214),(118,123,127)]): x,y=i%4*M/4,i//4*M/4;d.rectangle((x,y,x+M/4-1,y+M/4-1),fill=c)
+put(12,im)
+# the face of a yellow camera: the flash above, the lens and its measuring window below
+im,d=new(YEL)
+def pane(x0,y0,x1,y1,c): d.rounded_rectangle((M*(x0-.025),M*(y0-.025),M*(x1+.025),M*(y1+.025)),M*.03,fill=(30,30,32));d.rounded_rectangle((M*x0,M*y0,M*x1,M*y1),M*.02,fill=c)
+pane(.14,.09,.86,.42,(196,204,208))
+for i in range(13): d.line((M*(.17+i*.055),M*.10,M*(.17+i*.055),M*.41),fill=(168,176,182),width=int(M*.008))
+pane(.14,.53,.86,.90,(18,22,30));d.ellipse((M*.21,M*.59,M*.47,M*.85),fill=(44,48,58));d.ellipse((M*.26,M*.64,M*.42,M*.80),fill=(12,14,24));d.ellipse((M*.29,M*.66,M*.33,M*.70),fill=(150,165,200))
+d.rectangle((M*.58,M*.62,M*.79,M*.82),fill=(40,43,50));put(13,im)
 S.save('/root/projects/axe-native/unity/Assets/Game/Textures/signs_diff.jpg',quality=95)

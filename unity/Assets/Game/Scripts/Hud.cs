@@ -16,12 +16,15 @@ public partial class Hud : MonoBehaviour
     public Font medium, strong, mono;
     // what he can hold, in Player's order and then the tiger's paw, four to a row (blender/icons.py)
     public Texture2D weapons;
+    // Axe's burger, on the round button that opens the menu, and whether it is open
+    public Texture2D burger;
+    public bool Menu { get; set; }
     public Vector2 Stick { get; private set; }
     // how far the look moved, in screen points
     public Vector2 Look { get; private set; }
     public bool Aim => player.GunOut && (aimLatched || Held("aim"));
     // any button of the game; those of the menus do not count
-    public bool Any { get { foreach (string v in down) if (v != "update" && v != "account" && v != "wallets" && v != "leave" && !v.StartsWith("closet")) return true; return false; } }
+    public bool Any { get { foreach (string v in down) if (v != "update" && v != "menu" && v != "account" && v != "wallets" && v != "leave" && !v.StartsWith("closet")) return true; return false; } }
 
     const float Split = .45f, TapTime = .4f, TapSlop = 16, Radius = 55;
     class Finger { public string verb; public Vector2 start, last; public float at; }
@@ -67,9 +70,13 @@ public partial class Hud : MonoBehaviour
     const float OfferW = 250, OfferH = 36;
     static Rect Offer(Frame f) => new Rect(f.w / 2 - OfferW / 2, f.top + 14, OfferW, OfferH);
 
-    // the account's, top left, in the same row
+    // Axe's burger button, top left: 56 of a browser's points across
+    const float BurgerR = 28;
+    static Vector2 Burger(Frame f) => new Vector2(f.left + 24 + BurgerR, f.top + 14 + BurgerR);
+
+    // in its menu the account's button first
     const float DoorW = 210;
-    static Rect Door(Frame f) => new Rect(f.left + 24, f.top + 14, DoorW, OfferH);
+    static Rect Door(Frame f) => new Rect(f.left + 24, f.top + 14 + BurgerR * 2 + 8, DoorW, OfferH);
 
     // his wallets, under it
     const float PurseH = 172, LeaveH = 34, NftH = 26;
@@ -94,13 +101,20 @@ public partial class Hud : MonoBehaviour
         Vector2 at = i < cells.Length ? f.corner + cells[i].at * f.pad : Arms(f);
         return at.x > 0 && at.y > 0 && at.x < f.w && at.y < f.h ? Under(f, at) : "off the screen";
     }
+    // and what in the middle of the menu's: its own button, the wallets, the wardrobe
+    public string InMenu(int i, int w, int h, float dpi)
+    {
+        var f = new Frame(w, h, dpi, new Rect(0, 0, w, h));
+        return Under(f, i == 0 ? Burger(f) : i == 1 ? Door(f).center : Closet(f).center) ?? "nothing";
+    }
     string Under(Frame f, Vector2 p)
     {
         if (updater.Label != "" && Offer(f).Contains(p)) return "update";
-        if (account.Label != "" && Door(f).Contains(p)) return "account";
-        if (account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : Prove(f).Contains(p) ? "prove" : "wallets";
-        if (!account.Open && Closet(f).Contains(p)) return "closet";
-        if (wardrobe.Open && Rail(f).Contains(p))
+        if (Vector2.Distance(p, Burger(f)) < BurgerR + 6) return "menu";
+        if (Menu && account.Label != "" && Door(f).Contains(p)) return "account";
+        if (Menu && account.Open && Purses(f).Contains(p)) return Leave(f).Contains(p) ? "leave" : Prove(f).Contains(p) ? "prove" : "wallets";
+        if (Menu && !account.Open && Closet(f).Contains(p)) return "closet";
+        if (Menu && wardrobe.Open && Rail(f).Contains(p))
         {
             var r = Rail(f);
             return "closet" + (p.x < r.center.x ? "-" : "+") + Mathf.Clamp((int)((p.y - r.y) / RowH), 0, kinds.Length - 1);
@@ -144,6 +158,7 @@ public partial class Hud : MonoBehaviour
             f.last = t.position;
         }
         if (Pressed("update")) updater.Tap();
+        if (Pressed("menu") && (Menu = !Menu) == false) { wardrobe.Close(); account.Shut(); }
         if (Pressed("account")) { wardrobe.Close(); account.Tap(); }
         if (Pressed("closet")) { wardrobe.Tap(); if (wardrobe.Open) player.cam.Front(); }
         // held, an arrow runs on through the row
@@ -202,10 +217,14 @@ public partial class Hud : MonoBehaviour
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
         else if (player.body.spark && !player.Down && (player.boom.phase == Boomerang.Phase.Draws || player.boom.phase == Boomerang.Phase.Throws)) Cross(f, null);
         if (updater.Label != "") Row(f, Offer(f), updater.Label, updater.Share, Held("update"));
-        if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
-        if (account.Open) Wallets(f);
-        else Row(f, Closet(f), "WARDROBE", 0, Held("closet"));
-        if (wardrobe.Open) Clothes(f);
+        Bun(f);
+        if (Menu)
+        {
+            if (account.Label != "") Row(f, Door(f), account.Label, 0, Held("account"));
+            if (account.Open) Wallets(f);
+            else Row(f, Closet(f), "WARDROBE", 0, Held("closet"));
+            if (wardrobe.Open) Clothes(f);
+        }
         m.End();
         GL.sRGBWrite = srgb;
     }
@@ -309,6 +328,23 @@ public partial class Hud : MonoBehaviour
         // long messages are set smaller
         float size = Mathf.Min(11, 11 * 23f / says.Length * w / OfferW);
         m.Text(says, w / 2, OfferH / 2, size, Marks.Ink, Marks.Face.Strong, .16f, 0, true);
+    }
+
+    // Axe's menu button (#menu-toggle of its app.css): a round of thin glass with the burger on it, blue while it is held or open
+    void Bun(Frame f)
+    {
+        Vector2 at = Burger(f);
+        m.Flat();
+        float c = f.css, x = at.x * c, y = at.y * c, r = BurgerR * c;
+        bool on = Menu || Held("menu");
+        Color blue = new Color(0, .706f, 1);
+        // (a little darker below than there: here no blurred glass lies under it)
+        m.Disc(x, y + 2 * c, r + 1.5f * c, new Color(0, 0, 0, .12f));
+        m.Disc(x, y, r, new Color(.03f, .05f, .07f, .30f));
+        m.Disc(x, y, r, on ? new Color(0, .55f, 1, .18f) : new Color(1, 1, 1, .06f));
+        if (on) for (int i = 1; i <= 5; i++) m.Ring(x, y, r + i * 1.6f * c, Marks.Fade(blue, .20f * (1 - i / 6f)), 1.7f * c);
+        m.Ring(x, y, r - .5f * c, on ? Marks.Fade(blue, .6f) : new Color(1, 1, 1, .22f), c);
+        m.Icon(burger, new Rect(0, 0, 1, 1), x, y, 30 * c, on ? new Color(.376f, .812f, 1) : new Color(.933f, .965f, 1));
     }
 
     // what he has on the two chains, and the way out

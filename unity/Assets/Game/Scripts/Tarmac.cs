@@ -161,6 +161,7 @@ public partial class Tarmac : MonoBehaviour
         Vector2 c = At(t0 + Length / 2);
         var o = Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
         Signs(o.transform, east, line, t0);
+        Street(o.transform, east, line, t0);
         return o;
     }
     static Vector2 At_(bool east, int line, float t) { float m = Roads.Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
@@ -341,7 +342,18 @@ public partial class Tarmac : MonoBehaviour
                 // before the roundabout: that it comes, then that one gives way; after it how fast one may go
                 Put(c - s * (Roads.Ring + 66), 4, 1, .95f, .95f, 2.1f);
                 Put(c - s * (Roads.Ring + 1.8f), 5, 1, 1.0f, 1.0f, 1.9f);
-                Put(c + s * (Roads.Ring + 21), 2, 0, .8f, .8f, 2.1f);
+                // (a road with street lights is a 30 without being told again; past the shop it is a zone of 20, over both its ends)
+                bool zone = !east && line == 0 && here == 0 && s < 0;
+                if (zone) Put(c - Roads.Ring - 21, 10, 2, .62f, .84f, 2.1f);
+                else Put(c + s * (Roads.Ring + 21), 0, 0, .6f, .6f, 2.1f);
+                if (!east && line == 0 && here == 0) Put(-44, s > 0 ? 10 : 0, s > 0 ? 2 : 0, s > 0 ? .62f : .6f, s > 0 ? .84f : .6f, 2.1f);
+                // a speed camera, told of before one comes to it
+                if (Watched(east, line, here) == s)
+                {
+                    float at = c - s * (Roads.Ring + Watch);
+                    Put(at - s * Told, 9, 2, .5f, .83f, 2.1f);
+                    if (at >= t0 && at < t0 + Length) Camera_(on, east, line, at, s);
+                }
             }
             // a sharp bend is told of
             for (float t = Mathf.Ceil(t0 / 12) * 12; t < t0 + Length; t += 12)

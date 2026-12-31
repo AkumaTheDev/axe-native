@@ -219,6 +219,16 @@ public static partial class Build
         Play(20);
         foreach (var (w, h, dpi) in new[] { (2400, 1080, 420f), (1600, 720, 280f), (2560, 1600, 300f) })
             for (int i = 0; i < Hud.Verbs.Length; i++) Need(who.hud.Middle(i, w, h, dpi) == Hud.Verbs[i], $"on a screen of {w} by {h} a finger on {Hud.Verbs[i]} finds {who.hud.Middle(i, w, h, dpi)}");
+        // the menu: shut only its round button is there, open the wardrobe lies in it
+        foreach (var (w, h, dpi) in new[] { (2400, 1080, 420f), (1600, 720, 280f), (2560, 1600, 300f) })
+        {
+            who.hud.Menu = false;
+            Need(who.hud.InMenu(0, w, h, dpi) == "menu" && who.hud.InMenu(2, w, h, dpi) != "closet" && who.hud.InMenu(1, w, h, dpi) != "account", $"on a screen of {w} by {h} the shut menu is not shut");
+            who.hud.Menu = true;
+            Need(who.hud.InMenu(0, w, h, dpi) == "menu" && who.hud.InMenu(2, w, h, dpi) == "closet", $"on a screen of {w} by {h} the wardrobe is not in the menu: {who.hud.InMenu(2, w, h, dpi)}");
+        }
+        Screen("30-menu", new string[0], null, Vector2.zero);
+        who.hud.Menu = false;
         Screen("30-keys-rest", new string[0], null, Vector2.zero);
         Screen("30-keys-held", new[] { "cross", "triangle", "square", "circle", "weapon" }, null, Vector2.zero);
         Weapon(true);
@@ -244,6 +254,7 @@ public static partial class Build
     {
         var a = who.GetComponent<Account>();
         var before = Account.Make;
+        who.hud.Menu = true;
         Account.Make = () => new Pretend();
         a.Begin();
         Need(a.At == Account.Step.Out, "no sign-in button for a new player: " + a.At);
@@ -274,6 +285,7 @@ public static partial class Build
         var (axe, schizodio) = (Account.AxeOf, Account.SchizodioOf);
         Account.AxeOf = _ => System.Threading.Tasks.Task.FromResult(1234568.89);
         Account.SchizodioOf = _ => System.Threading.Tasks.Task.FromException<double>(new Exception("nobody answers"));
+        Need(who.hud.InMenu(1, 2400, 1080, 420) == "account", "the wallets are not in the menu");
         a.Tap();
         Need(a.Open && a.Axe == "1,234,568" && a.Schizodio == "?", $"the wallets say {a.Axe} and {a.Schizodio}");
         Screen("31-account-wallets", new string[0], null, Vector2.zero);
@@ -286,6 +298,7 @@ public static partial class Build
         Need(a.At == Account.Step.Out && a.Me == null && !a.Open, "two taps do not sign him out: " + a.At);
         (Account.AxeOf, Account.SchizodioOf) = (axe, schizodio);
         Account.Make = before;
+        who.hud.Menu = false;
     }
 
     static void Weapon(bool gun)
