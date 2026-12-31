@@ -50,7 +50,7 @@ public class Exhaust : MonoBehaviour
             most = Mathf.Max(most, fire[i]);
             if (fire[i] <= .02f) continue;
             block.SetVector("_Bend", new Vector4(0, 0, .12f, i * 3.1f + Spits * 1.7f));
-            block.SetVector("_Fire", new Vector4(Mathf.Clamp01(fire[i] * 1.6f), Mathf.Lerp(.45f, 1, fire[i]), 0, 0));
+            block.SetVector("_Fire", new Vector4(Mathf.Clamp01(fire[i] * 1.6f), Mathf.Lerp(.6f, 1.1f, fire[i]), 0, 0));
             flames[i].SetPropertyBlock(block);
         }
         glow.enabled = most > .02f;
@@ -65,8 +65,8 @@ public class Exhaust : MonoBehaviour
                 {
                     position = from,
                     velocity = go * .3f + back * (Random.Range(.5f, .9f) + car.Gas * 2.2f) + Vector3.up * Random.Range(.02f, .2f) + Random.insideUnitSphere * .12f,
-                    startSize = Random.Range(.10f, .17f) * (1 + car.Gas * .5f), startLifetime = Random.Range(.8f, 1.5f) * (1 + .4f * cold), rotation = Random.value * 360,
-                    startColor = new Color(.96f, .97f, 1, Mathf.Min(.75f, .34f + .22f * car.Gas + .2f * cold)),
+                    startSize = Random.Range(.12f, .22f) * (1 + car.Gas * .6f), startLifetime = Random.Range(.8f, 1.5f) * (1 + .4f * cold), rotation = Random.value * 360,
+                    startColor = new Color(.96f, .97f, 1, Mathf.Min(.5f, .19f + .13f * car.Gas + .14f * cold)),
                 }, 1);
                 Puffs++;
             }

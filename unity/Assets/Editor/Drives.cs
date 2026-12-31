@@ -46,7 +46,7 @@ public static partial class Build
         Need(most > 7000 && (car_.At - at).magnitude < .06f, $"on the hand brake it revs to {most:0} and moves {(car_.At - at).magnitude * 100:0} cm");
         Need(idle > 5 && puffs > idle, $"its pipes smoke with {idle} puffs in a second, with gas {puffs}");
         x.Spit(1); x.Spit(1);
-        Roll(3, 0, 0, true);
+        Roll(2, 0, 0, true);
         float burns = x.Fire;
         CarShot("36-backfire", -2.0f, .5f, -4.3f, 0, 0, -2.4f, 44);
         CarShot("36-backfire-side", -3.4f, .3f, -2.9f, 0, 0, -2.6f, 40);
@@ -89,6 +89,7 @@ public static partial class Build
                 if (alone && like <= 2 && l > about / 8 + 45 && l > top + 22) dots++;
             }
         Debug.Log($"AXE car, {where}: {dots} lone bright points in {its} ({dots * 1000f / Mathf.Max(1, its):0.0} in a thousand)");
+        Need(dots * 1000f / Mathf.Max(1, its) < (where.StartsWith("before") ? 1.2f : .5f), $"rows of white dots stand on the car, {where}: {dots}");
     }
     static Vector3 By(float x, float y, float z) => car_.transform.TransformPoint(new Vector3(x, y, z) * Car.Big);
     static void CarShot(string name, float x, float y, float z, float ax, float ay, float az, float fov = 40, int w = 1200, int h = 760) => Shot(name, By(x, y, z), By(ax, ay, az), fov, w, h);

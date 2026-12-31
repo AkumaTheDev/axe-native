@@ -82,7 +82,7 @@ public static partial class Build
             o.transform.SetParent(frame, false);
             o.transform.localPosition = new Vector3((i * 2 - 1) * .35f, -.08f, -2.40f);
             o.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            o.transform.localScale = Vector3.one * .85f;
+            o.transform.localScale = Vector3.one * 1.25f;
             o.GetComponent<MeshFilter>().sharedMesh = hull;
             var r = x.flames[i] = o.GetComponent<MeshRenderer>();
             r.sharedMaterial = Mat("flame");
