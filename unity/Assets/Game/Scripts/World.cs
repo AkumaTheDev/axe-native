@@ -22,6 +22,7 @@ public partial class World : MonoBehaviour
     class Square
     {
         public int x, z, id;
+        public bool road;
         public GameObject body;
         public Mesh mesh;
         public float[] h;
@@ -72,6 +73,7 @@ public partial class World : MonoBehaviour
         if (!holder) { holder = new GameObject("Squares").transform; holder.SetParent(transform, false); }
         Centre(at);
         while (Work(at)) { }
+        if (tarmac) tarmac.Lay(at, true);
         Apron(at);
         Physics.SyncTransforms();
     }
@@ -137,10 +139,11 @@ public partial class World : MonoBehaviour
     {
         var s = new Square { x = x, z = z, id = ids++ };
         float x0 = x * Size, z0 = z * Size;
+        s.road = Roads.Edge(x0 + Size / 2, z0 + Size / 2) < Size;
         Land.Near(x0 + Size / 2, z0 + Size / 2, Size + 15, plots);
         s.h = new float[(Cells + 3) * (Cells + 3)];
         for (int j = -1, q = 0; j <= Cells + 1; j++)
-            for (int i = -1; i <= Cells + 1; i++) s.h[q++] = Land.H(x0 + i * Cell, z0 + j * Cell, plots);
+            for (int i = -1; i <= Cells + 1; i++) { float x_ = x0 + i * Cell, z_ = z0 + j * Cell; s.h[q++] = Land.H(x_, z_, plots) + (s.road ? Roads.Lift(x_, z_) : 0); }
         int t0x = x * 3 - 1, t0z = z * 3 - 1;
         var round = new Land.Tree[25];
         for (int j = 0; j < 5; j++)
@@ -168,6 +171,7 @@ public partial class World : MonoBehaviour
         return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
     }
 
+    public Tarmac tarmac;
     // where the car stands and the way before it: from here to there no rock and no young fir (x, z, x, z)
     public Vector4 lane;
     float Wide(int kind) { var b = greens.kinds[kind].mesh[0].bounds; return new Vector2(b.extents.x + Mathf.Abs(b.center.x), b.extents.z + Mathf.Abs(b.center.z)).magnitude; }
@@ -202,7 +206,10 @@ public partial class World : MonoBehaviour
             Vector3 up = Vector3.up;
             if (tilt < 0) { up = new Vector3(Height(s, x - .2f, z) - Height(s, x + .2f, z), .4f, Height(s, x, z - .2f) - Height(s, x, z + .2f)).normalized; tilt = -tilt; }
             var q = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(d.In(-tilt, tilt), d.One * 360, d.In(-tilt, tilt));
-            if ((hard || kind == greens.fir || kind == greens.fir + 1) && InLane(x, z, Wide(kind) * size)) return;
+            bool wide = hard || kind == greens.fir || kind == greens.fir + 1;
+            if (wide && InLane(x, z, Wide(kind) * size)) return;
+            // nothing grows on a road, and nothing hard lies close to it
+            if (s.road && Roads.Edge(x, z) < (wide ? .9f + Wide(kind) * size : .06f)) return;
             float reach = greens.kinds[kind].far * thin * Mathf.Clamp(size, .6f, 1.4f);
             var it = new Item { kind = (short)kind, reach = reach * reach, m = Matrix4x4.TRS(new Vector3(x, y, z), q, Vector3.one * size) };
             s.items.Add(it);
@@ -252,7 +259,7 @@ public partial class World : MonoBehaviour
             for (int i = 0; i < many; i++)
             {
                 Vector2 p = mid + d.Round(r);
-                if (p.x < x0 + .2f || p.x >= x0 + Size - .2f || p.y < z0 + .2f || p.y >= z0 + Size - .2f || !Free(p.x, p.y, .5f) || Plot(p.x, p.y, .1f) > 1) continue;
+                if (p.x < x0 + .2f || p.x >= x0 + Size - .2f || p.y < z0 + .2f || p.y >= z0 + Size - .2f || !Free(p.x, p.y, .5f) || Plot(p.x, p.y, .1f) > 1 || s.road && Roads.Edge(p.x, p.y) < .3f) continue;
                 float size = d.In(.7f, 1.35f);
                 Put(greens.shroom + kind, p.x, p.y, size, -4, .008f);
                 s.glow.Add(new Vector4(p.x, p.y, 1.15f * size, kind));
@@ -303,7 +310,7 @@ public partial class World : MonoBehaviour
             {
                 float x = x0 + i * Cell, z = z0 + j * Cell, y = Grid(s.h, i, j);
                 lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y);
-                v[q] = new Vector3(i * Cell, y, j * Cell);
+                v[q] = new Vector3(i * Cell, s.road ? y - Roads.Sink(x, z) : y, j * Cell);
                 nor[q] = new Vector3(Grid(s.h, i - 1, j) - Grid(s.h, i + 1, j), 2 * Cell, Grid(s.h, i, j - 1) - Grid(s.h, i, j + 1)).normalized;
                 tan[q] = new Vector4(1, 0, 0, -1);
                 uv[q] = new Vector2(x, z) / 2.3f;
@@ -485,6 +492,7 @@ public partial class World : MonoBehaviour
         Speed.Took("ground", had);
         while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
         at = who.position;
+        if (tarmac && Time.frameCount % 3 == 0) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took("road", clock.Elapsed.TotalMilliseconds - had); }
         Apron(at);
         Spores(at);
     }

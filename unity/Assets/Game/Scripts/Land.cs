@@ -23,6 +23,12 @@ public static class Land
 
     public static float Noise(float x, float z, float f, float ox, float oz) => Mathf.PerlinNoise(x * f + ox + 1000, z * f + oz + 1000);
 
+    // only its broad swells: a road follows these and is cut through the rest
+    public static float Broad(float x, float z)
+    {
+        float far = Mathf.SmoothStep(0, 1, (Mathf.Sqrt(x * x + z * z) - 18) / 60);
+        return ((Noise(x, z, .0105f, 3.3f, 7.7f) - .5f) * 17 + (Noise(x, z, .031f, 11.1f, 2.2f) - .5f) * 1.5f) * far;
+    }
     static float Wild(float x, float z)
     {
         float r = Mathf.Sqrt(x * x + z * z);
@@ -62,6 +68,11 @@ public static class Land
         if (a == 0 && b == -1) { s.place = Place.Warehouse; s.at = Yards; s.turn = 180; }
         s.half = s.place == Place.Warehouse ? new Vector2(7.7f, 11.2f) : s.place == Place.Shop ? new Vector2(10.7f, 12.7f) : s.place == Place.Fort ? new Vector2(12.9f, 15.1f) : s.place == Place.Lookout ? new Vector2(1.2f, 4.4f) : Vector2.zero;
         if (s.turn % 180 != 0) s.half = new Vector2(s.half.y, s.half.x);
+        // no place in the middle of a road: only the four round the start, and the road was led past those
+        bool own = b == 0 && Mathf.Abs(a) < 2 || a == 0 && b == -1;
+        if (!own && s.place != Place.None)
+            for (int i = 0; i < 25 && s.place != Place.None; i++)
+                if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 5) s.place = Place.None;
         s.height = Wild(s.at.x, s.at.y);
         return spots[k] = s;
     }
@@ -96,7 +107,7 @@ public static class Land
             float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop || s.place == Place.Warehouse ? 1 : .9f;
             h = Mathf.Lerp(h, s.height, k * level);
         }
-        return h;
+        return Roads.H(x, z, h);
     }
     static readonly List<Spot> some = new List<Spot>();
     public static float H(float x, float z) { Near(x, z, Edge, some); return H(x, z, some); }
@@ -122,7 +133,7 @@ public static class Land
         // the clear ways from the start to the shop and to the warehouse, and the plots of the places
         if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > -21 && t.at.y < 24) { t.here = false; return t; }
         Near(t.at.x, t.at.y, 2.6f, around);
-        if (around.Count > 0) t.here = false;
+        if (around.Count > 0 || Roads.Off(t.at.x, t.at.y) < 2.3f) t.here = false;
         return t;
     }
 }

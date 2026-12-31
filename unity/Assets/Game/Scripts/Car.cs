@@ -15,6 +15,7 @@ public partial class Car : MonoBehaviour
     public Transform wheel;
     public BoxCollider[] hull;
     public CarVoice voice;
+    public Tracks tracks;
     // what each of its materials looks like (Car.shader)
     public Vector4[] look, work;
     public float[] paint;
@@ -206,7 +207,7 @@ public partial class Car : MonoBehaviour
     }
 
     // rubber on the forest's floor, on boards and on stone
-    static float Grips(Collider on) => on.name == "Ground" ? .92f : on.name == "Rock" ? .85f : 1.08f;
+    static float Grips(Collider on) => Tarmac.Is(on) ? 1.08f : on.name == "Ground" ? .92f : on.name == "Rock" ? .85f : 1.08f;
 
     // on its roof or its side with somebody in it: it is helped back on to its wheels
     float lies;
@@ -231,6 +232,7 @@ public partial class Car : MonoBehaviour
         wheelTurn = Steer * 5.4f;
         wheel.localRotation = Rim * Quaternion.AngleAxis(-wheelTurn, Vector3.forward) * Quaternion.Inverse(Rim);
         wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column + new Vector3(0, -.05f, -.05f) * Ik.Smooth(ToHim);
+        if (tracks) tracks.Show(this, dt);
         Heard_(dt);
         Swing(dt);
         Light(dt);

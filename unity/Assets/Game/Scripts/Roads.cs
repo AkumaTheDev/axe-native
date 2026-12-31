@@ -1,0 +1,131 @@
+using System.Collections.Concurrent;
+using UnityEngine;
+
+// The roads of the endless forest: country roads that wind through it, one past the shop, and a roundabout wherever two of them meet. Like the
+// rest of the land they come from the coordinates alone. Everything is a third larger than in Britain, as the car is.
+public static class Roads
+{
+    // half the tarmac, the level strip beside it, and how far the ground takes to come back to its own height
+    public const float Half = 4.35f, Verge = 1.4f, Ease = 15;
+    // how far over the ground the tarmac lies; a kerb's height; the ring's outer edge and its island
+    public const float Over = .03f, Kerb = .14f, Ring = 17.5f, Isle = 7.4f;
+    const float West = 208, North = 312, First = 52, Swing = 12.1f;
+
+    static float Wave(int k, float t) { float p = k * 1.7f + .6f; return 9 * Mathf.Sin(t / 52 + p) + 3 * Mathf.Sin(t / 23 + p * 2.1f); }
+    static float S(float x) { x = Mathf.Clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); }
+    // the middle of a road: those that go north, and those that go east. The one past the shop comes close to where he starts
+    public static float X(int a, float z)
+    {
+        float x = First + West * a + Wave(a, z);
+        return a != 0 ? x : Mathf.Lerp(x, 17, S((z + 140) / 105) * S((150 - z) / 112));
+    }
+    public static float Z(int b, float x) => First + North * b + Wave(b * 7 + 3, x);
+    public static float Middle(bool east, int k, float t) => east ? Z(k, t) : X(k, t);
+    public static float Slope(bool east, int k, float t) => (Middle(east, k, t + .5f) - Middle(east, k, t - .5f));
+    // which one is nearest
+    public static int Line(bool east, float x, float z) => Mathf.RoundToInt(((east ? z : x) - First) / (east ? North : West));
+
+    // where a place is on a road: how far right of its middle, and the middle beside it. False when it is out of reach
+    public struct Place { public float off, along; public Vector2 mid, way; public int line; public bool east; }
+    public static bool On(bool east, float x, float z, float reach, out Place p)
+    {
+        p = new Place { east = east, line = Line(east, x, z) };
+        float t = east ? x : z, side = east ? z : x;
+        if (Mathf.Abs(side - First - (east ? North : West) * p.line) > Swing + reach * 1.2f + (!east && p.line == 0 ? 36 : 0)) return false;
+        float m = Middle(east, p.line, t);
+        if (Mathf.Abs(side - m) > reach * 1.35f) return false;
+        float k = Slope(east, p.line, t), n = 1 / Mathf.Sqrt(1 + k * k), d = (side - m) * n;
+        // the foot of the perpendicular
+        t += d * n * k;
+        m = Middle(east, p.line, t);
+        p.along = t;
+        p.mid = east ? new Vector2(t, m) : new Vector2(m, t);
+        p.way = east ? new Vector2(n, k * n) : new Vector2(k * n, n);
+        p.off = east ? -d : d;
+        return Mathf.Abs(d) <= reach;
+    }
+
+    static readonly ConcurrentDictionary<long, Vector2> rings = new ConcurrentDictionary<long, Vector2>();
+    public static Vector2 Cross(int a, int b) => rings.GetOrAdd(Land.Key(a, b), _ =>
+    {
+        float x = X(a, First + North * b), z = 0;
+        for (int i = 0; i < 24; i++) { z = Z(b, x); x = X(a, z); }
+        return new Vector2(x, z);
+    });
+    // how far it is from the middle of the nearest roundabout
+    public static float Round(float x, float z, out Vector2 mid)
+    {
+        int b = Line(true, x, z), a = Line(false, x, z);
+        mid = Vector2.zero;
+        if (Mathf.Abs(z - First - North * b) > Swing + 90) return 999;
+        mid = Cross(a, b);
+        return Mathf.Sqrt((x - mid.x) * (x - mid.x) + (z - mid.y) * (z - mid.y));
+    }
+    // half the tarmac here: it opens like a trumpet towards a roundabout
+    public static float Wide(float round) => Half + 2.4f * S((Ring + 13 - round) / 13);
+    // is there a kerb: round the roundabouts, and past the shop (0 to 1, let down at its ends)
+    public static float Kerbed(bool east, int line, float along, float round)
+    {
+        float k = Mathf.Clamp01((Ring + 24 - round) / 2);
+        if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2));
+        return k;
+    }
+
+    // how far outside the tarmac this is; below nothing on it, 99 where no road is near
+    public static float Off(float x, float z)
+    {
+        float r = Round(x, z, out _), best = r > 90 ? 99 : r < Isle ? Isle - r : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring;
+        if (best < 0 || r < Isle) return best;
+        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 34, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r));
+        return best;
+    }
+
+    // the lie of the land without its small humps: that is how a road runs
+    // (the mean of its swells 34 m and 60 m about: no hill is steeper than a road may be)
+    static float Low(Vector2 p)
+    {
+        float s = Land.Broad(p.x, p.y);
+        for (int i = 0; i < 6; i++) { float a = i * 1.0472f, r = (i & 1) == 0 ? 34 : 60; s += Land.Broad(p.x + Mathf.Cos(a) * r, p.y + Mathf.Sin(a) * r); }
+        return s / 7;
+    }
+
+    // the ground where a road runs: cut into the hill or banked up, a little higher in the middle so that the rain runs off
+    public static float H(float x, float z, float wild)
+    {
+        const float Reach = Half + Verge + Ease + 3;
+        float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r - Ring;
+        for (int k = 0; k < 2; k++)
+        {
+            if (!On(k == 1, x, z, Reach, out var p)) continue;
+            float d = Mathf.Abs(p.off), half = Wide(r), w = 1 - S((d - half - Verge) / Ease);
+            beside = Mathf.Min(beside, d - half);
+            if (w <= 0) continue;
+            float edge = Kerbed(p.east, p.line, p.along, r) * Kerb * S((d - half + .05f) / .35f);
+            sum += Low(p.mid) * w * w; all += w * w;
+            if (w > most) { most = w; lift = edge - Mathf.Min(d, half) * .018f; }
+        }
+        float level = all > 0 ? sum / all + lift : wild;
+        if (r < Ring + 22)
+        {
+            // the ring lies level; its island is a low mound
+            float w = 1 - S((r - Ring - 1) / 18), own = Low(mid) - Half * .018f;
+            if (r < Isle) own += Kerb * S((Isle - r + .05f) / .35f) + .45f * S((Isle - r) / Isle);
+            else if (beside > 0) own += Kerb * S((beside + .05f) / .35f);
+            level = all > 0 ? Mathf.Lerp(level, own, r < Ring ? 1 : w) : own;
+            most = Mathf.Max(most, w);
+        }
+        return Mathf.Lerp(wild, level, most);
+    }
+    // how far outside all that is laid there: the tarmac, and behind a kerb its footway
+    public const float Foot = 1.2f;
+    public static float Edge(float x, float z)
+    {
+        float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring - Foot;
+        if (best < 0 || r <= Isle) return best;
+        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r) - (Kerbed(p.east, p.line, p.along, r) > .3f ? Foot : .25f));
+        return best;
+    }
+    // the tarmac lies this much over the ground, and the ground that is seen dips under it
+    public static float Lift(float x, float z) => Off(x, z) < .05f ? Over : 0;
+    public static float Sink(float x, float z) => Edge(x, z) < -.1f ? .08f : 0;
+}

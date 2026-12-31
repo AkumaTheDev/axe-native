@@ -150,8 +150,8 @@ public static partial class Build
         Need(tail > 18, "the handbrake does nothing");
         UnityEngine.Object.DestroyImmediate(strip);
 
-        // through the forest it was built for
-        car_.Place(home, yaw); car_.motor.Start(true);
+        // over the road, its kerb and into the forest: across, not along
+        car_.Place(home, yaw + 90); car_.motor.Start(true);
         Roll(60);
         float worst = 0, jolt = 0;
         Vector3 before = car_.body.linearVelocity;
@@ -163,10 +163,10 @@ public static partial class Build
         });
         Debug.Log($"AXE car: nine seconds through the forest, {(car_.At - home).magnitude:0} m far, {car_.Speed * 3.6f:0} km/h, hardest jolt {jolt / 9.81f:0.0} g, deepest {worst:0.00} m under the ground line");
         Need(worst < .45f, "it sinks into the ground");
-        if ((car_.At - home).magnitude < 15)
+        if ((car_.At - home).magnitude < 9)
         {
             string ahead_ = string.Join(", ", Physics.OverlapBox(car_.At + car_.transform.forward * 1.5f + Vector3.up * .5f, new Vector3(1.6f, .8f, 3.2f), car_.transform.rotation, ~0, QueryTriggerInteraction.Ignore).Where(c => c.name != "Ground" && !c.transform.IsChildOf(car_.transform)).Select(c => $"{c.name} {c.bounds.size} at {c.bounds.center}"));
-            Need(false, $"it does not get away from where it stands: {ahead_}; the lane is {World.Main.lane}");
+            Need(false, $"it does not get away from where it stands: {ahead_}");
         }
         CarShot("38-forest", 3.4f, 1.6f, 5.2f, 0, .3f, 0, 46);
         car_.motor.Start(false); car_.Driven = false;

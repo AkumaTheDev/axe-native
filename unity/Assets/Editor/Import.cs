@@ -57,7 +57,7 @@ public class Import : AssetPostprocessor
         t.SetTextureSettings(s);
         t.wrapMode = TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
-        t.anisoLevel = 4;
+        t.anisoLevel = way ? 8 : 4;
         t.maxTextureSize = 4096;
         t.npotScale = TextureImporterNPOTScale.None;
         t.alphaIsTransparency = false;
@@ -76,16 +76,17 @@ public class Import : AssetPostprocessor
         bool nor = assetPath.Contains("_nor") || assetPath.Contains("/ware_") && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
-        t.sRGBTexture = !nor && !rough && !splat;
+        bool data = assetPath.EndsWith("/road_data.png"), way = assetPath.EndsWith("/road_diff.jpg") || assetPath.EndsWith("/road_nor.jpg");
+        t.sRGBTexture = !nor && !rough && !splat && !data;
         bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
         if ((assetPath.EndsWith("shop_shell_floor_n.png") || assetPath.EndsWith("shop_out_blue_n.png"))) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
         if (light || assetPath.EndsWith("shop_shell_floor_s.png") || assetPath.EndsWith("ware_floor_s.jpg")) t.sRGBTexture = false;
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
         t.anisoLevel = 4;
-        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
-        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light;
+        t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light && !data;
         t.mipMapsPreserveCoverage = cut;
         t.alphaTestReferenceValue = fir ? .35f : .4f;
         var a = t.GetPlatformTextureSettings("Android");

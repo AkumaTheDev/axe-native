@@ -199,6 +199,12 @@ public static partial class Build
             case string ware when ware.StartsWith("ware_"): m = WareMat(key); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.SetColor("_Mist", Mist); break;
+            case "road":
+                m = New("Road"); m.mainTexture = Must("road_diff"); m.SetTexture("_BumpMap", Must("road_nor")); m.SetTexture("_Worn", Must("road_worn_diff")); m.SetTexture("_Data", Must("road_data"));
+                break;
+            case "signs": m = new Material(Shader.Find("Standard")) { mainTexture = Must("signs_diff") }; m.SetFloat("_Glossiness", .45f); break;
+            case "skid": m = New("Skid"); m.mainTexture = Must("road_data"); break;
+            case "clod": m = new Material(Shader.Find("Standard")) { color = new Color(.13f, .095f, .06f) }; m.SetFloat("_Glossiness", .12f); break;
             case "ground":
                 m = New("Ground");
                 m.mainTexture = Must("ground_diff"); m.SetTexture("_BumpMap", Must("ground_nor")); m.SetTexture("_RoughTex", Must("ground_rough"));

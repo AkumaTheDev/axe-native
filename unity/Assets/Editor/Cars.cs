@@ -50,41 +50,20 @@ public static partial class Build
         return mats["plate"] = m;
     }
 
-    // on open ground in his sight, the driver's side towards him, and room in front of it
+    // on the road past the shop, in the left lane as one drives here, the driver's side towards where he starts
     static void MakeCar(Player p)
     {
         if (!CarHere) { Debug.Log("AXE car: not here, the game is built without it"); return; }
         Vector3 cat = p.tiger.transform.position;
-        float best = -1, turned = 0, clear = 0;
-        Vector3 place = Vector3.zero;
-        for (float d = 7.5f; d < 22; d += .75f)
-            for (int k = 0; k < 15; k++)
-            {
-                float a = (k % 2 == 0 ? -1 : 1) * (12 + (k + 1) / 2 * 8) * Mathf.Deg2Rad;
-                Vector3 s = new Vector3(Mathf.Sin(a) * d, 0, Mathf.Cos(a) * d);
-                if ((new Vector2(s.x, s.z) - new Vector2(cat.x, cat.z)).magnitude < 5) continue;
-                for (int y = 0; y < 4; y++)
-                {
-                    // its left side looks at the start, give or take
-                    float yaw = Mathf.Atan2(-s.x, -s.z) * Mathf.Rad2Deg + 90 + (y % 2 == 0 ? 1 : -1) * (y + 1) / 2 * 22;
-                    Vector3 f = Quaternion.Euler(0, yaw, 0) * Vector3.forward, l = Quaternion.Euler(0, yaw, 0) * Vector3.left;
-                    float lo = 1e9f, hi = -1e9f;
-                    bool good = true;
-                    int q = -2;
-                    for (; q <= 4 && good; q++) { Vector3 w = s + f * (q * 1.6f); good = Tiger.Open(w) && Tiger.Open(w + l * 1.4f); if (q > 2) continue; float h = H(w.x, w.z); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
-                    if (!good || hi - lo > .55f) continue;
-                    // of all the places the one with the longest open way ahead, and rather a near one
-                    for (; q < 26 && Tiger.Open(s + f * (q * 1.6f)); q++) { }
-                    float worth = q * 1.6f - d * .5f;
-                    if (worth > best) { best = worth; place = s; turned = yaw; clear = q * 1.6f; }
-                }
-            }
-        if (best >= 0)
+        for (float z = 2; z > -16; z -= 1)
         {
-            p.car = Drivable(At(place.x, place.z), turned);
-            Vector3 way = Quaternion.Euler(0, turned, 0) * Vector3.forward, from = place - way * 3.2f, to = place + way * clear;
+            float k = Roads.Slope(false, 0, z), n = 1 / Mathf.Sqrt(1 + k * k);
+            Vector3 way = new Vector3(k * n, 0, n), place = new Vector3(Roads.X(0, z), 0, z) + new Vector3(-way.z, 0, way.x) * 1.75f;
+            if ((new Vector2(place.x, place.z) - new Vector2(cat.x, cat.z)).magnitude < 5) continue;
+            p.car = Drivable(At(place.x, place.z), Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+            Vector3 from = place - way * 3.2f, to = place + way * 22;
             p.body.world.lane = new Vector4(from.x, from.z, to.x, to.z);
-            Debug.Log($"AXE car: {clear:0} m of open way before it, {place.magnitude:0} m from the start");
+            Debug.Log($"AXE car: on the road, {place.magnitude:0} m from the start");
             return;
         }
         throw new Exception("no place for the car");
@@ -247,6 +226,10 @@ public static partial class Build
             }
         }
         if (shapes != 4) throw new Exception($"{shapes} of the four shapes on the car");
+        car.tracks = root.AddComponent<Tracks>();
+        car.tracks.mark = Mat("skid");
+        car.tracks.clods = Bits("Clods", "Cube.fbx", "clod", 1);
+        car.tracks.dust = Bits("Dust", null, "smoke", .1f);
         var voice = new GameObject("Engine", typeof(AudioSource), typeof(CarVoice));
         voice.transform.SetParent(root.transform, false);
         var src = voice.GetComponent<AudioSource>();
