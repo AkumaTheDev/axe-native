@@ -100,7 +100,8 @@ public partial class FollowCam : MonoBehaviour
         Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, pivot = focus;
         if (s > 0)
         {
-            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s + .05f, solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(0, w.distance - .05f) : Shoulder * s;
+            // (so far from a wall that the camera still has room to go back from there)
+            float room = Physics.SphereCast(focus, Ball, right, out var w, Shoulder * s + .06f, solid, QueryTriggerInteraction.Ignore) ? Mathf.Clamp(w.distance - .06f, 0, Shoulder * s) : Shoulder * s;
             pivot += right * room;
         }
         float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, Mathf.Lerp(RideDistance, CarDistance, Ik.Smooth(drives)), Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
