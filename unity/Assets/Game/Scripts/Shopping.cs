@@ -4,7 +4,7 @@ using UnityEngine;
 public partial class Player
 {
     // where one stands before the mirror, and the mirror, in the store's own metres (blender/drip.py)
-    public static readonly Vector3 Stands = new Vector3(5.3f, 0, 2.1f), Mirror = new Vector3(5.3f, 1.35f, 3.1f);
+    public static readonly Vector3 FitsAt = new Vector3(5.3f, 0, 2.1f), Glass_ = new Vector3(5.3f, 1.35f, 3.1f);
     public bool Fitting
     {
         get
@@ -12,7 +12,7 @@ public partial class Player
             if (!world || Rides || trip != Trip.None || seat != Seat.None || Laden || body.Down) return false;
             var s = world.Store;
             if (!s) return false;
-            Vector3 d = s.transform.InverseTransformPoint(body.moves.At) - Stands;
+            Vector3 d = s.transform.InverseTransformPoint(body.moves.At) - FitsAt;
             return Mathf.Abs(d.y) < .8f && new Vector2(d.x, d.z).magnitude < 1.15f;
         }
     }
@@ -21,7 +21,7 @@ public partial class Player
     {
         at = Vector3.zero;
         if (hud.Menu || !Fitting) return null;
-        at = world.Store.transform.TransformPoint(Mirror);
+        at = world.Store.transform.TransformPoint(Glass_);
         return "Try on clothes";
     }
 }
