@@ -90,6 +90,20 @@ public class Hands
     // the hand laid flat: every finger straight on
     public void Flat(int side) { for (int k = 0; k < 15; k++) sides[side].fingers[k].localRotation = sides[side].straight[k]; }
 
+    // how far each of the four parts of a hand is closed (0 straight, 1 a fist): first, middle, the two small ones, the thumb
+    public static int PartOf(int finger) => finger < 3 ? 0 : finger < 6 ? 1 : finger < 12 ? 2 : 3;
+    public Transform Finger(int side, int k) => sides[side].fingers[k];
+    public Quaternion Straight(int side, int k) => sides[side].straight[k];
+    public void Closed(int side, Hold fist, float[] into, int from)
+    {
+        for (int p = 0; p < 4; p++) into[from + p] = 0;
+        for (int k = 0; k < 15; k++)
+        {
+            Quaternion s = sides[side].straight[k];
+            into[from + PartOf(k)] += Mathf.Clamp01(Quaternion.Angle(s, sides[side].fingers[k].localRotation) / Mathf.Max(1, Quaternion.Angle(s, fist.fingers[k]))) / (PartOf(k) == 2 ? 6 : 3);
+        }
+    }
+
     public void Close(int side, Hold h, float w)
     {
         if (w <= 0) return;

@@ -74,6 +74,16 @@ public static partial class Build
             }
         }
         Debug.Log($"AXE speed: thousands of triangles in a picture, and those that throw a shadow: {string.Join(", ", kinds.OrderByDescending(k => k.Value.lit).Select(k => $"{k.Key} {k.Value.lit / views / 1000f:0.0}/{k.Value.cast / views / 1000f:0.0}"))}; all {kinds.Values.Sum(k => k.lit) / views / 1000} / {kinds.Values.Sum(k => k.cast) / views / 1000}");
+        // and everything else: what stands in the picture as a thing of its own
+        var things = new Dictionary<string, (long lit, long cast, int pieces)>();
+        foreach (var p in new[] { home, On(80), On(120) + Vector3.right * 14, On(200) + Vector3.left * 20 })
+        {
+            World.Main.Fill(p, him.moves);
+            eye.transform.position = new Vector3(p.x, Land.H(p.x, p.z) + 1.9f, p.z);
+            for (int a = 0; a < 360; a += 90) { eye.transform.rotation = Quaternion.Euler(6, a, 0); Census(things); }
+        }
+        Debug.Log($"AXE speed: the rest, thousands of triangles in a picture, those within reach of a shadow, pieces with their materials: {string.Join(", ", things.OrderByDescending(k => k.Value.lit).Take(24).Select(k => $"{k.Key} {k.Value.lit / 16000f:0.0}/{k.Value.cast / 16000f:0.0}/{k.Value.pieces / 16}"))}; all {things.Values.Sum(k => k.lit) / 16000} / {things.Values.Sum(k => k.cast) / 16000} / {things.Values.Sum(k => k.pieces) / 16}");
+
         int relief = 0;
         foreach (var p in new[] { home, On(80), On(120) + Vector3.right * 14, On(200) + Vector3.left * 20 })
         {
@@ -129,5 +139,38 @@ public static partial class Build
         Debug.Log($"AXE speed: the blur draws {tris} triangles of the car");
         Need(tris > 10000 && tris < 40000, $"the blur draws {tris} triangles of the car");
         Rush.Along.Clear();
+    }
+
+    static void Census(Dictionary<string, (long lit, long cast, int pieces)> into)
+    {
+        var view = GeometryUtility.CalculateFrustumPlanes(eye);
+        // those of a thing with several finenesses that are not the one drawn from here
+        var off = new HashSet<Renderer>();
+        foreach (var g in UnityEngine.Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
+        {
+            float far = Vector3.Distance(g.transform.TransformPoint(g.localReferencePoint), eye.transform.position);
+            Vector3 s = g.transform.lossyScale;
+            float high = g.size * Mathf.Max(s.x, Mathf.Max(s.y, s.z)) * QualitySettings.lodBias / (2 * far * Mathf.Tan(eye.fieldOfView / 2 * Mathf.Deg2Rad));
+            var l = g.GetLODs();
+            int use = Array.FindIndex(l, x => high >= x.screenRelativeTransitionHeight);
+            foreach (var x in l) foreach (var r in x.renderers) if (r) off.Add(r);
+            if (use >= 0) foreach (var r in l[use].renderers) if (r) off.Remove(r);
+        }
+        foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            if (!r.enabled || off.Contains(r) || r is ParticleSystemRenderer) continue;
+            var m = r is SkinnedMeshRenderer k ? k.sharedMesh : r.TryGetComponent(out MeshFilter f) ? f.sharedMesh : null;
+            if (!m) continue;
+            long n = 0;
+            for (int i = 0; i < m.subMeshCount; i++) n += (long)m.GetIndexCount(i) / 3;
+            bool seen = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && GeometryUtility.TestPlanesAABB(view, r.bounds);
+            bool casts = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && r.bounds.SqrDistance(eye.transform.position) < 34 * 34;
+            if (!seen && !casts) continue;
+            var top = r.transform;
+            while (top.parent && top.parent.name != "World" && top.parent.name != "Squares") top = top.parent;
+            string name = top.name == "Ground" || top.name.StartsWith("Tree") || top.name.StartsWith("tree") ? top.name.Replace("(Clone)", "") : top.name.Replace("(Clone)", "") + "/" + r.name;
+            into.TryGetValue(name, out var had);
+            into[name] = (had.lit + (seen ? n : 0), had.cast + (casts ? n : 0), had.pieces + (seen ? r.sharedMaterials.Length : 0));
+        }
     }
 }

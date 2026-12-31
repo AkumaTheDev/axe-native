@@ -49,8 +49,20 @@ public static partial class Build
         cam.cullingMask = 1 << 30;
         cam.nearClipPlane = .1f; cam.farClipPlane = 80;
         cam.allowHDR = false;
+        // what was found once is kept beside the code (finesse.txt: name, triangles, distances), and only measured again when the thing changes
+        const string file = "Assets/Editor/finesse.txt";
+        var known = System.IO.File.Exists(file) ? System.IO.File.ReadAllLines(file).Select(x => x.Split(' ')).Where(x => x.Length > 1).GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.Last()) : new Dictionary<string, string[]>();
+        var words = System.Globalization.CultureInfo.InvariantCulture;
         foreach (var k in kinds)
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int whole = k.mesh.Sum(m => Greens.Count(m, 0)), photos = 0;
+            if (known.TryGetValue(k.name, out var had) && had[1] == whole.ToString())
+            {
+                k.from = had.Skip(2).Select(x => float.Parse(x, words)).ToArray();
+                if (k.mesh.Length == 1 && k.name.StartsWith("rock") || k.name.StartsWith("dead")) k.plain = Plain(k.mesh[0], k.name);
+                continue;
+            }
             var o = new GameObject("t") { layer = 30 };
             var rs = new List<MeshRenderer>();
             Bounds b = default;
@@ -77,7 +89,7 @@ public static partial class Build
                 cam.orthographicSize = n * away / Points / 2; cam.aspect = 1;
                 var rt = RenderTexture.GetTemporary(n, n, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 2);
                 cam.targetTexture = rt;
-                cam.Render();
+                cam.Render(); photos++;
                 RenderTexture.active = rt;
                 var t = new Texture2D(n, n, TextureFormat.RGB24, false);
                 t.ReadPixels(new Rect(0, 0, n, n), 0, 0);
@@ -88,6 +100,13 @@ public static partial class Build
                 return c;
             }
             float Off(Color32[] x, Color32[] y) { double s = 0; for (int i = 0; i < x.Length; i++) { int d = x[i].g - y[i].g, e = x[i].r - y[i].r; s += d * d + e * e; } return Mathf.Sqrt((float)(s / x.Length)); }
+            // the real one from there, and how much it differs from itself moved by half a point
+            var seen = new Dictionary<(float, float), (Color32[] real, float still)>();
+            (Color32[] real, float still) Real(float away, float turn)
+            {
+                if (!seen.TryGetValue((away, turn), out var s)) { var real = Take(away, 0, turn, 0); seen[(away, turn)] = s = (real, Off(real, Take(away, 0, turn, .5f))); }
+                return s;
+            }
             for (int l = 1; l <= levels; l++)
             {
                 float good = 0;
@@ -99,8 +118,8 @@ public static partial class Build
                     float worst = 0;
                     foreach (float turn in new[] { 20f, 140f, 260f })
                     {
-                        var real = Take(Away[a], 0, turn, 0);
-                        float d = Off(real, Take(Away[a], l, turn, 0)), still = Off(real, Take(Away[a], 0, turn, .5f));
+                        var (real, still) = Real(Away[a], turn);
+                        float d = Off(real, Take(Away[a], l, turn, 0));
                         worst = Mathf.Max(worst, d / Mathf.Max(still, .01f));
                         if (d > still) { same = false; break; }
                     }
@@ -113,7 +132,8 @@ public static partial class Build
             }
             k.from = from.ToArray();
             if (k.mesh.Length == 1 && k.name.StartsWith("rock") || k.name.StartsWith("dead")) k.plain = Plain(k.mesh[0], k.name);
-            Debug.Log($"AXE finesse {k.name}: {k.mesh.Sum(m => Greens.Count(m, 0))} triangles,{(says == "" ? " always" : says)}");
+            Debug.Log($"AXE finesse {k.name}: {k.mesh.Sum(m => Greens.Count(m, 0))} triangles,{(says == "" ? " always" : says)}; {photos} photos in {clock.Elapsed.TotalSeconds:0.0} s");
+            Debug.Log($"AXE FINESSE {k.name} {whole}{string.Concat(k.from.Select(x => " " + x.ToString(words)))}");
             Object.DestroyImmediate(o);
         }
         Object.DestroyImmediate(cam.gameObject);

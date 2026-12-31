@@ -32,6 +32,7 @@ public class Arms
     public readonly float[] Miss = new float[2];
     public Transform RightHand => hands.Hand(1);
     public Hands Hands => hands;
+    public Hands.Hold Fisted(int side) => fist[side];
 
     public Arms(Transform m, Hands hands, Transform axe)
     {
