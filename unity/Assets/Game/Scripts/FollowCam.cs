@@ -100,10 +100,9 @@ public partial class FollowCam : MonoBehaviour
         Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, pivot = focus;
         if (s > 0)
         {
-            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s, solid, QueryTriggerInteraction.Ignore) ? w.distance : Shoulder * s;
+            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s + .05f, solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(0, w.distance - .05f) : Shoulder * s;
             pivot += right * room;
         }
-        Pivot = pivot;
         float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, Mathf.Lerp(RideDistance, CarDistance, Ik.Smooth(drives)), Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
         Settle(pivot, far, dt, now);
     }

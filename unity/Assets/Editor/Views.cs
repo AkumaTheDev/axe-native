@@ -98,10 +98,10 @@ public static partial class Build
         int solid = him.car ? Feet.World & ~(1 << Car.Layer) : Feet.World;
         bool stuck = Physics.CheckSphere(at + view.transform.forward * .06f, .05f, solid, QueryTriggerInteraction.Ignore) || Physics.Linecast(view.Pivot, at, solid, QueryTriggerInteraction.Ignore);
         if (view.Hides > 0) unseen++;
-        if (view.Lift > .5f) raised++;
+        if (view.Lift > .05f) raised++;
         if (who != null) innards++;
         if (stuck) walled++;
-        if (who != null || stuck) firstBad ??= $"{when}: {(who != null ? "inside " + who : "in a wall")}, {(at - view.Pivot).magnitude:0.00} m away, raised {view.Lift:0}, hides {view.Hides}";
+        if (who != null || stuck) firstBad ??= $"{when}: {(who != null ? "inside " + who : "in a wall")}, {(at - view.Pivot).magnitude:0.00} m away, gave way {view.Lift:0.0}, hides {view.Hides}";
     }
     static void Begin_() { looks = innards = walled = unseen = raised = 0; firstBad = null; }
     static void Say_(string when, float mayHide = .04f)
@@ -177,7 +177,7 @@ public static partial class Build
             make();
             Around($"{what}, {name}", yaw, armed, 30);
             Say_($"{what}, {name}", name.StartsWith("a roofed") ? .3f : .04f);
-            if (!armed && (name == "its back to a wall" || name == "a corner")) Snap($"90-{what.Replace(' ', '-')}-{(name == "a corner" ? "corner" : "wall")}", yaw, 9);
+            if (name == "its back to a wall" || name == "a corner") Snap($"90-{what.Replace(' ', '-')}-{(name == "a corner" ? "corner" : "wall")}", yaw, 9, armed);
             Clear_();
         }
     }
@@ -229,6 +229,16 @@ public static partial class Build
         Say_("beside the tiger");
         Debug.Log($"AXE view: on foot against the tiger he is at most {deep * 1000:0} mm in it {where}");
         Need(deep < .04f, $"on foot he walks {deep * 1000:0} mm into the tiger, {where}");
+
+        // the check itself: put into the tiger on purpose, it has to say so
+        {
+            Bake_();
+            Vector3 chest = cat.bones.First(b => b.name == "c_spine_02_00").position;
+            int told = 0;
+            for (int y = 0; y < 360; y += 45) if (Inside(chest, Quaternion.Euler(5, yaw + y, 0)) == "the tiger") told++;
+            Debug.Log($"AXE view: put inside the tiger on purpose, the check notices it {told} times in 8");
+            Need(told == 8, $"the check does not see that the camera is in the tiger ({told} of 8)");
+        }
 
         // getting on, sitting, pressed against things, galloping between the trees, getting off
         Set(lane, yaw, new Vector3(-1.5f, 0, .3f), 60);

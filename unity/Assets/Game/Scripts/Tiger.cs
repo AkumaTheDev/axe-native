@@ -110,17 +110,26 @@ public class Tiger : MonoBehaviour
     {
         push = Vector3.zero;
         if (Rider || (at - At).sqrMagnitude > 16) return false;
-        bool met = Physics.ComputePenetration(who, at, Quaternion.identity, trunk, transform.position, transform.rotation, out var way, out float deep);
-        // its neck and head are in the way too, wherever it looks
-        if (!met)
+        Vector3 way = Vector3.zero;
+        float deep = 0;
+        if (Mathf.Abs(at.y - At.y) < 1.1f)
         {
-            Vector3 a = neck[0].position, b = head.position + Quaternion.Euler(0, Yaw + glance, 0) * Vector3.forward * (.17f * Big), p = at;
-            a.y = b.y = p.y = 0;
-            Vector3 l = b - a, off = p - (a + l * Mathf.Clamp01(Vector3.Dot(p - a, l) / Mathf.Max(l.sqrMagnitude, 1e-4f)));
-            deep = who.radius + .15f * Big - off.magnitude;
+            // seen from above: its trunk, and its neck and head wherever it looks; his head is wider than what else he is measured by
+            float wide = who.radius + .1f, half = trunk.height / 2 - trunk.radius;
+            Vector3 ahead = Quaternion.Euler(0, Yaw, 0) * Vector3.forward, mid = At + ahead * trunk.center.z;
+            void Meets(Vector3 a, Vector3 b, float thick)
+            {
+                Vector3 p = at;
+                a.y = b.y = p.y = 0;
+                Vector3 l = b - a, off = p - (a + l * Mathf.Clamp01(Vector3.Dot(p - a, l) / Mathf.Max(l.sqrMagnitude, 1e-4f)));
+                float d = wide + thick - off.magnitude;
+                if (d > deep) { deep = d; way = off; }
+            }
+            Meets(mid - ahead * half, mid + ahead * half, trunk.radius);
+            Meets(neck[0].position, head.position + Quaternion.Euler(0, Yaw + glance, 0) * Vector3.forward * (.17f * Big), .16f * Big);
             if (deep <= 0) return false;
-            way = off;
         }
+        else if (!Physics.ComputePenetration(who, at, Quaternion.identity, trunk, transform.position, transform.rotation, out way, out deep)) return false;
         way.y = 0;
         if (way.sqrMagnitude < .04f) way = (at - At) * .1f + transform.right * .01f;
         push = way.normalized * deep;

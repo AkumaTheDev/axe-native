@@ -7,11 +7,11 @@ public partial class FollowCam
 {
     // from the lens to the corners of what it cuts off in front, and a little more
     const float Room = .13f, Touches = .105f, Ball = .14f;
-    const float Highest = 84, Rise = 4;
+    const float Highest = 84;
     readonly List<Shell.Cube> cubes = new List<Shell.Cube>();
     readonly List<Shell> mine = new List<Shell>(), others = new List<Shell>(), hidden = new List<Shell>();
     float lift;
-    // for the checks: how far it had to rise, and who is not drawn
+    // for the checks: how far it had to give way, and who is not drawn
     public float Lift => lift;
     public int Hides => hidden.Count;
     Player player;
@@ -79,30 +79,37 @@ public partial class FollowCam
         return false;
     }
 
-    Vector3 Way(float up) => -(Quaternion.Euler(Pitch + up, Yaw, 0) * Vector3.forward);
+    // how far it gives way: up to 1 it slides up over his head and looks down a little, from there on it looks down on him more and more.
+    // With a weapon it only slides up: the crosshair stays where it is
+    const float Up = .62f, Down = 24, Tight = .12f;
+    float Tips(float give, bool aims) => aims ? 0 : give <= 1 ? Down * give : Mathf.Lerp(Down, Mathf.Max(Down, Highest - Pitch), give - 1);
+    Vector3 Way(float give, bool aims) => -(Quaternion.Euler(Mathf.Min(Highest, Pitch + Tips(give, aims)), Yaw, 0) * Vector3.forward);
+    Vector3 From(Vector3 pivot, float give)
+    {
+        float up = Up * Mathf.Min(1, give);
+        if (up <= 0) return pivot;
+        int solid = body.car ? Solid : Feet.World;
+        if (Physics.SphereCast(pivot, .1f, Vector3.up, out var h, up + .06f, solid, QueryTriggerInteraction.Ignore)) up = Mathf.Max(0, h.distance - .06f);
+        return pivot + Vector3.up * up;
+    }
+    bool Fits(Vector3 pivot, float give, bool aims, float far, float least, out float at, out float from) => Fits(From(pivot, give), Way(give, aims), far, least, out at, out from);
 
     void Settle(Vector3 pivot, float far, float dt, bool now)
     {
         Bodies(pivot);
         bool aims = side > .5f;
-        float least = aims ? .3f : Mathf.Lerp(.8f, Mathf.Lerp(1.5f, 2.4f, drives), ride), at = 0, from = 0;
-        float want = 0;
-        bool good = Fits(pivot, Way(0), far, least, out at, out from);
-        if (!good && !aims)
-            for (float up = Rise; Pitch + up <= Highest && !good; up += Rise)
-            {
-                if (!Fits(pivot, Way(up), far, least, out at, out from)) continue;
-                good = true;
-                // just as high as it has to be, so that it glides up rather than climbs in steps
-                float low = up - Rise, high = up;
-                for (int i = 0; i < 4; i++) { float mid = (low + high) / 2; if (Fits(pivot, Way(mid), far, least, out _, out _)) high = mid; else low = mid; }
-                want = high;
-            }
+        float least = aims ? .3f : Mathf.Lerp(.8f, Mathf.Lerp(1.5f, 2.4f, drives), ride), want = 0;
+        bool good = Fits(pivot, 0, aims, far, least, out float at, out float from);
+        // a little, as long as he is still seen whole; then right over his head, where it may be close; then from above
+        for (float g = .2f; g < 1 && !good; g += .2f) if (Fits(pivot, g, aims, far, least, out at, out from)) { good = true; want = g; }
+        for (float g = 1; g <= (aims ? 1 : 2) && !good; g += .125f) if (Fits(pivot, g, aims, far, Tight, out at, out from)) { good = true; want = g; }
         // it goes there softly, but only as long as there is room on the way
         float soft = now ? want : Mathf.Lerp(lift, want, Ik.Ease(want > lift ? .05f : .28f, dt));
-        if (good && soft != want && Pitch + soft <= Highest && Fits(pivot, Way(soft), far, least, out at, out from)) lift = soft;
-        else { lift = want; Fits(pivot, Way(want), far, least, out at, out from); }
-        Vector3 way = Way(lift);
+        if (Mathf.Abs(soft - want) < .002f) soft = want;
+        if (good && soft != want && Fits(pivot, soft, aims, far, Tight, out float a, out float b)) { lift = soft; at = a; from = b; }
+        else lift = want;
+        Vector3 way = Way(lift, aims);
+        pivot = Pivot = From(pivot, lift);
         if (good)
         {
             near = now || at < near ? at : Mathf.Lerp(near, at, Ik.Ease(.2f, dt));
