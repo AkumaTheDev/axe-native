@@ -109,8 +109,8 @@ Shader "Axe/Car"
                 {
                     half3 b = UNITY_SAMPLE_TEX2DARRAY(_Bumps, float3(i.uv.xy, round(i.work.y))).xyz * 2 - 1;
                     half3 t = i.t.xyz - n * dot(n, i.t.xyz);
-                    half long2 = dot(t, t);
-                    if (long2 > .01) { t *= rsqrt(long2); n = normalize(t * b.x + cross(n, t) * (i.t.w * b.y) + n * max(b.z, .2)); }
+                    half size2 = dot(t, t);
+                    if (size2 > .01) { t *= rsqrt(size2); n = normalize(t * b.x + cross(n, t) * (i.t.w * b.y) + n * max(b.z, .2)); }
                 }
                 // what is seen edge on faces him at least a little
                 half nv = dot(n, v);
@@ -124,14 +124,14 @@ Shader "Axe/Car"
                 half3 thin = body * (1 - metal), back = lerp(half3(.04, .04, .04), body, metal);
                 // the flakes: each lies its own way, and glitters when it catches the light; from further off they are one shimmer
                 float3 cell = i.own.xyz * 520;
-                half near = painted * _Flakes * saturate(1.2 - length(fwidth(cell)));
-                if (near > .01)
+                half close = painted * _Flakes * saturate(1.2 - length(fwidth(cell)));
+                if (close > .01)
                 {
                     float3 q = floor(cell);
-                    half3 any = frac(sin(float3(dot(q, float3(12.99, 78.23, 37.72)), dot(q, float3(39.35, 11.14, 83.16)), dot(q, float3(73.16, 52.24, 9.15)))) * 43758.5) - .5;
-                    back *= 1 + near * any.x * 1.3;
-                    half spark = saturate(dot(normalize(n + any * .5), h));
-                    back += body * (near * 5 * pow(spark, 90));
+                    half3 lies = frac(sin(float3(dot(q, float3(12.99, 78.23, 37.72)), dot(q, float3(39.35, 11.14, 83.16)), dot(q, float3(73.16, 52.24, 9.15)))) * 43758.5) - .5;
+                    back *= 1 + close * lies.x * 1.3;
+                    half spark = saturate(dot(normalize(n + lies * .5), h));
+                    back += body * (close * 5 * pow(spark, 90));
                 }
                 float3 away = reflect(-v, n);
                 half2 g = Gives(r, nv);

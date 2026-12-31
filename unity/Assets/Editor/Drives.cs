@@ -247,7 +247,7 @@ public static partial class Build
         Vector3 home = car_.At;
         float yaw = car_.Yaw;
         car_.Place(home, yaw);
-        Vector3 p = By(-1.75f, 0, -1.3f);
+        Vector3 p = By(-1.95f, 0, -.5f);
         Stand(p.x, p.z, yaw + 40);
         Roll(90);
         Play(20);
