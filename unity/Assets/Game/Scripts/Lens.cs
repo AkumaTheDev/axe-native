@@ -16,7 +16,9 @@ public class Lens : MonoBehaviour
     public float Fine => Hold > 0 ? Hold : Steps[At];
     // Trial.cs: a fineness it is held at, and how often each point at an edge is looked at
     public static float Hold;
-    public static int Samples = 4;
+    // (twice: four times took 25 ms more on a Mali-G615, measured on 31 December, and is hardly told from it)
+    public const int Best = 2;
+    public static int Samples = Best;
     // what the chip took for a picture of late, and what the game itself took (ms)
     public float Chip { get; private set; }
     public float Self { get; private set; }

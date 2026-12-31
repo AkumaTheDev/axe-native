@@ -35,24 +35,24 @@ public class Trial : MonoBehaviour
         var all = new (string, Action<bool>)[]
         {
             ("as it is", _ => { }),
+            ("edges not smoothed", x => Lens.Samples = x ? 1 : Lens.Best),
+            ("edges four times", x => Lens.Samples = x ? 4 : Lens.Best),
             ("no shadows", x => sun.shadows = x ? LightShadows.None : soft),
-            ("hard shadows", x => sun.shadows = x ? LightShadows.Hard : soft),
             ("one cascade", x => QualitySettings.shadowCascades = x ? 1 : 2),
-            ("shadows to 14 m", x => QualitySettings.shadowDistance = x ? 14 : far),
-            ("edges not smoothed", x => Lens.Samples = x ? 1 : 4),
-            ("edges twice", x => Lens.Samples = x ? 2 : 4),
-            ("no film", x => film.enabled = !x),
-            ("no hdr", x => cam.allowHDR = !x),
             ("as it is", _ => { }),
-            ("no lamps", x => QualitySettings.pixelLightCount = x ? 0 : lights),
-            ("no small plants", x => Greens.Hides = x ? n => !n.StartsWith("tree") && !n.StartsWith("picture") : null),
-            ("no far trees", x => Greens.Hides = x ? n => n.StartsWith("tree") || n.StartsWith("picture") : null),
-            ("no near trees", x => Show(trees, !x)),
+            ("no grass", x => Greens.Hides = x ? n => n.StartsWith("grass") || n.StartsWith("clump") || n.StartsWith("dry") : null),
+            ("no ferns", x => Greens.Hides = x ? n => n.StartsWith("fern") : null),
+            ("no cannabis", x => Greens.Hides = x ? n => n.StartsWith("weed") : null),
+            ("no mushrooms", x => Greens.Hides = x ? n => n.StartsWith("shroom") : null),
+            ("no young firs", x => Greens.Hides = x ? n => n.StartsWith("fir") : null),
+            ("no rocks", x => Greens.Hides = x ? n => n.StartsWith("rock") || n.StartsWith("dead") : null),
+            ("as it is", _ => { }),
+            ("no trees", x => { Show(trees, !x); Greens.Hides = x ? n => n.StartsWith("tree") || n.StartsWith("picture") : null; }),
             ("no ground", x => Show(floor, !x)),
             ("no buildings", x => Show(sites, !x)),
-            ("no people", x => Show(people, !x)),
-            ("not him", x => Show(him, !x)),
             ("no car, no tiger", x => Show(rides, !x)),
+            ("no film", x => film.enabled = !x),
+            ("no buttons", x => player.hud.enabled = !x),
             ("as it is", _ => { }),
             ("a third of the points", x => Lens.Hold = x ? .35f : .6f),
             ("nothing drawn", x => cam.cullingMask = x ? 0 : mask),
@@ -81,7 +81,7 @@ public class Trial : MonoBehaviour
             PlayerPrefs.SetString("trial", Application.version);
             PlayerPrefs.Save();
         }
-        finally { Lens.Hold = 0; Lens.Samples = 4; Greens.Hides = null; }
+        finally { Lens.Hold = 0; Lens.Samples = Lens.Best; Greens.Hides = null; }
         says = "DONE, THANK YOU";
         yield return new WaitForSecondsRealtime(2);
         Destroy(this);

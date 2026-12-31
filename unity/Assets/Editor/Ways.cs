@@ -37,7 +37,7 @@ public static partial class Build
                 float top = -1e9f, soil = -1e9f;
                 foreach (var h in Physics.RaycastAll(p + Vector3.up * 3, Vector3.down, 6, ~0, QueryTriggerInteraction.Ignore))
                     if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else soil = Mathf.Max(soil, h.point.y); }
-                if (top < -1e8f) holes++; else { worst = Mathf.Max(worst, Mathf.Abs(top - p.y)); if (soil > top - .005f) through_++; }
+                if (top < -1e8f) holes++; else { worst = Mathf.Max(worst, Mathf.Abs(top - p.y)); if (soil > top - .005f && through_++ < 4) Debug.Log($"AXE road: soil {(soil - top) * 1000:0} mm over the road at {p}, {x:0.0} m from its middle, edge {Roads.Edge(p.x, p.z):0.00}"); }
             }
         Debug.Log($"AXE road: {looked} places looked at, {holes} holes, {through_} with soil through it, at most {worst * 1000:0} mm off its line");
         Need(holes == 0, $"the road has {holes} holes"); Need(through_ == 0, $"the ground comes through the road at {through_} places"); Need(worst < .04f, "the road does not lie where the land says");
@@ -75,7 +75,10 @@ public static partial class Build
             go = Mathf.Clamp((want - car_.Speed) * .35f, -.6f, .7f);
             Roll(1, go, steer);
             off = Mathf.Max(off, Roads.Off(car_.At.x, car_.At.z));
-            jolt = Mathf.Max(jolt, (car_.body.linearVelocity - before).magnitude / Fixed); before = car_.body.linearVelocity;
+            float hit = (car_.body.linearVelocity - before).magnitude / Fixed;
+            if (hit > 40 && jolt < 40)
+                Debug.Log($"AXE road: hit at {car_.At}, going {before}, by {string.Join(", ", System.Linq.Enumerable.Select(Physics.OverlapBox(car_.At + car_.transform.up * .5f, new Vector3(1.7f, .9f, 3.6f), car_.transform.rotation, ~(1 << Car.Layer), QueryTriggerInteraction.Ignore), c => c.name + " in " + (c.transform.parent ? c.transform.parent.name : "-") + " " + c.bounds.center))}");
+            jolt = Mathf.Max(jolt, hit); before = car_.body.linearVelocity;
             far += (car_.At - last).magnitude; last = car_.At;
             fast = Mathf.Max(fast, car_.Speed);
             if (steps == 60 * 4) CarShot("51-drive", 3.6f, 1.5f, 6, 0, .3f, 0, 46);

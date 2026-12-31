@@ -12,6 +12,8 @@ public class Greens : MonoBehaviour
         public Mesh[] mesh;
         public Material[] mat;
         public bool shadow;
+        // and its shadow is seen up to here (all shadows end at 34 m: Film.cs)
+        public float throws = 34;
         // drawn up to here; past `swap` as the plainer kind `low`
         public float far = 24, swap;
         public int low = -1;
@@ -25,6 +27,7 @@ public class Greens : MonoBehaviour
     const int Most = 480;
     // left out for a moment (Trial.cs)
     public static System.Func<string, bool> Hides;
+    // two heaps of each: those near enough for their shadow to be seen, and the rest
     Matrix4x4[][] at;
     int[] count;
     Camera cam;
@@ -38,9 +41,9 @@ public class Greens : MonoBehaviour
         int Of(string n) { int i = System.Array.FindIndex(kinds, k => k.name == n); if (i < 0) throw new System.Exception("nothing called " + n); return i; }
         grass = Of("grass_0"); clump = Of("clump_0"); fern = Of("fern_02_0"); dry = Of("dry_0"); fir = Of("fir_a"); rock = Of("rock_moss_set_01_0"); stone = Of("rock_moss_set_02_0");
         weed = Of("weed_a_near"); shroom = Of("shroom_0"); tree = Of("tree0_far"); picture = Of("picture0");
-        at = new Matrix4x4[kinds.Length][];
+        at = new Matrix4x4[kinds.Length * 2][];
         for (int i = 0; i < at.Length; i++) at[i] = new Matrix4x4[Most];
-        count = new int[kinds.Length];
+        count = new int[kinds.Length * 2];
     }
 
     public void Begin(Camera c)
@@ -55,22 +58,22 @@ public class Greens : MonoBehaviour
         at[k][count[k]++] = m;
         if (count[k] == Most) Flush(k);
     }
-    void Flush(int k)
+    void Flush(int heap)
     {
-        int n = count[k];
+        int n = count[heap], k = heap % kinds.Length;
         if (n == 0) return;
-        count[k] = 0;
+        count[heap] = 0;
         if (Hides != null && Hides(kinds[k].name)) return;
         var kind = kinds[k];
         for (int i = 0; i < kind.mesh.Length; i++)
         {
-            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, shadowCastingMode = kind.shadow ? ShadowCastingMode.On : ShadowCastingMode.Off };
-            Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[k], n);
+            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, shadowCastingMode = kind.shadow && heap == k ? ShadowCastingMode.On : ShadowCastingMode.Off };
+            Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[heap], n);
             Tris += (int)kind.mesh[i].GetIndexCount(0) / 3 * n;
         }
         Drawn += n;
     }
-    public void End() { for (int k = 0; k < kinds.Length; k++) Flush(k); }
+    public void End() { for (int k = 0; k < count.Length; k++) Flush(k); }
 
     static bool Sees(Plane[] view, Vector3 p, float r)
     {
@@ -89,7 +92,9 @@ public class Greens : MonoBehaviour
             var k = kinds[it.kind];
             // what throws a shadow is drawn a little past the edge of the view too
             if (!Sees(view, new Vector3(it.m.m03, it.m.m13 + k.round * .5f, it.m.m23), k.shadow && d < 400 ? k.round + 2.5f : k.round)) continue;
-            Put(k.low >= 0 && d > k.swap * k.swap ? k.low : it.kind, it.m);
+            int as_ = k.low >= 0 && d > k.swap * k.swap ? k.low : it.kind;
+            float throws = k.throws + k.round;
+            Put(k.shadow && d > throws * throws ? as_ + kinds.Length : as_, it.m);
         }
     }
     public void Tree(int kind, in Matrix4x4 m, Plane[] view) { if (Sees(view, new Vector3(m.m03, m.m13 + 6, m.m23), 8)) Put(tree + kind, m); }

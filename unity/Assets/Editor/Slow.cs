@@ -4,7 +4,7 @@ using UnityEngine;
 // "look time" in ci/stage: what a check picture costs on the cloud machine, which has no graphics card, and which part of it is dear.
 public static partial class Build
 {
-    static int smooth = 4;
+    static int smooth = Lens.Best;
     static void Slow()
     {
         double Took(Action a) { var c = System.Diagnostics.Stopwatch.StartNew(); a(); return c.Elapsed.TotalMilliseconds; }
@@ -19,7 +19,7 @@ public static partial class Build
         void Every(string where)
         {
             Try(where, "as it is");
-            smooth = 1; Try(where, "edges not smoothed"); smooth = 2; Try(where, "edges half smoothed"); smooth = 4;
+            smooth = 1; Try(where, "edges not smoothed"); smooth = 4; Try(where, "edges smoothed twice as well"); smooth = Lens.Best;
             Try(where, "half as wide and high", 640, 296);
             QualitySettings.shadows = ShadowQuality.Disable; Try(where, "no shadows"); QualitySettings.shadows = ShadowQuality.All;
             QualitySettings.shadowResolution = ShadowResolution.Medium; Try(where, "coarse shadows"); QualitySettings.shadowResolution = ShadowResolution.VeryHigh;

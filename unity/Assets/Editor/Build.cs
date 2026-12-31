@@ -89,6 +89,8 @@ public static partial class Build
         // Unity leaves the phone one coarse shadow picture for everything in sight, with hard steps at its edges; so it is as in the check pictures
         var tier = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3);
         tier.cascadedShadowMaps = true;
+        // half as much to carry for every point of the picture, and nothing in it needs a see-through share
+        tier.hdrMode = UnityEngine.Rendering.CameraHDRMode.R11G11B10;
         UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3, tier);
         // solid shapes are worked out here, not on the phone while he runs
         PlayerSettings.bakeCollisionMeshes = true;

@@ -110,6 +110,7 @@ public static partial class Build
         Add(34, false, "shroom_0", "shroom_1", "shroom_2", "shroom_3", "shroom_4");
         Add(999, false, "tree0_far", "tree1_far", "tree2_far", "tree3_far");
         kinds.AddRange(Pictures());
+        foreach (var k in kinds) k.throws = k.name.StartsWith("fern") ? 13 : k.name.StartsWith("weed") ? 17 : k.name.StartsWith("rock_moss_set_02") ? 15 : 34;
         Debug.Log("AXE plants: " + string.Join(", ", kinds.Select(k => $"{k.name} {k.mesh.Sum(m => (int)m.GetIndexCount(0) / 3)}")));
 
         var w = world.gameObject.AddComponent<World>();
