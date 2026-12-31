@@ -115,7 +115,7 @@ public class Tiger : MonoBehaviour
         if (Mathf.Abs(at.y - At.y) < 1.1f)
         {
             // seen from above: its trunk, and its neck and head wherever it looks; his head is wider than what else he is measured by
-            float wide = who.radius + .1f, half = trunk.height / 2 - trunk.radius;
+            float wide = who.radius + .18f, half = trunk.height / 2 - trunk.radius;
             Vector3 ahead = Quaternion.Euler(0, Yaw, 0) * Vector3.forward, mid = At + ahead * trunk.center.z;
             void Meets(Vector3 a, Vector3 b, float thick)
             {

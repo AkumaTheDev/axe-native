@@ -53,3 +53,9 @@ def word(t,size,x0,y0): f=font(size);b=f.getbbox(t);m=Image.new('L',(b[2]-b[0],b
 k=MELT.resize((round(MELT.width*330/MELT.height),330),Image.LANCZOS);k=np.asarray(k);s[170:500,12:12+k.shape[1],3]=k
 at=dict(name=word('SCHIZODIO',136,14,14),company=word('COMPANY',60,360,200),melt=[12/1024,170/512,(12+k.shape[1])/1024,500/512])
 Image.fromarray(s).save(T+'drip_sign.png');json.dump(dict(cells=CELL,sign=at),open(R+'source/drip/cells.json','w'));print(at,len(CELL))
+# sixteen of the wardrobe's own shirts on one sheet, for the rails
+import glob
+W=R+'unity/Assets/Game/Resources/wear/top_';TEES=['schizodio-company-blue-tshirt','schizodio-company-brown-tshirt','im-with-schizodio-tshirt','schizo-red-tshirt','schizo-hut-tshirt','schizo-duck-tshirt','schizo-frog-tshirt','schizo-king-sweater','schizo-game-tshirt','pixelated-mushroom-tshirt','zabubus_tshirt','starknet-tshirt','ekubo-tshirt','puff-tshirt','pink-puffer','stoney-puffer']
+t=Image.new('RGB',(2048,2048))
+for i,n in enumerate(TEES): t.paste(Image.open(W+n+'.jpg').convert('RGB').resize((512,512)),(i%4*512,i//4*512))
+t.save(T+'drip_tees.jpg',quality=90)

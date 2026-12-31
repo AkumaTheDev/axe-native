@@ -278,9 +278,19 @@ public static partial class Build
 
         Physics.simulationMode = mode;
 
+        Ram(site, spot, "__ware_", "the warehouse", -3, 3, -4, 5, 60);
+        Debug.Log($"AXE all of the warehouse in {clock.Elapsed.TotalSeconds:0} s");
+        Doors(0);
+        Stand(0, 0, 0);
+    }
+
+    static void Ram(Site site, Land.Spot spot, string mark, string name, int a0, int a1, int b0, int b1, int least)
+    {
+        Transform t = him.transform;
+        Vector3 W(float x, float y, float z) => In(spot, x, y + .1f, z);
         // he runs at everything from everywhere: nowhere through what can be seen
         var seen = new List<GameObject>();
-        foreach (var f in site.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains("__ware_") && f.gameObject.layer != global::Loose.Layer && !f.name.Contains("lines") && !f.name.Contains("lamp")))
+        foreach (var f in site.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains(mark) && f.gameObject.layer != global::Loose.Layer && !f.name.Contains("lines") && !f.name.Contains("lamp")))
         {
             var g = new GameObject(f.name) { layer = 2 };
             g.transform.SetPositionAndRotation(f.transform.position, f.transform.rotation);
@@ -291,8 +301,8 @@ public static partial class Build
         Physics.SyncTransforms();
         int runs = 0, through = 0;
         var where = new List<string>();
-        for (int a = -3; a <= 3; a++)
-            for (int b = -4; b <= 5; b++)
+        for (int a = a0; a <= a1; a++)
+            for (int b = b0; b <= b1; b++)
             {
                 Vector3 from = W(a * 1.85f + .35f, .05f, b * 1.9f + .3f);
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .32f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
@@ -319,10 +329,8 @@ public static partial class Build
             }
         beat = Tick;
         foreach (var g in seen) Object.DestroyImmediate(g);
-        Debug.Log($"AXE ran at the warehouse {runs} times, through it {through}: {string.Join(" ", where.Distinct().Take(14))}; all of it in {clock.Elapsed.TotalSeconds:0} s");
-        Need(runs > 60, "the warehouse's walls were not tried");
-        Need(through == 0, "he walks through things in the warehouse");
-        Doors(0);
-        Stand(0, 0, 0);
+        Debug.Log($"AXE ran at {name} {runs} times, through it {through}: {string.Join(" ", where.Distinct().Take(14))}");
+        Need(runs > least, name + "'s walls were not tried");
+        Need(through == 0, "he walks through things in " + name);
     }
 }

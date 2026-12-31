@@ -18,7 +18,7 @@ public class Site : MonoBehaviour
         also = id; id = spare;
     }
     public float step = .1f;
-    public bool shop, ware;
+    public bool shop, ware, store;
     public void Forget(Moves m) { m.Drop(id); if (also >= 0) m.Drop(also); }
     // the foot of each ladder, and (x, z) the way out of it, y how high its top rung is
     public Vector3[] ladderFoot = new Vector3[0], ladderOut = new Vector3[0];

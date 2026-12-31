@@ -33,14 +33,17 @@ public partial class FollowCam
         foreach (var s in others) s.Add(cubes, Room);
     }
 
+    static readonly RaycastHit[] met = new RaycastHit[32];
     // how far it is free that way: the ground, buildings, trunks, and small things that lie about
     float Free(Vector3 from, Vector3 way, float far)
     {
         int solid = body.car ? Solid : Feet.World;
         float d = far;
-        if (Physics.SphereCast(from, Ball, way, out var h, far, solid, QueryTriggerInteraction.Ignore)) d = h.distance;
+        // (all of them: a single cast that starts out touching something sees nothing else either)
+        int n = Physics.SphereCastNonAlloc(from, Ball, way, met, far, solid, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++) if (met[i].distance > 0) d = Mathf.Min(d, met[i].distance);
         // the ball does not see what it already touches at the start
-        if (Physics.Raycast(from, way, out h, far + Ball, solid, QueryTriggerInteraction.Ignore)) d = Mathf.Min(d, h.distance - Ball);
+        if (Physics.Raycast(from, way, out var h, far + Ball, solid, QueryTriggerInteraction.Ignore)) d = Mathf.Min(d, h.distance - Ball);
         if (Physics.SphereCast(from, .1f, way, out h, d, Loose.Mask, QueryTriggerInteraction.Ignore) && h.rigidbody && h.rigidbody.isKinematic) d = h.distance;
         return Mathf.Max(0, d);
     }
@@ -81,7 +84,7 @@ public partial class FollowCam
 
     // how far it gives way: up to 1 it slides up over his head and looks down a little, from there on it looks down on him more and more.
     // With a weapon it only slides up: the crosshair stays where it is
-    const float Up = .62f, Down = 24, Tight = .12f;
+    const float Up = .62f, Down = 24, Tight = .02f;
     float Tips(float give, bool aims) => aims ? 0 : give <= 1 ? Down * give : Mathf.Lerp(Down, Mathf.Max(Down, Highest - Pitch), give - 1);
     Vector3 Way(float give, bool aims) => -(Quaternion.Euler(Mathf.Min(Highest, Pitch + Tips(give, aims)), Yaw, 0) * Vector3.forward);
     Vector3 From(Vector3 pivot, float give)

@@ -6,8 +6,8 @@ using UnityEngine;
 public static class Land
 {
     public const float Chunk = 16, TreeCell = 16f / 3;
-    public enum Place { None, Shop, Fort, Lookout, Warehouse }
-    public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height; public long id; }
+    public enum Place { None, Shop, Fort, Lookout, Warehouse, Store }
+    public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height, edge = Edge; public long id; }
 
     // numbers that look like chance but are always the same for the same seed
     public struct Dice
@@ -53,6 +53,8 @@ public static class Land
     // the two places the first road passes close by: it runs at their height there (Roads.Level)
     public static readonly Vector2 Shop = Door + new Vector2(-6.62f, 4.39f), ShopHalf = new Vector2(12.7f, 10.7f), WareHalf = new Vector2(7.7f, 11.2f);
     public static readonly float ShopHeight = Wild(Shop.x, Shop.y), WareHeight = Wild(Yards.x, Yards.y);
+    // the clothes store, across the road from the dispensary's door, its front to the road. Its bank is short: the fort stands close behind it
+    public static readonly Spot Store = new Spot { place = Place.Store, at = new Vector2(30.1f, Roads.Crossing), half = new Vector2(7.5f, 7.7f), turn = 90, height = ShopHeight, edge = 5.5f, id = Key(1 << 20, 0) };
     // how far in front of its middle the warehouse's front wall stands
     public const float Front = 7.5f;
 
@@ -90,6 +92,8 @@ public static class Land
                 var s = At(a, b);
                 if (s.place != Place.None && Out(s, x, z) < reach) into.Add(s);
             }
+        // (last: its own plot is quite level, whatever is near)
+        if (Out(Store, x, z) < reach) into.Add(Store);
     }
     // how far outside a place's plot this is
     public static float Out(Spot s, float x, float z)
@@ -106,8 +110,8 @@ public static class Land
         {
             var s = near[i];
             float o = Out(s, x, z);
-            if (o >= Edge) continue;
-            float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop || s.place == Place.Warehouse ? 1 : .9f;
+            if (o >= s.edge) continue;
+            float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store ? 1 : .9f;
             h = Mathf.Lerp(h, s.height, k * level);
             hold = Mathf.Max(hold, k);
         }

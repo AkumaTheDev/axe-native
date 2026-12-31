@@ -12,6 +12,9 @@ public partial class Hud : MonoBehaviour
     public Coins coins;
     public Holder holder;
     public Wardrobe wardrobe;
+    // before the mirror in the store: the wardrobe opens by itself
+    bool dresses;
+    public void Dress() => dresses = true;
     public Shader marks;
     public Font medium, strong, mono;
     // what he can hold, in Player's order and then the tiger's paw, four to a row (blender/icons.py)
@@ -160,6 +163,7 @@ public partial class Hud : MonoBehaviour
         if (Pressed("update")) updater.Tap();
         if (Pressed("menu") && (Menu = !Menu) == false) { wardrobe.Close(); account.Shut(); }
         if (Pressed("account")) { wardrobe.Close(); account.Tap(); }
+        if (dresses) { dresses = false; Menu = true; account.Shut(); if (!wardrobe.Open) wardrobe.Tap(); player.cam.Front(); }
         if (Pressed("closet")) { wardrobe.Tap(); if (wardrobe.Open) player.cam.Front(); }
         // held, an arrow runs on through the row
         if (Input.touchCount == 0) heldFor = 0;
@@ -279,7 +283,7 @@ public partial class Hud : MonoBehaviour
             x = v.x; y = 1 - v.y;
             return v.z > 0;
         }
-        string does = b.Hint(out var over) ?? player.CarHint(out over) ?? player.TigerHint(out over);
+        string does = b.Hint(out var over) ?? player.CarHint(out over) ?? player.TigerHint(out over) ?? player.FitHint(out over);
         if (does != null && On(over, out float bx, out float by))
         {
             m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);

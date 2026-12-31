@@ -109,7 +109,7 @@ public partial class Player : MonoBehaviour
         var s = body.swing;
         bool free = !s.Busy && !boom.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
         // the triangle: a box in reach is taken, one in his hands is put down, and he gets on what he can ride
-        if (hud.Pressed("triangle") && free && !boxes.Use() && !GetIn()) GetOn();
+        if (hud.Pressed("triangle") && free && !boxes.Use() && !GetIn() && !GetOn()) TryOn();
         // the weapon button: the axe, the one he throws, the paint marker, the rifle, the bazooka, his bare fists
         else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None && trip == Trip.None) Hold(Round_[(System.Array.IndexOf(Round_, holds) + 1) % Round_.Length]);
         Move();

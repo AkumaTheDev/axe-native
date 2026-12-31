@@ -233,7 +233,7 @@ public static partial class Build
         // the check itself: put into the tiger on purpose, it has to say so
         {
             Bake_();
-            Vector3 chest = cat.bones.First(b => b.name == "c_spine_02_00").position;
+            Vector3 chest = cat.bones.First(b => b.name == "c_spine_02").position;
             int told = 0;
             for (int y = 0; y < 360; y += 45) if (Inside(chest, Quaternion.Euler(5, yaw + y, 0)) == "the tiger") told++;
             Debug.Log($"AXE view: put inside the tiger on purpose, the check notices it {told} times in 8");
