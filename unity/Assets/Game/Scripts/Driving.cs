@@ -24,7 +24,7 @@ public partial class Player
     }
 
     public bool Drivable => car && trip == Trip.None && seat == Seat.None && !Laden && !body.Down && !body.moves.Holds && !body.flight.Airborne && body.moves.ThrowStage == 0
-        && Mathf.Abs(car.Speed) < .6f && car.transform.up.y > .75f && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Reach_ && Free(Beside_(StepsAt), out _);
+        && Mathf.Abs(car.Speed) < .6f && car.transform.up.y > .75f && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Reach_ && Free(Beside_(StepsAt), body.moves.At.y, out _);
 
     // another door, the bonnet or the boot, when he stands nearer to that than to the driver's door
     int lid = -1;

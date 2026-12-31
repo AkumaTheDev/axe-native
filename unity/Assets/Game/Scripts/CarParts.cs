@@ -84,6 +84,9 @@ public partial class Car
     void OnCollisionEnter(Collision c)
     {
         float hard = c.relativeVelocity.magnitude;
+        // a trunk that is too thin for what hits it, or that an axe has been at, goes down
+        var tree = c.collider.GetComponentInParent<ChopTree>();
+        if (tree && tree.Stands && hard > 3) tree.Rammed(c.GetContact(0).point, -c.relativeVelocity, Mass);
         if (hard < 1.2f || bumped > 0) return;
         bumped = .18f;
         Sound(Heard.Bump, c.GetContact(0).point, Mathf.Clamp01(hard / 11));

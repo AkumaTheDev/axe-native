@@ -24,6 +24,9 @@ public static partial class Build
         return s.Substring(b, e - b).Replace("[", " ").Replace("]", " ").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     }
 
+    // triangle, circle, cross, square, in the colours of the buttons (blender/car.py)
+    static readonly Color32[] Shapes = { new Color32(0, 228, 135, 255), new Color32(255, 55, 55, 255), new Color32(0, 180, 255, 255), new Color32(247, 131, 201, 255) };
+
     static Material CarMat(string sub)
     {
         string key = "car_" + sub;
@@ -44,7 +47,9 @@ public static partial class Build
     {
         if (!CarHere) { Debug.Log("AXE car: not here, the game is built without it"); return; }
         Vector3 cat = p.tiger.transform.position;
-        for (float d = 7.5f; d < 26; d += .75f)
+        float best = -1, turned = 0;
+        Vector3 place = Vector3.zero;
+        for (float d = 7.5f; d < 22; d += .75f)
             for (int k = 0; k < 15; k++)
             {
                 float a = (k % 2 == 0 ? -1 : 1) * (12 + (k + 1) / 2 * 8) * Mathf.Deg2Rad;
@@ -57,12 +62,16 @@ public static partial class Build
                     Vector3 f = Quaternion.Euler(0, yaw, 0) * Vector3.forward, l = Quaternion.Euler(0, yaw, 0) * Vector3.left;
                     float lo = 1e9f, hi = -1e9f;
                     bool good = true;
-                    for (int q = -2; q <= 4 && good; q++) { Vector3 w = s + f * (q * 1.6f); good = Tiger.Open(w) && Tiger.Open(w + l * 1.4f); if (q > 2) continue; float h = H(w.x, w.z); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
+                    int q = -2;
+                    for (; q <= 4 && good; q++) { Vector3 w = s + f * (q * 1.6f); good = Tiger.Open(w) && Tiger.Open(w + l * 1.4f); if (q > 2) continue; float h = H(w.x, w.z); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
                     if (!good || hi - lo > .55f) continue;
-                    p.car = Drivable(At(s.x, s.z), yaw);
-                    return;
+                    // of all the places the one with the longest open way ahead, and rather a near one
+                    for (; q < 26 && Tiger.Open(s + f * (q * 1.6f)); q++) { }
+                    float worth = q * 1.6f - d * .5f;
+                    if (worth > best) { best = worth; place = s; turned = yaw; }
                 }
             }
+        if (best >= 0) { p.car = Drivable(At(place.x, place.z), turned); Debug.Log($"AXE car: {best + place.magnitude * .5f:0} m of open way before it, {place.magnitude:0} m from the start"); return; }
         throw new Exception("no place for the car");
     }
 
@@ -185,7 +194,7 @@ public static partial class Build
         // how the steering wheel is tipped: its middle's own facing
         var rim = head.parts.First(p => p.name == "steeringwheel" && p.lod == 0);
         var look = Numbers(text, "mats");
-        int rows = head.kind.Length;
+        int rows = head.kind.Length, shapes = 0;
         car.look = new Vector4[80]; car.work = new Vector4[80]; car.paint = new float[80];
         if (rows > 80) throw new Exception($"{rows} materials on the car");
         for (int i = 0; i < rows; i++)
@@ -193,7 +202,17 @@ public static partial class Build
             car.look[i] = new Vector4(look[i * 8], look[i * 8 + 1], look[i * 8 + 2], look[i * 8 + 3]);
             car.work[i] = new Vector4(look[i * 8 + 4], look[i * 8 + 5], look[i * 8 + 6], look[i * 8 + 7]);
             car.paint[i] = head.kind[i] == 1 ? 1 : 0;
+            // the four shapes: deeper in colour and not so bright that the film would turn them all to white and cyan
+            foreach (var c in Shapes)
+            {
+                Color l = ((Color)c).linear;
+                if (car.work[i].w < .9f || Mathf.Abs(l.r - car.look[i].x) + Mathf.Abs(l.g - car.look[i].y) + Mathf.Abs(l.b - car.look[i].z) > .03f) continue;
+                car.look[i] = new Vector4(Mathf.Pow(l.r, 1.5f), Mathf.Pow(l.g, 1.5f), Mathf.Pow(l.b, 1.5f), 0);
+                car.work[i].w = .27f;
+                shapes++;
+            }
         }
+        if (shapes != 4) throw new Exception($"{shapes} of the four shapes on the car");
         var voice = new GameObject("Engine", typeof(AudioSource), typeof(CarVoice));
         voice.transform.SetParent(root.transform, false);
         var src = voice.GetComponent<AudioSource>();

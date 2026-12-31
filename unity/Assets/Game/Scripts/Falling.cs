@@ -76,7 +76,8 @@ public partial class ChopTree
         body.solverIterations = 12;
         body.linearDamping = .02f;
         body.angularDamping = .10f;
-        body.maxAngularVelocity = 6;
+        // nothing makes it go round faster than its own weight would by the time it is down
+        body.maxAngularVelocity = 1.5f * Mathf.Sqrt(29.4f / len);
         body.sleepThreshold = .02f;
         // it turns over the strip that is left
         hinge = top.gameObject.AddComponent<HingeJoint>();
@@ -185,6 +186,14 @@ public partial class ChopTree
             float r = Round(Vector3.Distance(b, transform.position)), wide = r + (i > 2 ? .30f : .03f);
             // panes, from where this bit was to where it is, and a little ahead: the boughs come first
             if (Glass.Strike(a, b + v.normalized * wide, 1, v)) body.angularVelocity *= .995f;
+            // the boughs reach far beyond the trunk: where that comes to rest on a wall, they go through the windows in it
+            float up = Mathf.Lerp(Low + .3f, 13.4f, i / (Points - 1f));
+            if (up > 3.2f && speed > 1.6f)
+            {
+                float bough = 2.1f * Size * Mathf.Clamp01((14.5f - up) / 9), hangs = .8f;
+                Glass.Strike(b, b + v.normalized * bough, 1, v);
+                Glass.Strike(b, b + (v.normalized + Vector3.down * hangs).normalized * bough, 1, v);
+            }
             Loose.Crush(b, next, wide, v);
             int n = Physics.OverlapCapsuleNonAlloc(b, next, wide, near, ~0, QueryTriggerInteraction.Ignore);
             for (int k = 0; k < n; k++)
@@ -228,6 +237,16 @@ public partial class ChopTree
         Vector3 way = new Vector3(v.x, 0, v.z).normalized;
         t.Topple(way * (t.thick * 2));
         body.angularVelocity *= .8f;
+    }
+    // run into by something of this weight: it is stopped within a fifth of a second
+    public void Rammed(Vector3 at, Vector3 v, float heavy)
+    {
+        if (falling) return;
+        float up = Mathf.Max(.5f, at.y - transform.position.y), pushes = heavy * v.magnitude / .2f * up;
+        Needles(24, 0);
+        if (pushes < Bears(thick, Through)) { Shiver(at - v, Mathf.Clamp01(.3f + pushes / Bears(thick, Through))); return; }
+        v.y = 0;
+        Topple(v.normalized * (thick * 2));
     }
     // how strong a blow it would take, for checks
     public static float Bears(float thick, float through) { float l = Mathf.Max(.05f, 1 - through); return 40e6f * .785f * thick * thick * thick * l * l * l; }

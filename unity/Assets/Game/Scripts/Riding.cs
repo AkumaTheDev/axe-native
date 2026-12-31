@@ -34,10 +34,12 @@ public partial class Player
     static readonly Collider[] full = new Collider[8];
     // room for him to stand there, on ground about as high as the tiger's
     bool Free(int s) => Free(Side(s), out _);
-    bool Free(Vector3 at, out Vector3 floor)
+    bool Free(Vector3 at, out Vector3 floor) => Free(at, tiger.At.y, out floor);
+    // level: how high what he gets on or off stands
+    bool Free(Vector3 at, float level, out Vector3 floor)
     {
         floor = at;
-        if (!Tiger.Ground(at, .9f, out var h) || Mathf.Abs(h.point.y - tiger.At.y) > .8f) return false;
+        if (!Tiger.Ground(at, .9f, out var h) || Mathf.Abs(h.point.y - level) > .8f) return false;
         floor = h.point;
         int n = Physics.OverlapCapsuleNonAlloc(floor + Vector3.up * .6f, floor + Vector3.up * 1.2f, .22f, full, Feet.World, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++) if (full[i].name != "Ground") return false;
