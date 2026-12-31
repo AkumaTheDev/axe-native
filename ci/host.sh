@@ -6,7 +6,7 @@ K=$RUNNER_TEMP/link; S=$RUNNER_TEMP/sess; mkdir -p "$K" "$S" out; [ -s "$RUNNER_
 gh release view signin > /dev/null 2>&1 || gh release create signin --draft --title "Sign-in (automatic)" --notes - > /dev/null
 say(){ gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) $1 $(git rev-parse HEAD)" > /dev/null; }
 number(){ echo $(($(gh release list -L 30 --json tagName -q '.[].tagName' | sed -n 's/^build-//p' | sort -n | tail -1) + 1)) > "$K/number"; }
-say building; number; bash ci/move.sh || exit 1
+say building; number; bash ci/move.sh || exit 1; bash ci/car.sh || exit 1
 [ "$UNITY_SESSION" ] && printf '%s' "$UNITY_SESSION" | base64 -d | xz -d | tar x -C "$S"
 docker run -d --name game -v "$PWD:/work" -v "$K:/link" -v "$RUNNER_TEMP/axe.p12:/axe.p12:ro" -v "$S:/sess:ro" -e ASK -e KEYSTORE_PASS "$IMAGE" bash /work/ci/build.sh > /dev/null || exit 1
 docker logs -f game & last=; how=bad
@@ -25,7 +25,7 @@ again(){ # waits for the next push; fails when none comes, or when it changes th
     [ "$(git rev-parse FETCH_HEAD)" = "$old" ] && continue
     git diff --quiet "$old" FETCH_HEAD -- ci/host.sh ci/build.sh .github || return 1
     git reset -q --hard FETCH_HEAD; echo "next: $(git log -1 --format='%h %s')"; say building; number
-    bash ci/move.sh > /dev/null && python3 ci/move_test.py && return 0
+    bash ci/move.sh > /dev/null && bash ci/car.sh > /dev/null && python3 ci/move_test.py && return 0
     how=bad; say bad; echo "the movement library does not work"; old=$(git rev-parse HEAD); end=$((SECONDS + 1800))
   done
   return 1

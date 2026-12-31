@@ -73,6 +73,9 @@ public class Jet : MonoBehaviour
     }
 
     // after everything else has moved him
+    // in the car there is no room for it on his back: it lies in the boot
+    public void Away(bool on) { gameObject.SetActive(!on); }
+
     public void Ride()
     {
         Vector3 at = Vector3.zero, f = Vector3.zero, u = Vector3.zero;

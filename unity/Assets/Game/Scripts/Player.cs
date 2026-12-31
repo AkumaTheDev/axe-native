@@ -34,7 +34,7 @@ public partial class Player : MonoBehaviour
     static readonly Holds[] Round_ = { Holds.Axe, Holds.Spark, Holds.Marker, Holds.Rifle, Holds.Rocket, Holds.Fists };
     Holds holds;
     // which of them he has in his hands, for the button that uses it
-    public int Weapon => Rides ? 5 : body.spark ? 6 : (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
+    public int Weapon => Aboard ? 7 : Rides ? 5 : body.spark ? 6 : (int)(body.bare ? Holds.Fists : body.armed ? Holds.Marker + body.which : Holds.Axe);
     public bool Down => body.Down;
 
     void Awake() { Main = this; }
@@ -104,13 +104,14 @@ public partial class Player : MonoBehaviour
             transform.position = Vector3.Lerp(transform.position, p, 1 - Mathf.Pow(.75f, Time.deltaTime * 60));
             return;
         }
+        if (Aboard) { Driving(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;
         bool free = !s.Busy && !boom.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
         // the triangle: a box in reach is taken, one in his hands is put down, and he gets on what he can ride
-        if (hud.Pressed("triangle") && free && !boxes.Use()) GetOn();
+        if (hud.Pressed("triangle") && free && !boxes.Use() && !GetIn()) GetOn();
         // the weapon button: the axe, the one he throws, the paint marker, the rifle, the bazooka, his bare fists
-        else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None) Hold(Round_[(System.Array.IndexOf(Round_, holds) + 1) % Round_.Length]);
+        else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None && trip == Trip.None) Hold(Round_[(System.Array.IndexOf(Round_, holds) + 1) % Round_.Length]);
         Move();
         if (body.Down || Rides) return;
         if (Bare) Fists.Land(body, this, Time.deltaTime); else if (!body.spark) Swinging(s);
@@ -141,6 +142,7 @@ public partial class Player : MonoBehaviour
             m.Tell(to.normalized * want, Quaternion.LookRotation(to).eulerAngles.y);
         }
         if (seat == Seat.Goes) { Approach(m, dt); if (Rides) return; }
+        if (trip != Trip.None) { Board(m, dt); if (Rides) return; }
         // held, the arm stays cocked; let go, it throws
         if (bombs.Ready && !m.Holds && !Laden && hud.Held("bomb")) m.Throw();
         // the ladders in reach; a trunk is one when he jumps at it

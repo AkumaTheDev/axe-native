@@ -59,6 +59,9 @@ public partial class ChopTree
             c.center = Vector3.up * (5.2f + i * 2.2f); c.radius = .50f - i * .09f;
             c.sharedMaterial = Rough;
         }
+        // while it still turns on its own stump, the stump is not in its way: what is cut out between them has room for it
+        low ??= Own(transform);
+        Stumped(false);
         body = top.gameObject.AddComponent<Rigidbody>();
         // green fir: 800 kg to the cubic metre, a trunk that tapers, and its boughs
         float len = Long - cut, m = 800 * Mathf.PI * thick * thick * len * .42f + 40 * len * Size;
@@ -126,10 +129,15 @@ public partial class ChopTree
         if (sinks > 4) { lying.Remove(this); top.gameObject.SetActive(false); enabled = false; }
     }
 
+    void Stumped(bool solid)
+    {
+        foreach (var a in top.GetComponents<Collider>()) foreach (var b in low) if (a && b) Physics.IgnoreCollision(a, b, !solid);
+    }
     void Tear()
     {
         if (torn) return;
         torn = true;
+        Stumped(true);
         Glass.Kill(hinge);
         hinge = null;
         Sfx.Breaks(pivot);

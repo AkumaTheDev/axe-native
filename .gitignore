@@ -9,6 +9,8 @@ unity/Logs/
 unity/UserSettings/
 unity/obj/
 unity/Assets/Game/Made/
+unity/Assets/Game/Car/
+unity/Assets/Game/Car.meta
 out/
 unity/Assets/Plugins/Android/arm64-v8a*
 unity/Assets/Plugins/x86_64*

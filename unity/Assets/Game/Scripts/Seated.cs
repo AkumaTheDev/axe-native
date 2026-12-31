@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// How he gets into the car and sits in it. The way in was searched for on the car's and his own real shapes until nothing of him went through
+// anything of it at any moment (source/car/enter.py); here it is played, his hands reach for what is there, and the wheel turns under them.
+public partial class Wear
+{
+    // the seat goes this much lower for him, in the car's own metres (x right, y up, z ahead)
+    readonly Dictionary<Transform, Quaternion> bind = new Dictionary<Transform, Quaternion>();
+    void Binds(System.Func<Transform, Matrix4x4> rest) { foreach (var t in new[] { thigh[0], thigh[1], shin[0], shin[1], foot[0], foot[1], toe[0], toe[1] }) bind[t] = rest(t).rotation; }
+
+    static float[] key;
+    // the pose at a moment of the way in, 0 beside the car .. 1 seated
+    static float[] Key(float on)
+    {
+        key ??= new float[Seated.Wide];
+        var p = Seated.Path;
+        int n = p.Length / Seated.Wide;
+        float t = Mathf.Clamp01(on) * (n - 1);
+        int i = Mathf.Min((int)t, n - 2);
+        float u = t - i;
+        for (int k = 0; k < Seated.Wide; k++)
+        {
+            float P(int j) => p[Mathf.Clamp(j, 0, n - 1) * Seated.Wide + k];
+            float a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+            key[k] = b + .5f * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+        }
+        return key;
+    }
+    static Quaternion Ahead(float d) => Quaternion.AngleAxis(-d, Vector3.right);
+    static Quaternion Round_(float d) => Quaternion.AngleAxis(-d, Vector3.up);
+    static Quaternion Tip(float d) => Quaternion.AngleAxis(-d, Vector3.forward);
+    public static Vector3 SeatAt(float on) { var q = Key(on); return new Vector3(q[0], q[2], q[1]); }
+
+    float gazeIn, driveLean;
+    readonly float[] held = new float[2];
+    // on: how far in he is; first: how much of his standing pose is still in it (1 at the very start); look: where the camera looks
+    public void InCar(Car car, Hands hands, float on, float first, Vector3 look, float grip, float dt)
+    {
+        if (first > 0) { stood ??= new Quaternion[Posed.Length]; for (int i = 0; i < posed.Length; i++) stood[i] = posed[i].rotation; }
+        Vector3 from = hips.position;
+        foreach (var s in still) s.Key.localRotation = s.Value;
+        var q = Key(on);
+        Quaternion c = car.frame.rotation;
+        // driving, his body gives way to the bends, and his eyes go into them
+        float sits = Mathf.Clamp01((on - .97f) / .03f);
+        Vector3 pull = car.Pull;
+        driveLean += (Mathf.Clamp(pull.x * .45f, -3.5f, 3.5f) * sits - driveLean) * Ik.Ease(.18f, dt);
+        float to = 0;
+        if (sits > 0)
+        {
+            Vector3 flat = Quaternion.Inverse(c) * look;
+            to = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            to = Mathf.Abs(to) > 120 ? 0 : Mathf.Clamp(to * .35f + car.Steer * .35f, -Seated.Turns, Seated.Turns);
+        }
+        gazeIn += (to * sits - gazeIn) * Ik.Ease(.2f, dt);
+
+        Quaternion hip = c * Round_(q[3]) * Tip(q[5]) * Ahead(-q[4]);
+        hips.rotation = hip * straight[hips];
+        hips.position = car.frame.TransformPoint(new Vector3(q[0], q[2], q[1]));
+        Quaternion trunk = hip * Quaternion.AngleAxis(-driveLean, Vector3.forward);
+        spine.rotation = trunk * straight[spine]; chest.rotation = trunk * straight[chest]; upper.rotation = trunk * straight[upper];
+        Quaternion nape = trunk * Quaternion.AngleAxis(driveLean * .5f, Vector3.forward) * Ahead(-q[6] * .4f) * Tip(q[7] * .4f);
+        neck.rotation = nape * straight[neck];
+        head.rotation = nape * Ahead(-q[6] * .6f) * Tip(q[7] * .6f) * Quaternion.AngleAxis(gazeIn, Vector3.up) * straight[head];
+        for (int i = 0; i < 2; i++)
+        {
+            int o = i == 0 ? 8 : 11, s = i == 0 ? -1 : 1;
+            Quaternion t = hip * Round_(-s * q[o + 1]) * Ahead(q[o]), l = t * Ahead(-q[o + 2]), f = l * Ahead(Mathf.Clamp(q[o + 2] - q[o], -25, 20));
+            thigh[i].rotation = t * bind[thigh[i]];
+            shin[i].rotation = l * bind[shin[i]];
+            foot[i].rotation = f * bind[foot[i]];
+            toe[i].rotation = f * bind[toe[i]];
+        }
+        if (first > 0)
+        {
+            hips.position = Vector3.Lerp(hips.position, from, first);
+            for (int i = 0; i < posed.Length; i++) posed[i].rotation = Quaternion.Slerp(posed[i].rotation, stood[i], first);
+        }
+        for (int i = 0; i < 2; i++) Arm(car, hands, i, trunk, c, on, grip, first, dt);
+    }
+
+    // standing by the car: his left hand goes to what it takes hold of, and comes back down
+    float reaches;
+    Vector3 reachAt;
+    public void Reaches(Hands hands, float dt)
+    {
+        if (grabs is Vector3 g) reachAt = reaches <= 0 ? g : Vector3.Lerp(reachAt, g, Ik.Ease(.03f, dt));
+        reaches = Mathf.MoveTowards(reaches, grabs is Vector3 ? 1 : 0, dt / .24f);
+        if (reaches <= 0) return;
+        Vector3 d = reachAt - arm[0].position;
+        float far = d.magnitude;
+        d /= Mathf.Max(far, .01f);
+        float w = Ik.Smooth(reaches) * Mathf.Clamp01((hands.ArmLength(0) * 1.3f - far) / .1f);
+        if (w <= 0) return;
+        hands.Reach(0, reachAt - d * .07f, hands.Turned(0, d, Vector3.up), Vector3.down * .9f - hips.right * .4f, w);
+        HandOff = Mathf.Max(0, Vector3.Distance(hand[0].position, reachAt) - .07f);
+    }
+    // how far his hand is from what it reaches for, for checks
+    public float HandOff { get; private set; }
+
+    // where a hand goes: the door's handle and its edge, the steering wheel, or beside him
+    public Vector3? grabs;
+    void Arm(Car car, Hands hands, int i, Quaternion trunk, Quaternion c, float on, float grip, float first, float dt)
+    {
+        int s = i == 0 ? -1 : 1;
+        // hanging, a little bent, near his body
+        Quaternion hang = trunk * Quaternion.AngleAxis(s * 12, Vector3.forward) * Quaternion.AngleAxis(-28, Vector3.right);
+        if (first < 1)
+        {
+            float w = 1 - first;
+            arm[i].rotation = Quaternion.Slerp(arm[i].rotation, hang * straight[arm[i]], w);
+            fore[i].rotation = Quaternion.Slerp(fore[i].rotation, hang * Quaternion.AngleAxis(-50, Vector3.right) * straight[fore[i]], w);
+            hand[i].rotation = Quaternion.Slerp(hand[i].rotation, hang * Quaternion.AngleAxis(-55, Vector3.right) * straight[hand[i]], w);
+        }
+        bool other = i == 0 && grabs is Vector3;
+        float want = other ? 0 : i == 0 ? grip : Mathf.Clamp01((on - .55f) / .25f);
+        held[i] = dt <= 0 ? want : Mathf.MoveTowards(held[i], want, dt / .22f);
+        float k = Ik.Smooth(held[i]);
+        if (other)
+        {
+            Vector3 g = grabs.Value, d = (g - arm[0].position).normalized;
+            hands.Reach(0, g - d * .06f, hands.Turned(0, d, c * Vector3.up), c * new Vector3(-.5f, -.8f, -.2f), Mathf.Clamp01((hands.ArmLength(0) * 1.35f - Vector3.Distance(g, arm[0].position)) / .12f));
+            return;
+        }
+        if (k <= 0) return;
+        // a quarter to three; past a third of a turn the wheel slips through the hands
+        float turn = Mathf.Clamp(car.WheelTurn, -Seated.Most, Seated.Most), a = (s < 0 ? 180 : 0) + s * Seated.High - turn;
+        Vector3 r = car.wheel.parent.rotation * Car.Rim * new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0), n = car.wheel.parent.rotation * Car.Rim * Vector3.forward;
+        Vector3 mid = car.wheel.position + r * (Seated.RimRound * Car.Big), along = Vector3.Cross(n, r) * s;
+        hands.Rim(i, mid, r, n, along, k, out float off);
+        if (i == 0) Short = off; else Short = Mathf.Max(Short, off);
+    }
+}
+
+public static partial class Seated
+{
+    public static readonly Vector3 Slide = new Vector3(0, -.055f, 0);
+    // x, ahead, up, turned, leaning, tipped, nod, head tipped; the left thigh up, out, its knee; the right one's
+    public const int Wide = 14;
+    // how far his eyes turn his head in the car, how far the wheel takes his hands along, how high on it they lie, and the wheel itself
+    public const float Turns = 14, Most = 62, High = 8, RimRound = .172f;
+}

@@ -239,6 +239,24 @@ public static class Sfx
         s.pitch = 1 + (Random.value * 2 - 1) * jitter;
         if (after > .01f) s.PlayDelayed(after); else s.Play();
     }
+    // the car: the catch of a door, a door shut, the starter, and a bump
+    static AudioClip[] car;
+    public static void Car(int what, Vector3 at, float loud = 1)
+    {
+        Warm();
+        if (car == null)
+        {
+            AudioClip Made(string n, float len, System.Action<float[]> how) { var d = new float[(int)(len * Rate)]; how(d); float top = .01f; foreach (float x in d) top = Mathf.Max(top, Mathf.Abs(x)); for (int i = 0; i < d.Length; i++) d[i] *= .8f / top; var c = AudioClip.Create(n, d.Length, 1, Rate, false); c.SetData(d, 0); return c; }
+            car = new[]
+            {
+                Made("catch", .16f, d => { Burst(d, 0, .02f, .8f, Pass.Band, 2600); Burst(d, .045f, .05f, .6f, Pass.Band, 900); Tone(d, 210, 120, .05f, .3f, .08f); }),
+                Made("shut", .45f, d => { Tone(d, 118, 46, .12f, 1, .32f); Burst(d, 0, .09f, .9f, Pass.Low, 420); Burst(d, .012f, .03f, .35f, Pass.Band, 1900); Burst(d, .05f, .16f, .18f, Pass.Band, 300); }),
+                Made("starter", .62f, d => { for (int k = 0; k < 9; k++) { Burst(d, k * .062f, .055f, .55f, Pass.Band, 620 + k * 26); Burst(d, k * .062f, .05f, .35f, Pass.Low, 190); } }),
+                Made("bump", .5f, d => { Tone(d, 96, 38, .1f, 1, .3f); Burst(d, 0, .16f, 1, Pass.Low, 700); Burst(d, .004f, .22f, .5f, Pass.Band, 1350); Burst(d, .06f, .3f, .22f, Pass.Band, 2700); }),
+            };
+        }
+        Play(car[what], Fall(Away(at), 6) * loud, what == 2 ? 0 : .05f);
+    }
     static float Away(Vector3 at) { var cam = Camera.main; return cam ? Vector3.Distance(cam.transform.position, at) : 0; }
     static float Fall(float d, float near) => d <= near ? 1 : near / d;
 

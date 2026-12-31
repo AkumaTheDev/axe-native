@@ -44,6 +44,7 @@ public partial class Wear
         still = all.ToArray();
     }
 
+    public Vector3 Hips => hips.position;
     public Vector3 Ankle(int side) => foot[side].position;
     public Vector3 Ball(int side) => toe[side].position;
 

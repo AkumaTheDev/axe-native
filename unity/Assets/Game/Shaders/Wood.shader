@@ -40,8 +40,8 @@ Shader "Axe/Wood"
             float wide = fwidth(ring * 150);
             late = lerp(late, .28, saturate(wide * 1.3 - .4));
             half heart = _Chip > .5 ? 0 : 1 - smoothstep(.07, .15, ring);
-            half3 c = lerp(half3(.80, .60, .36), half3(.60, .36, .19), heart * .7);
-            c *= lerp(1, .74, late * lerp(.55, 1, flat_));
+            half3 c = lerp(half3(.46, .31, .165), half3(.33, .18, .085), heart * .7);
+            c *= lerp(1, .56, late * lerp(.55, 1, flat_));
             c *= lerp(.74 + .5 * fibre, .92 + .16 * fibre, flat_);
             o.Albedo = c;
             o.Smoothness = .16;

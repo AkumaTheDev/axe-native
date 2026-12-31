@@ -1,0 +1,122 @@
+using UnityEngine;
+
+// What moves on the car besides its wheels: four doors, the bonnet and the boot, each on its own hinges with a catch and a stay, and the lamps.
+public partial class Car
+{
+    public enum Heard { Catch, Shut, Start, Bump }
+    public enum Part { DriverDoor, BackLeft, FrontRight, BackRight, Bonnet, Boot }
+    [System.Serializable]
+    public class Leaf
+    {
+        public Transform t;
+        // about which of its own axes it opens, and how far (degrees)
+        public Vector3 axis;
+        public float most;
+        public BoxCollider box;
+        // where a hand takes it, in its own metres: outside, and inside to pull it to
+        public Vector3 outer, inner;
+        // how far from its hinges its edge goes round (m)
+        public float sweep;
+        [System.NonSerialized] public float open, want, speed;
+        [System.NonSerialized] public bool shut = true;
+        public float Degrees => open * most;
+    }
+    public Leaf[] leaves;
+    public Renderer[] shell;
+    MaterialPropertyBlock block;
+    readonly float[] lamp = new float[8];
+    float blinks, turned;
+
+    public Leaf Of(Part p) => leaves[(int)p];
+    public bool Open(Part p) => leaves[(int)p].open > .01f;
+    // the one whose handle is within reach of a place
+    public int Near(Vector3 p, float far)
+    {
+        int best = -1;
+        for (int i = 0; i < leaves.Length; i++) { Vector3 d = leaves[i].t.TransformPoint(leaves[i].outer) - p; d.y *= .4f; if (d.magnitude < far) { far = d.magnitude; best = i; } }
+        return best;
+    }
+    public void ShutAll() { for (int i = 0; i < leaves.Length; i++) if (!leaves[i].shut) Move((Part)i, 0); }
+    void Doors() { foreach (var l in leaves) { l.open = l.want = l.speed = 0; l.shut = true; } }
+
+    // opens or shuts it by itself, as far as this
+    public void Move(Part p, float to) { var l = leaves[(int)p]; l.want = Mathf.Clamp01(to); if (l.shut && to > 0) { l.shut = false; Sound(Heard.Catch, l.t.position); } }
+    // in somebody's hand it is just as far open as the hand has it
+    public void Hold(Part p, float at) { var l = leaves[(int)p]; if (l.shut && at > 0) { l.shut = false; Sound(Heard.Catch, l.t.position); } l.open = l.want = Mathf.Clamp01(at); l.speed = 0; Latch(l); }
+
+    void Swing(float dt)
+    {
+        foreach (var l in leaves)
+        {
+            if (!l.shut && dt > 0)
+            {
+                // a heavy leaf on a damper: it starts slowly, runs, and is caught before the end
+                float pull = (l.want - l.open) * 26 - l.speed * 8.5f;
+                l.speed = Mathf.Clamp(l.speed + pull * dt, -2.4f, 2);
+                l.open = Mathf.Clamp01(l.open + l.speed * dt);
+                Latch(l);
+            }
+            l.t.localRotation = Quaternion.AngleAxis(l.Degrees, l.axis);
+        }
+    }
+    void Latch(Leaf l)
+    {
+        if (l.want > 0 || l.open > .012f) return;
+        l.open = l.speed = 0;
+        l.shut = true;
+        Sound(Heard.Shut, l.t.position);
+    }
+
+    // ---- what is heard of it
+    float popped, bumped;
+    void Sound(Heard what, Vector3 at, float loud = 1) { if (Application.isPlaying) Sfx.Car((int)what, at, loud); }
+    void Heard_(float dt)
+    {
+        if (!Application.isPlaying || dt <= 0) return;
+        var cam = Camera.main;
+        float d = cam ? Vector3.Distance(cam.transform.position, At) : 0;
+        voice.Say(motor.Revs, Mathf.Max(Gas, motor.Changing ? .3f : 0), Mathf.Min(1, 9 / Mathf.Max(d, 4)) * .55f, 0);
+        // the gases that still burn in the pipes bang when it changes up under full gas, and when the gas is let go at high revs
+        popped -= dt;
+        if (popped < 0 && motor.Revs > 5200 && (motor.Changed > .9f && Gas > .8f || Gas < .1f && Driven && Random.value < dt * 5)) { voice.Pop(Random.Range(0, 8), Random.Range(.25f, .6f)); popped = Random.Range(.12f, .5f); }
+        bumped -= dt;
+    }
+    void OnCollisionEnter(Collision c)
+    {
+        float hard = c.relativeVelocity.magnitude;
+        if (hard < 1.2f || bumped > 0) return;
+        bumped = .18f;
+        Sound(Heard.Bump, c.GetContact(0).point, Mathf.Clamp01(hard / 11));
+        if (Driven && Player.Main) Player.Main.cam.Shake(Mathf.Min(.12f, hard * .009f));
+    }
+
+    // ---- lamps: which switch burns how brightly (the shader's list: 1 front, 2 back, 3 brake, 4 left, 5 right, 6 reverse, 7 always)
+    readonly float[] told = new float[8];
+    static readonly int LampId = Shader.PropertyToID("_CarLamp");
+    public float Lamp(int i) => lamp[i];
+    void Lamps() { block = new MaterialPropertyBlock(); Light(0); }
+    void Light(float dt)
+    {
+        bool on = motor != null && motor.On, open = false;
+        foreach (var l in leaves) open |= !l.shut;
+        blinks += dt;
+        // it shows where it is about to turn
+        turned = Mathf.Abs(Steer) > 14 && Mathf.Abs(Speed) < 9 && on ? Mathf.Sign(Steer) : 0;
+        float blink = Mathf.Repeat(blinks, .74f) < .40f ? 1.3f : 0;
+        void To(int i, float v, float fade) => lamp[i] = dt <= 0 ? v : Mathf.MoveTowards(lamp[i], v, dt / fade);
+        To(1, on ? 1.25f : open ? .5f : 0, .12f);
+        To(2, on ? .55f : open ? .3f : 0, .12f);
+        To(3, on && (Brake > .05f || HandOn) ? 1.7f : 0, .05f);
+        To(4, turned < 0 ? blink : 0, .06f);
+        To(5, turned > 0 ? blink : 0, .06f);
+        To(6, on && motor.Back ? 1.2f : 0, .05f);
+        // the four shapes are always lit: brighter with the engine on
+        To(7, on ? 1.6f : 1.05f, .5f);
+        // told to the shaders only when one of them has changed
+        bool same = dt > 0;
+        for (int i = 0; i < 8; i++) { same &= told[i] == lamp[i]; told[i] = lamp[i]; }
+        if (same) return;
+        block.SetFloatArray(LampId, lamp);
+        foreach (var r in shell) if (r) r.SetPropertyBlock(block);
+    }
+}

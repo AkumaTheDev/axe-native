@@ -18,3 +18,12 @@ def spark(png=R+'unity/Assets/Game/Textures/hud_weapons.png'):
     c=c.rotate(-38,Image.BICUBIC).resize((256,256),Image.LANCZOS);o=Image.new('RGBA',(256,256),(255,255,255,0));o.putalpha(c)
     s=Image.open(png).convert('RGBA');s.paste(o,(512,256));s.save(png)
 spark()
+# cell 7: a steering wheel, for when he drives
+def helm(png=R+'unity/Assets/Game/Textures/hud_weapons.png'):
+    c=Image.new('L',(1024,1024),0);d=ImageDraw.Draw(c);w=30;o=512
+    d.ellipse((112,112,912,912),outline=255,width=w);d.ellipse((204,204,820,820),outline=255,width=w)
+    for a,b in (((236,452),(400,436)),((228,560),(410,590)),((788,452),(624,436)),((796,560),(614,590)),((462,640),(462,800)),((562,640),(562,800))): d.line((*a,*b),fill=255,width=w)
+    d.rounded_rectangle((392,410,632,644),70,outline=255,width=w)
+    c=c.resize((256,256),Image.LANCZOS);i=Image.new('RGBA',(256,256),(255,255,255,0));i.putalpha(c)
+    s=Image.open(png).convert('RGBA');s.paste(i,(768,256));s.save(png)
+helm()

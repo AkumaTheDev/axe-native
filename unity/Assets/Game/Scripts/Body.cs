@@ -27,6 +27,16 @@ public class Body : MonoBehaviour
     [System.NonSerialized] public float hop;
     int mountSide;
     public void Mount(Tiger t, int side) { mount = t; mountSide = side; hop = t ? 0 : hop; if (!t) wear.Off_(); }
+    // the car he is in, how far in he is, and how firmly his hands have the wheel
+    public Car car { get; private set; }
+    [System.NonSerialized] public float on, grip;
+    public Wear wear_ => wear;
+    public void Board(Car c) { car = c; on = grip = 0; jet.Away(c); if (!c) wear.Off_(); }
+    // carried by something: how fast it goes, and where to
+    public bool Carried => mount || car;
+    public float CarrySpeed => mount ? mount.Speed : car ? Mathf.Abs(car.Speed) : 0;
+    public Vector3 CarryGoing => mount ? mount.Going : car ? car.Going : Vector3.zero;
+    public Component Carrier => mount ? mount : car;
     public Wear Pose_ => wear;
     public Moves moves;
     Wear wear;
@@ -152,12 +162,17 @@ public class Body : MonoBehaviour
                 wear.Astride(mount, arms.Hands, look, hop, mountSide, dt);
                 feet.Hide();
             }
+            else if (car)
+            {
+                wear.InCar(car, arms.Hands, on, 1 - Ik.Smooth(on * 9), look, grip, dt);
+                feet.Hide();
+            }
             else Afoot(dt);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
         else feet.Hide();
-        arms.Fist(armed, bare || mount, mount ? 0 : moves.Guard, which, spark, spark && boom.Away);
-        if (!Down && !mount) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
+        arms.Fist(armed, bare || Carried, Carried ? 0 : moves.Guard, which, spark, spark && boom.Away);
+        if (!Down && !Carried) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
         // last of all, when his back is where it will be drawn
@@ -183,5 +198,6 @@ public class Body : MonoBehaviour
         arms.Lob(moves.ThrowStage, dt);
         if (bare && load == null) arms.Clear(moves.Guard);
         if (load != null) arms.Press(load, moves.Yaw, moves.OnBox, feet.Drop);
+        wear.Reaches(arms.Hands, dt);
     }
 }

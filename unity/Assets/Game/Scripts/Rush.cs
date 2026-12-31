@@ -26,7 +26,7 @@ public class Rush : MonoBehaviour
     void LateUpdate()
     {
         float dt = Time.deltaTime;
-        var ride = body.mount;
+        var ride = body.Carrier;
         if (dt <= 0) return;
         if (!ride) { Amount = 0; fresh = false; next = 0; return; }
         Vector3 spin = Vector3.zero;
@@ -38,7 +38,7 @@ public class Rush : MonoBehaviour
         }
         was = transform.rotation;
         float k = Ik.Ease(.05f, dt);
-        Velocity = fresh ? Vector3.Lerp(Velocity, ride.Going, k) : ride.Going;
+        Velocity = fresh ? Vector3.Lerp(Velocity, body.CarryGoing, k) : body.CarryGoing;
         Spin = fresh ? Vector3.Lerp(Spin, spin, k) : Vector3.zero;
         fresh = true;
         Amount = Ik.Smooth(Mathf.InverseLerp(From, Full, Velocity.magnitude));
@@ -46,7 +46,7 @@ public class Rush : MonoBehaviour
     }
 
     // he and what he rides; their shades lie on the ground and are the ground's
-    public static void Goes(Body body, Tiger ride)
+    public static void Goes(Body body, Component ride)
     {
         Along.Clear();
         foreach (var from in new Component[] { body, ride })

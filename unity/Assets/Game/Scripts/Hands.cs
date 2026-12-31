@@ -111,6 +111,18 @@ public class Hands
         Reach(side, mid - rot * (d.f * h.seat.x + d.t * h.seat.y + d.n * h.seat.z), rot, elbow, w);
     }
 
+    // a steering wheel's rim: at 'mid', out from its middle, 'ahead' through it, 'along' it upwards. off: how far the palm is from it
+    readonly Hold[] onRim = new Hold[2];
+    public void Rim(int side, Vector3 mid, Vector3 out_, Vector3 ahead, Vector3 along, float w, out float off)
+    {
+        const float Thick = .017f;
+        var h = onRim[side] ??= Take(side, new[] { HandMap.Bar.Of(sides[side].map.Seat(Thick), Vector3.up, Vector3.right, Thick, Thick, Thick, .2f, .2f) });
+        // the palm lies on it from outside and a little from his side of it
+        Grab(side, mid, (ahead * .8f - out_ * .45f).normalized, along, h, (out_ * .55f + Vector3.down * .8f - ahead * .1f).normalized, w);
+        Close(side, h, w);
+        off = Vector3.Distance(Point(side, h.seat), mid);
+    }
+
     // wrist to a place and a turn; the forearm takes over half of the twist, as the two bones in a real one do
     public void Reach(int side, Vector3 wrist, Quaternion rot, Vector3 elbow, float w)
     {

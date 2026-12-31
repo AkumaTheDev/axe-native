@@ -454,6 +454,10 @@ public partial class World : MonoBehaviour
     {
         if (moves == null) return;
         Vector3 at = who.position;
+        // in a car the world is made round where he will be in a moment; never so far on that the ground under him is not in the middle nine
+        Car car = Player.Main ? Player.Main.car : null;
+        Vector3 on = car && car.Driven ? Vector3.ClampMagnitude(Vector3.ProjectOnPlane(car.Going, Vector3.up) * .8f, Size * .92f) : Vector3.zero;
+        at += on;
         Centre(at);
         clock.Restart();
         // the ground he is about to stand on cannot wait; the rest a little at a time
@@ -466,7 +470,8 @@ public partial class World : MonoBehaviour
             }
         double had = clock.Elapsed.TotalMilliseconds;
         Speed.Took("ground", had);
-        while (clock.Elapsed.TotalMilliseconds < 2.2 && Work(at)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
+        while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
+        at = who.position;
         Apron(at);
         Spores(at);
     }

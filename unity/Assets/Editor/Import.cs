@@ -44,10 +44,35 @@ public class Import : AssetPostprocessor
         a.defaultSampleSettings = s;
     }
 
+    // the car's pictures: each sheet is a pile of equal squares, so that one material can wear them all
+    void Sheet(TextureImporter t)
+    {
+        int side = assetPath.EndsWith("car_fine.png") ? 3 : 5;
+        bool bumps = assetPath.EndsWith("car_bump.png");
+        t.sRGBTexture = !bumps;
+        t.textureShape = TextureImporterShape.Texture2DArray;
+        var s = new TextureImporterSettings();
+        t.ReadTextureSettings(s);
+        s.flipbookColumns = s.flipbookRows = side;
+        t.SetTextureSettings(s);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.mipmapEnabled = true;
+        t.anisoLevel = 4;
+        t.maxTextureSize = 4096;
+        t.npotScale = TextureImporterNPOTScale.None;
+        t.alphaIsTransparency = false;
+        var a = t.GetPlatformTextureSettings("Android");
+        a.overridden = true;
+        a.maxTextureSize = 4096;
+        a.format = bumps ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
+        t.SetPlatformTextureSettings(a);
+    }
+
     void OnPreprocessTexture()
     {
         if (!Mine) return;
         var t = (TextureImporter)assetImporter;
+        if (assetPath.Contains("/Car/")) { Sheet(t); return; }
         bool nor = assetPath.Contains("_nor") || assetPath.Contains("/ware_") && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;

@@ -260,7 +260,7 @@ public partial class Hud : MonoBehaviour
             x = v.x; y = 1 - v.y;
             return v.z > 0;
         }
-        string does = b.Hint(out var over) ?? player.TigerHint(out over);
+        string does = b.Hint(out var over) ?? player.CarHint(out over) ?? player.TigerHint(out over);
         if (does != null && On(over, out float bx, out float by))
         {
             m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);

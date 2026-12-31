@@ -8,14 +8,14 @@ public partial class Player
     // he walks to its side, hops up, sits, hops down
     public enum Seat { None, Goes, Up, Sits, Off }
     public Seat seat { get; private set; }
-    public bool Rides => seat is Seat.Up or Seat.Sits or Seat.Off;
+    public bool Rides => seat is Seat.Up or Seat.Sits or Seat.Off || Aboard;
     const float HopUp = .72f, HopOff = .6f, Beside = .92f;
     float hop, went;
     int side = -1;
     Vector3 ground;
     float turned;
 
-    public bool Mountable => tiger && seat == Seat.None && !Laden && !body.Down && !body.moves.Holds && !body.flight.Airborne && body.moves.ThrowStage == 0 && tiger.Near(body.moves.At) && !tiger.Airborne;
+    public bool Mountable => tiger && seat == Seat.None && trip == Trip.None && !Laden && !body.Down && !body.moves.Holds && !body.flight.Airborne && body.moves.ThrowStage == 0 && tiger.Near(body.moves.At) && !tiger.Airborne;
 
     public bool GetOn()
     {
@@ -88,6 +88,7 @@ public partial class Player
     // thrown off, by a bomb or a tree
     void Unseat()
     {
+        Spill();
         if (seat == Seat.None) return;
         bool on = Rides;
         seat = Seat.None;
@@ -137,7 +138,7 @@ public partial class Player
     public string TigerHint(out Vector3 at)
     {
         at = Vector3.zero;
-        if (!tiger) return null;
+        if (!tiger || trip != Trip.None) return null;
         at = tiger.Over;
         if (seat == Seat.Sits && tiger.Speed == 0 && tiger.Doing == null) { at += Vector3.up * .95f; return "Get off"; }
         return Mountable ? "Ride" : null;

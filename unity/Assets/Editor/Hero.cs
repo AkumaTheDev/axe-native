@@ -175,6 +175,7 @@ public static partial class Build
         pl.chips = Bits("Chips", "Cube.fbx", "chip", 1.2f);
         Layer(p, 2);
         MakeTiger(pl);
+        MakeCar(pl);
     }
 
     // dead's jetpack, worn on the back of the chest

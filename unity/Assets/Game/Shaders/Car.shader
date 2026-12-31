@@ -20,7 +20,7 @@ Shader "Axe/Car"
         UNITY_DECLARE_TEX2DARRAY(_Bumps);
         // colour and metal; picture, bumps, smoothness, glow
         float4 _CarLook[80], _CarWork[80];
-        half _CarPaint[80];
+        float _CarPaint[80];
         // how brightly each switch burns: 0 none, 1 front, 2 back, 3 brake, 4 left, 5 right, 6 reverse, 7 always
         float _CarLamp[8];
         half4 _Paint;
