@@ -89,7 +89,7 @@ public static partial class Build
         Need(win.Of(k).Open is > .02f and < .6f, $"ten rounds open {win.Of(k).Open * 100:0} % of a window");
         // the axe
         int a = big[1];
-        for (int i = 0; i < 2; i++) { Vector3 m = win.Middle(a) + Vector3.up * .1f; Glass.Strike(m + Out(a) * .3f, m - Out(a) * .1f, 1, -Out(a) * 6, .16f); Weigh(i == 0 ? 6 : 30); See("18-glass-axe-" + i, a, 2.2f); }
+        for (int i = 0; i < 2; i++) { Vector3 m = win.Middle(a) + Vector3.up * .1f; Glass.Strike(m + Out(a) * .3f, m - Out(a) * .1f, 1, -Out(a) * 6, .16f); Weigh(30); See("18-glass-axe-" + i, a, 2.2f); }
         Debug.Log($"AXE glass: two blows of the axe open {win.Of(a).Open * 100:0} % of a window");
         Need(win.Of(a).Open > .1f, "the axe does not break a hole");
         // paint goes with the glass it is on
