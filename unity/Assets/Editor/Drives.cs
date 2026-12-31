@@ -28,7 +28,7 @@ public static partial class Build
     // a lower gear is heard to go in only when he brakes: rolling out it changes down without a knock, and the engine's tone glides
     static void Gears(Vector3 home, float yaw)
     {
-        var strip = Strip(new Vector3(home.x, home.y + 60, home.z + 600), 1400, 40);
+        var strip = Strip(new Vector3(home.x, home.y + 60, home.z + 2000), 4200, 40);
         foreach (bool brakes in new[] { false, true })
         {
             car_.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0);
@@ -46,12 +46,11 @@ public static partial class Build
             }
             Roll(420, 1, 0, false, Each);
             float fast = car_.Speed;
-            int most = ups;
             leap = 0;
             for (int i = 0; i < 60 && car_.Speed > 4; i++) Roll(60, brakes ? -1 : 0, 0, false, Each);
-            Debug.Log($"AXE car: from {fast * 3.6f:0} km/h {(brakes ? "braking" : "rolling out")} it changes down {downs} times, {knocks} heard; its tone leaps {leap:0} turns a tick at most; {upKnocks} of {most} changes up are heard");
+            Debug.Log($"AXE car: from {fast * 3.6f:0} km/h {(brakes ? "braking" : "rolling out")} it changes down {downs} times, {knocks} heard; its tone leaps {leap:0} turns a tick at most; {upKnocks} of {ups} changes up are heard");
             Need(car_.Standing == 4 && fast > 30, $"the car is not on its track: {car_.Standing} wheels, {fast * 3.6f:0} km/h");
-            Need(most >= 2 && upKnocks == most, $"{upKnocks} of {most} changes up are heard");
+            Need(ups >= 2 && upKnocks == ups, $"{upKnocks} of {ups} changes up are heard");
             Need(downs >= 2 && knocks == (brakes ? downs : 0), $"{(brakes ? "braking" : "rolling out")}, {knocks} of {downs} changes down are heard");
             if (!brakes) Need(leap < 60, $"rolling out, the engine's tone leaps up by {leap:0} turns when it changes down");
         }

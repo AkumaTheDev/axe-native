@@ -77,8 +77,9 @@ public partial class Car
     public float Hear(float dt)
     {
         if (motor.Changed > .9f) glides = !Knocks;
-        if (motor.Revs <= heard || Brake > .15f || !motor.On) glides = false;
-        return heard = glides ? Mathf.MoveTowards(heard, motor.Revs, dt * 1800) : motor.Revs;
+        // (at the change itself the revs have not gone up yet: only once it is over can they have met)
+        if (!motor.Changing && motor.Revs <= heard || Brake > .15f || !motor.On) glides = false;
+        return heard = glides ? Mathf.MoveTowards(heard, motor.Revs, dt * (1800 + 5000 * Gas)) : motor.Revs;
     }
     void Sound(Heard what, Vector3 at, float loud = 1) { if (Application.isPlaying) Sfx.Car((int)what, at, loud); }
     void Heard_(float dt)
