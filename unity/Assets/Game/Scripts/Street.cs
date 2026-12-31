@@ -151,9 +151,9 @@ public partial class Tarmac
         {
             float k = Roads.Slope(east, line, t);
             Vector2 mid = At_(east, line, t), right = (east ? new Vector2(k, -1) : new Vector2(1, -k)) / Mathf.Sqrt(1 + k * k);
-            at = mid + right * (side * (Roads.Wide(Roads.Round(mid.x, mid.y, out _)) + behind));
+            at = Roads.Aside(mid, right * side, behind);
             in_ = -side * right;
-            return Roads.Off(at.x, at.y) > behind - .15f;
+            return Roads.Off(at.x, at.y) > behind - .05f && Vector2.Distance(at, mid) < Roads.Half + 9;
         }
         for (int i = Mathf.FloorToInt(t0 / Lamps); i * Lamps < t0 + Length + 12; i++)
         {

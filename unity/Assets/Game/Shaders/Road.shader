@@ -118,8 +118,8 @@ Shader "Axe/Road"
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
                 bump *= 1 - .35 * go;
-                // grit and soil along the edge, less where a kerb is
-                half edge = road * smoothstep(Tar - .5, Tar + .35, a + (stand - .5) * .5 + (far.y - .5) * .9 - i.what.y * .22);
+                // grit and soil along the edge, less where a kerb is; none where the road opens into a ring
+                half edge = road * smoothstep(Tar - .5, Tar + .35, a + (stand - .5) * .5 + (far.y - .5) * .9 - i.what.y * .22) * saturate((i.uv.z - 5) * .5);
                 c = lerp(c, half3(.072, .056, .036) * (.5 + stand), edge);
                 rough = lerp(rough, 1, edge);
                 // ---- paint
@@ -150,7 +150,7 @@ Shader "Axe/Road"
 
                 // ---- the grates over the drains, along the kerb
                 float2 gd = float2(a - Tar + .30, frac(v / 26 + .5) * 26 - 13);
-                half iron = road * i.what.y * step(abs(gd.x), .235) * step(abs(gd.y), .30);
+                half iron = road * i.what.y * step(13, i.uv.z) * step(abs(gd.x), .235) * step(abs(gd.y), .30);
                 half slot = step(abs(gd.x), .19) * step(abs(gd.y), .255) * step(.45, abs(frac(gd.y / .085) - .5) * 2);
                 c = lerp(c, lerp(half3(.055, .052, .05) * (.7 + .6 * d.g), half3(.004, .004, .004), slot), iron);
                 rough = lerp(rough, .55, iron); bump *= 1 - .8 * iron;

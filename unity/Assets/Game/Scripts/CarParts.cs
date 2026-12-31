@@ -73,9 +73,18 @@ public partial class Car
     // the revs one hears. A lower gear is only heard to go in when he brakes; else the engine glides over to its new revs without a knock
     float heard;
     bool glides;
-    public bool Knocks => !motor.Down || Brake > .15f && !motor.Back;
+    // with no foot on anything it rolls out: the box finds its gears by itself, and nothing of that is heard
+    public bool Rolls => Mathf.Abs(wantGo) < .05f && Brake <= .15f && motor.On && !motor.Starting && !Revving;
+    public bool Knocks => !Rolls && (!motor.Down || Brake > .15f && !motor.Back);
     public float Hear(float dt)
     {
+        // rolling out the tone only sinks, evenly, until the gas or the brake is touched; it rises only when a hill makes the car faster
+        if (Rolls)
+        {
+            heard = motor.Revs < heard ? Mathf.MoveTowards(heard, motor.Revs, dt * 2400) : Pull.z > .25f ? Mathf.MoveTowards(heard, motor.Revs, dt * 500) : heard;
+            glides = heard < motor.Revs - 5;
+            return heard;
+        }
         if (motor.Changed > .9f) glides = !Knocks;
         // (at the change itself the revs have not gone up yet: only once it is over can they have met)
         if (!motor.Changing && motor.Revs <= heard || Brake > .15f || !motor.On) glides = false;
@@ -88,10 +97,10 @@ public partial class Car
         var cam = Camera.main;
         float d = cam ? Vector3.Distance(cam.transform.position, At) : 0;
         voice.Say(Hear(dt), Mathf.Max(Gas, motor.Changing && Knocks ? .3f : 0), Mathf.Min(1, 9 / Mathf.Max(d, 4)) * .55f, 0);
-        // the gases that still burn in the pipes bang when it changes up under full gas, and when the gas is let go at high revs
+        // the gases that still burn in the pipes bang when it changes up under full gas
         if (motor.Changes != changes) { changes = motor.Changes; if (Driven && Knocks) voice.Shift(motor.Down ? Mathf.Lerp(.15f, .6f, Brake * Mathf.InverseLerp(1200, 5000, motor.Revs)) : Mathf.Clamp01(Gas * Mathf.InverseLerp(1500, 6500, motor.Revs) * 1.2f)); }
         popped -= dt;
-        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f && !motor.Down || Gas < .1f && Driven && Random.value < dt * 5))
+        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f && !motor.Down))
         {
             float hard = Random.Range(.25f, .6f);
             voice.Pop(Random.Range(0, 8), hard);

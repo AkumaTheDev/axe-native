@@ -145,7 +145,8 @@ public partial class Tarmac : MonoBehaviour
                 Vector2 mid = At(t), right = (east ? new Vector2(k, -1) : new Vector2(1, -k)) * n;
                 float r = Roads.Round(mid.x, mid.y, out _), half = Roads.Wide(r), kerb = Roads.Kerbed(east, line, t, r);
                 Vector2 edge = mid + right * (s * half);
-                if (kerb < .02f || Vector2.Distance(edge, Cross_(mid)) < Roads.Ring + .1f) { last = -1; continue; }
+                // (round the corner to the next road the ring lays them)
+                if (kerb < .02f || Rounds(east, line, part * Along + i, s)) { last = -1; continue; }
                 // (by the shop slabs lie behind it: Paving.cs)
                 bool slabs = !east && line == 0 && s < 0 && t - .6f > Roads.PaveFrom && t - .6f < Roads.PaveTo;
                 last = Stone(h, edge, right * s, kerb, t, last, s > 0, slabs);
@@ -203,6 +204,85 @@ public partial class Tarmac : MonoBehaviour
         }
     }
 
+    // a joint of the kerb of a road, counted from where its line begins; s: 1 right of the way that goes up, -1 left of it
+    static void Joint(bool east, int line, int i, int s, out Vector2 at, out Vector2 outward)
+    {
+        int part = Mathf.FloorToInt(i / (float)Along);
+        float t = part * Length + (i - part * Along) * Length / Along, k = Roads.Slope(east, line, t), n = 1 / Mathf.Sqrt(1 + k * k);
+        Vector2 mid = At_(east, line, t);
+        outward = (east ? new Vector2(k, -1) : new Vector2(1, -k)) * (n * s);
+        at = mid + outward * Roads.Wide(Roads.Round(mid.x, mid.y, out _));
+    }
+    // the first joint, away from a roundabout, where the road has its own edge again; way: 1 where the road goes up from it, -1 down
+    static int Leaves(bool east, int line, Vector2 ring, int way, int s)
+    {
+        const float Step = Length / Along;
+        float c = (east ? ring.x : ring.y) / Step;
+        int i = way > 0 ? Mathf.CeilToInt(c) : Mathf.FloorToInt(c);
+        for (int n = 0; n < 60; n++, i += way)
+        {
+            Joint(east, line, i, s, out var p, out _);
+            if (Vector2.Distance(p, ring) >= Roads.Ring + Roads.Bow && Roads.Mouth(p.x, p.y) > -.02f) break;
+        }
+        return i;
+    }
+    static bool Rounds(bool east, int line, int i, int s)
+    {
+        Vector2 mid = At_(east, line, i * (Length / Along));
+        if (Roads.Round(mid.x, mid.y, out var ring) > Roads.Ring + 30) return false;
+        int way = (east ? mid.x - ring.x : mid.y - ring.y) >= 0 ? 1 : -1;
+        return (i - Leaves(east, line, ring, way, s)) * way < 0;
+    }
+
+    // the rounded corner from one road to the next: its kerb in one piece, and tarmac from there in to the ring and the two roads
+    static void Corner(Heap h, Vector2 ring, bool e0, int l0, int w0, int s0, bool e1, int l1, int w1, int s1)
+    {
+        const float Step = .6f;
+        const int Deep = 4;
+        Joint(e0, l0, Leaves(e0, l0, ring, w0, s0), s0, out var p, out var o);
+        Joint(e1, l1, Leaves(e1, l1, ring, w1, s1), s1, out var end, out var endOut);
+        var at = new List<Vector2> { p }; var way = new List<Vector2> { o };
+        for (int i = 0; i < 200 && (i < 6 || Vector2.Distance(p, end) > Step * 1.5f); i++)
+        {
+            p += new Vector2(o.y, -o.x) * Step;
+            for (int k = 0; k < 2; k++) { o = Roads.Out(p); p -= o * Roads.Mouth(p.x, p.y); }
+            at.Add(p); way.Add(o);
+        }
+        at.Add(end); way.Add(endOut);
+        int last = -1;
+        float along = 0;
+        var row = new Vector2[at.Count, Deep];
+        for (int i = 0; i < at.Count; i++)
+        {
+            if (i > 0) along += Vector2.Distance(at[i], at[i - 1]);
+            // (by the shop slabs lie behind it: Paving.cs)
+            bool slabs = i > 0 && !Outside(at[i]) && !Outside(at[i - 1]);
+            last = Stone(h, at[i], way[i], 1, along, last, false, slabs);
+            // in as far as the ring or a road
+            float far = .15f;
+            while (far < 9 && Roads.Mouth(at[i].x - way[i].x * far, at[i].y - way[i].y * far, true) > -.15f) far += .15f;
+            for (int j = 0; j < Deep; j++) row[i, j] = at[i] - way[i] * (far * j / (Deep - 1));
+        }
+        for (int i = 0; i + 1 < at.Count; i++)
+        {
+            // which of the two roads it belongs to: the lines before the ring run on over it to the kerb
+            Vector2 m = (at[i] + at[i + 1]) / 2;
+            float From(bool east) => Roads.On(east, m.x, m.y, 60, out var q) ? Mathf.Abs(q.off) - Roads.Wide(Roads.Round(q.mid.x, q.mid.y, out _)) : 99;
+            bool first = From(e0) < From(e1), its = first ? e0 : e1;
+            float towards = (first ? w0 : w1) * 1000;
+            int a = h.v.Count;
+            for (int k = 0; k < 2; k++)
+                for (int j = 0; j < Deep; j++)
+                {
+                    Vector2 v = row[i + k, j];
+                    Roads.On(its, v.x, v.y, 80, out var q);
+                    h.Add(new Vector3(v.x, Land.Bare(v.x, v.y) + Roads.Over + .009f, v.y), Up(v.x, v.y), new Vector2(q.off, q.along), new Vector4(1, Vector2.Distance(v, ring) - Roads.Ring, towards, 1));
+                }
+            for (int j = 0; j < Deep - 1; j++) h.Quad(a + Deep + j + 1, a + j + 1, a + Deep + j, a + j);
+        }
+        bool Outside(Vector2 v) => v.x > Roads.X(0, v.y) || v.y < Roads.PaveFrom || v.y > Roads.PaveTo || Mathf.Abs(v.x - Roads.PaveEdge(v.y)) > 1;
+    }
+
     GameObject Ring(int a, int b)
     {
         var h = new Heap();
@@ -223,15 +303,18 @@ public partial class Tarmac : MonoBehaviour
         for (int i = 0; i < Round; i++)
             for (int j = 0; j < at.Length - 1; j++) { int q = i * at.Length + j, w = q + at.Length; h.Quad(w + 0, q + 0, w + 1, q + 1); }
         // the island's kerb, and the outer one where no road comes in
-        int inner = -1, outer = -1;
+        int inner = -1;
         for (int i = 0; i <= Round; i++)
         {
             float g = i * 2 * Mathf.PI / Round;
-            Vector2 way = new Vector2(Mathf.Sin(g), Mathf.Cos(g)), e = mid + way * Roads.Ring, f = mid + way * (Roads.Ring + .6f);
+            Vector2 way = new Vector2(Mathf.Sin(g), Mathf.Cos(g));
             inner = Stone(h, mid + way * Roads.Isle, way * -1, 1, g * Roads.Isle, inner, true);
-            bool open = Roads.Off(f.x, f.y) < .35f;
-            outer = open ? -1 : Stone(h, e, way, 1, g * Roads.Ring, outer, false);
         }
+        // from each road round to the next, clockwise: north, east, south, west
+        Corner(h, mid, false, a, 1, 1, true, b, 1, -1);
+        Corner(h, mid, true, b, 1, 1, false, a, -1, 1);
+        Corner(h, mid, false, a, -1, -1, true, b, -1, 1);
+        Corner(h, mid, true, b, -1, -1, false, a, 1, -1);
         var o = Done(h, "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
         // the boards with the arrows, one before each road that comes in
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
@@ -328,9 +411,9 @@ public partial class Tarmac : MonoBehaviour
                 float m = Roads.Middle(east, line, t), k = Roads.Slope(east, line, t), n = 1 / Mathf.Sqrt(1 + k * k);
                 Vector2 mid = east ? new Vector2(t, m) : new Vector2(m, t), way = (east ? new Vector2(1, k) : new Vector2(k, 1)) * (n * s), left = new Vector2(-way.y, way.x);
                 float r = Roads.Round(mid.x, mid.y, out _);
-                Vector2 at = mid + left * (Roads.Wide(r) + 1.15f);
-                // never on the tarmac of a roundabout or of another road
-                if (Roads.Off(at.x, at.y) < .5f) return;
+                Vector2 at = Roads.Aside(mid, left, 1.15f);
+                // never on the tarmac of a roundabout or of another road, nor far off beside it
+                if (Roads.Off(at.x, at.y) < .5f || Vector2.Distance(at, mid) > Roads.Wide(r) + 7) return;
                 Board(on, at, way * -1, wide, high, foot, cell, shape, 1);
             }
             for (int k = -1; k <= 1; k++)

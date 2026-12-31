@@ -47,10 +47,14 @@ public static partial class Build
             Roll(420, 1, 0, false, Each);
             float fast = car_.Speed;
             leap = 0;
-            for (int i = 0; i < 60 && car_.Speed > 4; i++) Roll(60, brakes ? -1 : 0, 0, false, Each);
-            Debug.Log($"AXE car: from {fast * 3.6f:0} km/h {(brakes ? "braking" : "rolling out")} it changes down {downs} times, {knocks} heard; its tone leaps {leap:0} turns a tick at most; {upKnocks} of {ups} changes up are heard");
+            int under = ups, knocked = upKnocks;
+            float most = 0, before = car_.Hear(Fixed);
+            void Tone(int i) { float h = car_.Hear(Fixed); most = Mathf.Max(most, h - before); before = h; Each(i); }
+            for (int i = 0; i < 60 && car_.Speed > 4; i++) Roll(60, brakes ? -1 : 0, 0, false, Tone);
+            Debug.Log($"AXE car: from {fast * 3.6f:0} km/h {(brakes ? "braking" : "rolling out")} it changes down {downs} times, {knocks} heard; its tone leaps {leap:0} turns a tick at most; {knocked} of {under} changes up are heard; after that it changes up {ups - under} times, {upKnocks - knocked} heard, and the tone rises by {most:0.0} at most");
+            if (!brakes) Need(upKnocks == knocked && most < 1, $"rolling out, {upKnocks - knocked} changes up are heard and its tone rises by {most:0.0}");
             Need(car_.Standing == 4 && fast > 30, $"the car is not on its track: {car_.Standing} wheels, {fast * 3.6f:0} km/h");
-            Need(ups >= 2 && upKnocks == ups, $"{upKnocks} of {ups} changes up are heard");
+            Need(under >= 2 && knocked == under, $"{knocked} of {under} changes up are heard");
             Need(downs >= 2 && knocks == (brakes ? downs : 0), $"{(brakes ? "braking" : "rolling out")}, {knocks} of {downs} changes down are heard");
             if (!brakes) Need(leap < 60, $"rolling out, the engine's tone leaps up by {leap:0} turns when it changes down");
         }
@@ -166,6 +170,8 @@ public static partial class Build
         CarShot("36-car-side", -5.4f, .8f, 0, 0, .3f, 0);
         CarShot("36-car-signs", .3f, .55f, 3.7f, 0, .2f, 2, 34);
         CarShot("36-car-signs-back", -.3f, .75f, -3.9f, 0, .3f, -2, 34);
+        CarShot("36-car-glass", 2.5f, 1.5f, -2.6f, .5f, .45f, .2f, 46);
+        CarShot("36-car-glass-side", 3.2f, .9f, .2f, .5f, .45f, 0, 40);
         CarShot("36-car-wheel", -2.3f, .1f, 2.0f, -.82f, -.06f, 1.45f, 30);
         // its number: one that could be given out in Britain today
         var plate = car_.GetComponent<Plate>();

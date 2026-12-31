@@ -97,6 +97,41 @@ public static partial class Build
         x.sparks = Bits("Exhaust sparks", null, "spark", .3f);
     }
 
+    // a pane mirrors as well at its edge as in its middle: only strips of glass a few millimetres wide keep what rims.py says of them. (It says
+    // it corner by corner, and in a large pane that ran from the edge far in, as if the glass were fogged.)
+    static void Panes_(List<Vector3> v, List<Vector3> n, List<Color32> c, int[] t)
+    {
+        var up = new Dictionary<(Vector3Int, Vector3Int), int>();
+        var of = new Dictionary<int, int>();
+        var top = new List<int>();
+        Vector3Int Near(Vector3 p, float k) => Vector3Int.RoundToInt(p * k);
+        int Root(int i) { while (top[i] != i) i = top[i] = top[top[i]]; return i; }
+        foreach (int i in t)
+        {
+            if (of.ContainsKey(i)) continue;
+            var key = (Near(v[i], 5000), Near(n[i], 12));
+            if (!up.TryGetValue(key, out int g)) { up[key] = g = top.Count; top.Add(g); }
+            of[i] = g;
+        }
+        for (int i = 0; i < t.Length; i += 3) { int a = Root(of[t[i]]); top[Root(of[t[i + 1]])] = a; top[Root(of[t[i + 2]])] = Root(a); }
+        var area = new float[top.Count]; var box = new Bounds[top.Count]; var had = new bool[top.Count];
+        for (int i = 0; i < t.Length; i += 3)
+        {
+            int g = Root(of[t[i]]);
+            area[g] += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2;
+            for (int k = 0; k < 3; k++) if (had[g]) box[g].Encapsulate(v[t[i + k]]); else { box[g] = new Bounds(v[t[i + k]], Vector3.zero); had[g] = true; }
+        }
+        int wide = 0, dull = 0;
+        foreach (var (i, g_) in of)
+        {
+            int g = Root(g_);
+            if (area[g] / Mathf.Max(box[g].size.magnitude, 1e-4f) < .03f) { dull++; continue; }
+            if (c[i].g < 250) wide++;
+            c[i] = new Color32(c[i].r, 255, c[i].b, c[i].a);
+        }
+        Debug.Log($"AXE car: glass of {of.Count} corners, {wide} at the edges of panes made as clear as their middle, {dull} on thin rims");
+    }
+
     static Car Drivable(Vector3 at, float yaw)
     {
         var b = File.ReadAllBytes(CarAt + "car.bytes");
@@ -149,6 +184,7 @@ public static partial class Build
                 var t = new int[p.faces * 3];
                 Buffer.BlockCopy(b, o + p.verts * 48, t, 0, t.Length * 4);
                 for (int i = 0; i < t.Length; i++) t[i] += first;
+                if (p.sub == "glass") Panes_(v, n, c, t);
                 idx.Add(t); use.Add(CarMat(p.sub));
             }
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetColors(c);

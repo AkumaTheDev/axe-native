@@ -78,7 +78,27 @@ public static class Roads
     // at the crossing, straight across from the shop's door
     public const float PaveFrom = 10.8f, PaveTo = 37.2f, PaveWest = -19.8f, Crossing = 17.4f;
     public static readonly Vector2 PaveMid = new Vector2(-3, 24);
-    public static float PaveEdge(float z) { float x = X(0, z); return x - Wide(Round(x, z, out _)); }
+    // (looked up in a list that is made once: near the roundabout it follows the rounded corner)
+    const float EdgeFrom = PaveFrom - 13, EdgeStep = .3f;
+    static readonly System.Lazy<float[]> edges = new System.Lazy<float[]>(() =>
+    {
+        var e = new float[Mathf.CeilToInt((PaveTo + 13 - EdgeFrom) / EdgeStep) + 2];
+        for (int i = 0; i < e.Length; i++)
+        {
+            float z = EdgeFrom + i * EdgeStep, x = X(0, z);
+            x -= Wide(Round(x, z, out _));
+            for (int k = 0; k < 6; k++) x += Off(x, z);
+            e[i] = x;
+        }
+        return e;
+    });
+    public static float PaveEdge(float z)
+    {
+        var e = edges.Value;
+        float at = Mathf.Clamp((z - EdgeFrom) / EdgeStep, 0, e.Length - 1.001f);
+        int i = (int)at;
+        return Mathf.Lerp(e[i], e[i + 1], at - i);
+    }
     // how far outside it this is
     public static float Paved(float x, float z)
     {
@@ -89,10 +109,48 @@ public static class Roads
     // how far outside the tarmac this is; below nothing on it, 99 where no road is near
     public static float Off(float x, float z)
     {
-        float r = Round(x, z, out _), best = r > 90 ? 99 : r < Isle ? Isle - r : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring;
-        if (r < Isle) return best;
-        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 34, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(Beside(p)));
-        return best;
+        float r = Round(x, z, out _);
+        return r < Isle ? Isle - r : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : Mouth(x, z);
+    }
+
+    // where a road runs into a ring, or into another road, the corner between them is rounded: this far before it their edges leave their own line
+    public const float Bow = 7;
+    // two edges in one: how far outside, and which way out lies
+    static Vector3 Join(Vector3 a, Vector3 b)
+    {
+        if (a.x > b.x) (a, b) = (b, a);
+        float h = Bow - (b.x - a.x);
+        if (h <= 0) return a;
+        float w = h / (2 * Bow);
+        return new Vector3(a.x - h * h / (4 * Bow), Mathf.Lerp(a.y, b.y, w), Mathf.Lerp(a.z, b.z, w));
+    }
+    // how far outside the tarmac, as if the ring had no island; sharp: before its corners are rounded
+    public static float Mouth(float x, float z, bool sharp = false)
+    {
+        float r = Round(x, z, out var mid), least = r > 90 ? 99 : r - Ring;
+        Vector3 ring = r > 90 ? new Vector3(99, 0, 0) : new Vector3(r - Ring, (x - mid.x) / Mathf.Max(r, .001f), (z - mid.y) / Mathf.Max(r, .001f)), road = default;
+        bool any = false;
+        for (int k = 0; k < 2; k++)
+        {
+            if (!On(k == 1, x, z, 34, out var p)) continue;
+            float s = p.off > 0 ? 1 : -1;
+            var one = new Vector3(Mathf.Abs(p.off) - Wide(Beside(p)), p.way.y * s, -p.way.x * s);
+            least = Mathf.Min(least, one.x);
+            road = any ? Join(road, one) : one;
+            any = true;
+        }
+        if (sharp) return least;
+        if (any) ring = r > 90 ? road : Join(ring, road);
+        return ring.x > 0 ? ring.x / Mathf.Max(.3f, Mathf.Sqrt(ring.y * ring.y + ring.z * ring.z)) : ring.x;
+    }
+    // the way out of it
+    public static Vector2 Out(Vector2 p) { const float e = .05f; return new Vector2(Mouth(p.x + e, p.y) - Mouth(p.x - e, p.y), Mouth(p.x, p.y + e) - Mouth(p.x, p.y - e)).normalized; }
+    // a place beside the road, this far behind its edge, also where that is rounded
+    public static Vector2 Aside(Vector2 mid, Vector2 outward, float behind)
+    {
+        Vector2 at = mid + outward * (Wide(Round(mid.x, mid.y, out _)) + behind);
+        for (int i = 0; i < 10; i++) { float o = Off(at.x, at.y); if (o > behind - .01f) break; at += outward * (behind - o); }
+        return at;
     }
 
     // the lie of the land without its small humps: that is how a road runs
@@ -120,14 +178,13 @@ public static class Roads
     {
         float Bank(float beyond) => (1 - S(beyond / Ease)) * (1 - hold * S(beyond / 3));
         const float Reach = Half + Verge + Ease + 3;
-        float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r - Ring;
+        float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r < Ring + 22 ? Mouth(x, z) : 99;
         for (int k = 0; k < 2; k++)
         {
             if (!On(k == 1, x, z, Reach, out var p)) continue;
             float near = Beside(p), d = Mathf.Abs(p.off), half = Wide(near), w = Bank(d - half - Verge);
-            beside = Mathf.Min(beside, d - half);
             if (w <= 0) continue;
-            float edge = Kerbed(p.east, p.line, p.along, near) * Kerb * S((d - half + .05f) / .35f);
+            float edge = Kerbed(p.east, p.line, p.along, near) * Kerb * S((Mathf.Min(beside, d - half) + .05f) / .35f);
             sum += Level(p.mid) * w * w; all += w * w;
             if (w > most) { most = w; lift = edge - Mathf.Min(d, half) * .018f; }
         }
@@ -147,7 +204,7 @@ public static class Roads
     public const float Foot = 1.2f;
     public static float Edge(float x, float z)
     {
-        float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring - Foot;
+        float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : (r < Ring + 22 ? Mouth(x, z) : r - Ring) - Foot;
         if (r < Ring) return best;
         best = Mathf.Min(best, Paved(x, z));
         for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r = Beside(p)) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
