@@ -8,8 +8,8 @@ using UnityEngine;
 // camera may not be in a wall nor behind one.
 public static partial class Build
 {
-    class Baked { public SkinnedMeshRenderer r; public Vector3[] v; public int[] f; public string who; }
-    static readonly List<Baked> baked = new List<Baked>();
+    class Bared { public SkinnedMeshRenderer r; public Vector3[] v; public int[] f; public string who; }
+    static readonly List<Bared> baked = new List<Bared>();
     static readonly Dictionary<Mesh, int[]> whole = new Dictionary<Mesh, int[]>();
     static FollowCam view;
     static readonly List<GameObject> walls = new List<GameObject>();
@@ -36,7 +36,7 @@ public static partial class Build
             UnityEngine.Object.DestroyImmediate(m);
             var to = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
             for (int i = 0; i < v.Length; i++) v[i] = to.MultiplyPoint3x4(v[i]);
-            baked.Add(new Baked { r = r, v = v, f = f, who = who });
+            baked.Add(new Bared { r = r, v = v, f = f, who = who });
         }
         Add(him.skin, "himself");
         if (cat) Add(cat.skin, "the tiger");
