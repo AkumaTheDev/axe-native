@@ -116,7 +116,7 @@ public static partial class Build
                 {
                     v.Add(new Vector3(F(i, 0), F(i, 1), F(i, 2))); n.Add(new Vector3(F(i, 3), F(i, 4), F(i, 5)));
                     uv.Add(new Vector4(F(i, 6), F(i, 7), F(i, 8), F(i, 9)));
-                    c.Add(new Color(F(i, 10), F(i, 10), F(i, 10), 1));
+                    c.Add(new Color(F(i, 10), F(i, 11), 0, 1));
                 }
                 var t = new int[p.faces * 3];
                 Buffer.BlockCopy(b, o + p.verts * 48, t, 0, t.Length * 4);

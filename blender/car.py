@@ -205,13 +205,26 @@ grid=[sheet(wide,512,'car_wide.png'),sheet(fine,1024,'car_fine.png'),sheet(bump,
 
 # ---- out: x right, y up, z ahead, as Unity has it
 out=bytearray();head=dict(mats=[m['row'] for m in mats],kind=[kinds[m['kind']] for m in mats],grid=grid,layers=[len(wide),len(fine),len(bump)],bones={n:[float(world(i)[0]),float(world(i)[2]),float(world(i)[1])] for i,n in enumerate(names)},parts=[])
-tot=[0]*4
+tot=[0]*4;done=[]
 for n,lods in parts.items():
     for L,subs in lods.items():
         for sub,l in subs.items():
             V=[];F=[];o=0
             for m,v,nn,uv,ao,g,f in l:
                 a=np.zeros((len(v),12),'<f4');a[:,0:3]=v[:,[0,2,1]];a[:,3:6]=nn[:,[0,2,1]];a[:,6]=uv[:,0];a[:,7]=1-uv[:,1];a[:,8]=m;a[:,9]=g;a[:,10]=ao;V.append(a);F.append(f[:,::-1]+o if np.linalg.det(np.eye(3)[[0,2,1]])>0 else f[:,[0,2,1]]+o);o+=len(v)
-            V=np.concatenate(V);F=np.concatenate(F).astype('<i4');tot[L]+=len(F);head['parts'].append(dict(name=n,lod=L,sub=sub,verts=len(V),faces=len(F),at=len(out)));out+=V.tobytes()+F.tobytes()
+            done.append((n,L,sub,np.concatenate(V),np.concatenate(F).astype('<i4')))
+# how much of the sky each corner may mirror: next to nothing on the thin rims of the panels and in the gaps between them (rims.py)
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import rims
+for L in range(4):
+    for alone in (True,False):
+        l=[d for d in done if d[1]==L and (d[0]=='wheel')==alone]
+        if not l: continue
+        at=lambda n:np.array(head['bones'].get('seat_dside_f' if n=='seat' else n,(0,0,0)))
+        P=np.concatenate([d[3][:,:3].astype(float)+at(d[0]) for d in l]);N=np.concatenate([d[3][:,3:6].astype(float) for d in l]);first=np.r_[0,np.cumsum([len(d[3]) for d in l])]
+        F=np.concatenate([d[4]+o for d,o in zip(l,first)]);who=sorted({d[0] for d in l});own=np.concatenate([np.full(len(d[3]),who.index(d[0])) for d in l])
+        w=rims.mirrors(P,N,F,own,.004 if L<2 else .006)
+        for d,o in zip(l,first): d[3][:,11]=w[o:o+len(d[3])]
+for n,L,sub,V,F in done:
+    tot[L]+=len(F);head['parts'].append(dict(name=n,lod=L,sub=sub,verts=len(V),faces=len(F),at=len(out)));out+=V.tobytes()+F.tobytes()
 h=json.dumps(head).encode();h+=b' '*(-len(h)%4);open(O+'car.bytes','wb').write(struct.pack('<4sI',b'CAR1',len(h))+h+out)
 print('triangles',tot,'bytes',len(out),'wide',wide,'bump',bump);print({(p['name'],p['sub']):p['faces'] for p in head['parts'] if p['lod']==0})

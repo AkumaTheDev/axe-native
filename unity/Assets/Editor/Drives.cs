@@ -25,6 +25,31 @@ public static partial class Build
             each?.Invoke(i);
         }
     }
+    // single bright points on the car, brighter than all that is two points about them: the sky in its thin rims (Car.shader)
+    static void Dots(string where, float x, float y, float z, float tx, float ty, float tz)
+    {
+        const int w = 1600, h = 720;
+        eye.transform.position = By(x, y, z); eye.transform.LookAt(By(tx, ty, tz)); eye.fieldOfView = 50;
+        Color32[] Take(string name) { var t = Photo(w, h); if (name != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, name + ".jpg"), t.EncodeToJPG(95)); var c = t.GetPixels32(); UnityEngine.Object.DestroyImmediate(t); return c; }
+        var with = Take("36-dots-" + where.Split(' ')[0]);
+        foreach (var r in car_.shell) r.enabled = false;
+        var none = Take(null);
+        foreach (var r in car_.shell) r.enabled = true;
+        int Light(Color32 c) => (c.r * 3 + c.g * 6 + c.b) / 10;
+        bool Its(int i) => Mathf.Abs(with[i].r - none[i].r) + Mathf.Abs(with[i].g - none[i].g) + Mathf.Abs(with[i].b - none[i].b) > 15;
+        int dots = 0, its = 0;
+        for (int v = 4; v < h - 4; v++)
+            for (int u = 4; u < w - 4; u++)
+            {
+                int i = v * w + u, about = 0;
+                if (!Its(i)) continue;
+                its++;
+                bool alone = true;
+                for (int k = 0; k < 9 && alone; k++) { if (k == 4) continue; int j = i + (k % 3 - 1) * 2 + (k / 3 - 1) * 2 * w; alone = Its(j); about += Light(with[j]); }
+                if (alone && Light(with[i]) > about / 8 + 45) dots++;
+            }
+        Debug.Log($"AXE car, {where}: {dots} bright points in {its} ({dots * 1000f / Mathf.Max(1, its):0.0} in a thousand)");
+    }
     static Vector3 By(float x, float y, float z) => car_.transform.TransformPoint(new Vector3(x, y, z) * Car.Big);
     static void CarShot(string name, float x, float y, float z, float ax, float ay, float az, float fov = 40, int w = 1200, int h = 760) => Shot(name, By(x, y, z), By(ax, ay, az), fov, w, h);
     static bool Ready()
@@ -75,6 +100,7 @@ public static partial class Build
         CarShot("36-plate-back", -.5f, .7f, -3.6f, 0, .33f, -2.3f, 30);
         CarShot("36-plate-front", .5f, .5f, 3.7f, 0, .07f, 2.3f, 30);
         CarShot("36-exhausts", -.9f, .1f, -3.7f, 0, 0, -2.2f, 34);
+        Dots("behind it", -1.1f, .55f, -3.9f, .2f, .15f, -2.2f); Dots("before it", 1.7f, .8f, 4.4f, 0, .2f, 1.6f); Dots("beside it", -3.6f, 1.0f, -1.6f, -.6f, .3f, 0);
         CarShot("36-paint", 2.2f, .9f, 1.6f, .7f, .3f, .3f, 34);
         CarShot("36-behind", 0, 1.35f, -5.7f, 0, .4f, 0, 62);
         CarShot("36-car-far", 9, 2.4f, 13, 0, .3f, 0, 40);
