@@ -79,16 +79,15 @@ public class Feet
             Quaternion tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal[i]), near * onGround);
             Vector3 P(Vector3 p) => b + tilt * (p - b) + Vector3.up * rise[i];
             float shift = 0;
-            if (!air)
             {
                 float gap = 9;
                 Vector3 ph = P(h), pb = P(b), pt = P(t);
                 if (Under(ph, out var g)) gap = Mathf.Min(gap, ph.y - g.point.y);
                 if (Under(pb, out g)) gap = Mathf.Min(gap, pb.y - g.point.y);
                 if (Under(pt, out g)) gap = Mathf.Min(gap, pt.y - g.point.y);
-                // no shoe goes into the ground, and one that stands lies on it
+                // no shoe goes into the ground, not in a jump up a bank either, and one that stands lies on it
                 if (gap < 0) shift = Mathf.Min(-gap, .3f);
-                else if (gap < 1) shift = -Mathf.Clamp(gap - over, 0, .15f) * near;
+                else if (!air && gap < 1) shift = -Mathf.Clamp(gap - over, 0, .15f) * near;
             }
             // (out of the ground at once, also in the moment after a jump; down on to it gently)
             goal[i] = P(a) + Vector3.up * (shift > 0 ? shift : shift * onGround);

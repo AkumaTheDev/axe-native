@@ -249,7 +249,7 @@ public static partial class Build
                 {
                     Vector3 way = Quaternion.Euler(0, d * 45, 0) * Vector3.forward;
                     bool good = true;
-                    for (float u = 0; u <= length && good; u += 1.2f) good = Clear(p + way * u) && Mathf.Abs(H(p.x + way.x * u, p.z + way.z * u) - H(p.x, p.z)) < most;
+                    for (float u = 0; u <= length && good; u += 1.2f) good = Clear(p + way * u) && Roads.Edge(p.x + way.x * u, p.z + way.z * u) > 1.5f && Mathf.Abs(H(p.x + way.x * u, p.z + way.z * u) - H(p.x, p.z)) < most;
                     if (good) return (p, d * 45);
                 }
             }
