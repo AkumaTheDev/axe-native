@@ -1,7 +1,8 @@
 # The letters of British number plates, drawn after the measures of the law: 79 mm high, 50 wide, strokes of 14 mm (The Road Vehicles
-# (Display of Registration Marks) Regulations 2001, schedule 3).   python3 -I plate.py  -> unity/Assets/Game/Resources/plate.bytes: 36 letters, 100 x 158 each, 2 points to the mm
+# (Display of Registration Marks) Regulations 2001, schedule 3).   python3 -I plate.py  -> unity/Assets/Game/Resources/plate.bytes: 36 letters, 150 x 237 each, 3 points to the mm,
+# and the small mark of the British Standard every plate carries, 150 x 18
 import numpy as np,sys
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFont
 W,H,S=50,79,14;K=8;O='/root/projects/axe-native/unity/Assets/Game/Resources/plate.bytes'
 def glyph(c):
     im=Image.new('L',(W*K,H*K),0);d=ImageDraw.Draw(im);d._image=im
@@ -71,8 +72,10 @@ def three(d,box,ring):
     for x0,y0,x1,y1 in((1,0,48,44),(0,31,50,79)): p.rounded_rectangle((x0*K,y0*K,x1*K-1,y1*K-1),radius=16*K,fill=255)
     for x0,y0,x1,y1 in((15,14,34,31.5),(14,44.5,36,65)): p.rounded_rectangle((x0*K,y0*K,x1*K-1,y1*K-1),radius=3.5*K,fill=0)
     p.rectangle((0,22*K,18*K,57*K),fill=0);p.rectangle((14*K,31.5*K,24*K,44.5*K-1),fill=255);im.paste(b)
-G=[glyph(c).resize((100,158),Image.LANCZOS) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']
-open(O,'wb').write(b''.join(g.tobytes() for g in G))
+G=[glyph(c).resize((150,237),Image.LANCZOS) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']
+mark=Image.new('L',(1200,144),0);d=ImageDraw.Draw(mark);f=ImageFont.load_default(112);d.text((600,72),'BS AU 145e',font=f,fill=255,anchor='mm');mark=mark.resize((150,18),Image.LANCZOS)
+open(O,'wb').write(b''.join(g.tobytes() for g in G+[mark]))
+if len(sys.argv)>2: mark.resize((900,108)).save(sys.argv[2])
 if len(sys.argv)>1:
     s=Image.new('L',(12*116,3*180+300),210)
     for i,g in enumerate(G): s.paste(0,(8+i%12*116,10+i//12*180),g)

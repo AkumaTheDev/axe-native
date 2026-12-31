@@ -150,22 +150,23 @@ public static partial class Build
         }
         // its number plates: behind on the boot, in front on the grille (the places are measured on the model)
         var plates = root.AddComponent<Plate>();
-        Renderer Plated(string name, Transform on, Vector3 p, Quaternion turn)
+        Renderer Plated(string name, Transform on, Vector3 p, Quaternion turn, float bend)
         {
-            var o = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            UnityEngine.Object.DestroyImmediate(o.GetComponent<Collider>());
-            o.name = name; o.layer = 2;
+            var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 };
+            var sheet = Plate.Body(bend);
+            AssetDatabase.CreateAsset(sheet, Out + name + ".asset");
+            o.GetComponent<MeshFilter>().sharedMesh = sheet;
             o.transform.SetParent(on, false);
             o.transform.SetPositionAndRotation(frame.TransformPoint(p), frame.rotation * turn);
-            o.transform.localScale = new Vector3(.520f, .111f, 1);
+            o.transform.localScale = Vector3.one;
             var r = o.GetComponent<MeshRenderer>();
             r.sharedMaterial = PlateMat();
             r.shadowCastingMode = ShadowCastingMode.Off;
             foreach (var l in lods.Take(3)) l.Add(r);
             return r;
         }
-        plates.back = Plated("plate_back", at_["boot"], new Vector3(0, .335f, -2.372f), Quaternion.Euler(15.5f, 0, 0));
-        plates.front = Plated("plate_front", at_["body"], new Vector3(0, .068f, 2.408f), Quaternion.Euler(0, 180, 0));
+        plates.back = Plated("plate_back", at_["boot"], new Vector3(0, .335f, -2.3522f), Quaternion.Euler(16.3f, 0, 0), .0069f);
+        plates.front = Plated("plate_front", at_["body"], new Vector3(0, .068f, 2.404f), Quaternion.Euler(0, 180, 0), 0);
         // (what the lamps are told goes to all but the plates, which have their own picture)
         car.shell = lods.SelectMany(x => x).Where(r => !r.name.StartsWith("plate_")).ToArray();
         var group = root.AddComponent<LODGroup>();

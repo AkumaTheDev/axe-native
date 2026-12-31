@@ -84,7 +84,13 @@ for L,lod in enumerate(LOD):
         keep=np.array([not names[q].startswith('extra') for q in tb])
         # its own number plate gives way to a British one (Plate.cs)
         if mats[m]['t']=='vehicle_genericmud_car': print('plate gone',lod,{names[root(q)] for q in tb});keep[:]=False
+        # and what that was held by, a black frame on the boot, goes with it: ours lies on the paint
+        if mats[m]['t']=='rs5_satin':
+            c=v[f];keep&=~((np.abs(c[:,:,0]).max(1)<.156)&(c[:,:,1].max(1)<-2.325)&(c[:,:,2].min(1)>.255)&(c[:,:,2].max(1)<.412))
         if mats[m]['t']=='rs5_badge_r':
+            # no maker's letters, on the boot or in the grille
+            c=v[f];g=c.mean(1);on=(g[:,1]<-2.3)&(g[:,0]<-.42)&(g[:,0]>-.6)&(g[:,2]>.285)&(g[:,2]<.335);old=(g[:,1]>2.35)&(g[:,0]>.36)&(g[:,0]<.436)&(g[:,2]>.10)&(g[:,2]<.14)
+            keep&=~(on|old)
             p=pieces(f,v)
             for q in np.unique(p):
                 a=v[f[p==q]].reshape(-1,3);lo,hi=a.min(0),a.max(0)
@@ -150,7 +156,9 @@ def shapes(name,lod,mid,right,up,out,span,flip=False):
                 add(name,lod,m,W,N,np.zeros((len(W),2),'f4')+.5,np.ones(len(W)),7,F)
 X,Y,Z=np.eye(3)
 for lo,hi,bone in rings:
-    c=(lo+hi)/2;front=c[1]>0;pn=part(names.index(bone));o=world(names.index(pn)) if pn!='body' else 0;y=np.array([0,1,0]) if front else np.array([0,-1,0])
+    c=(lo+hi)/2;front=c[1]>0
+    if not front: continue
+    pn=part(names.index(bone));o=world(names.index(pn)) if pn!='body' else 0;y=np.array([0,1,0]) if front else np.array([0,-1,0])
     for L in range(3): shapes(pn,L,np.array([0,(lo[1] if front else hi[1]),c[2]])-o,-X if front else X,Z,y,(hi[0]-lo[0])*1.08)
 
 # ---- and on what is printed: painted into the pictures, in the same row
@@ -163,15 +171,29 @@ def draw(im,box,bg=None,keepalpha=True):
         elif i==2: q=R*.8;d.line((mx-q,my-q,mx+q,my+q),fill=col+(255,),width=lw);d.line((mx-q,my+q,mx+q,my-q),fill=col+(255,),width=lw)
         else: q=R*.86;p=[(mx-q,my-q),(mx+q,my-q),(mx+q,my+q),(mx-q,my+q)];d.line(p+p[:2],fill=col+(255,),width=lw,joint='curve')
     im.paste(t.resize((w,h),Image.LANCZOS),(x0,y0))
+# the maker's letters are taken out of every picture they are in (its bumps too): boxes, and what goes there
+CLEAR=(0,0,0,0)
+_in=[(.004,.318,.397,.473),(.352,.405,.56,.553),(.5,.425,.778,.545),(.004,.512,.133,.562)]
+WIPE={'rs5_badge_r':([(0,0,1,.30),(.57,.31,1,.47),(0,.54,.65,.935),(.62,.64,.79,.935),(0,.93,.55,.99),(.80,.5,1,.985)],CLEAR),
+    'rs5_int_icon_r':(_in,CLEAR),'rs5_interior_r':(_in,(20,20,20,255)),'rs5_interior_n':(_in,(128,128,255,255)),
+    'rs5_screen':([(.225,.255,.262,.277),(.515,.455,.805,.687),(.008,.66,.131,.705),(.405,.955,.458,.992)],None),
+    'rs5_wheelsrc':([(.012,.02,.147,.41)],None),'rs5_tyre':([(.012,.02,.147,.41)],None),'rs5_int_tint':(_in,None),
+    'rs5_wheel_n':([(.012,.02,.147,.41),(0,.85,.385,1)],(128,128,255,255)),'rs5_engine_n':([(.31,.215,1,.46)],(128,128,255,255))}
+def wipe(n,im):
+    for b in WIPE.get(n,([],))[0]:
+        x0,y0,x1,y1=[int(v*s) for v,s in zip(b,(im.width,im.height)*2)];c=WIPE[n][1]
+        im.paste(c or im.getpixel((x0,y0)),(x0,y0,x1,y1))
+    return im
 def pic(n,size):
     if n=='white': return Image.new('RGBA',(size,size),(255,)*4)
     if n=='flat': return Image.new('RGBA',(size,size),(128,128,255,255))
-    im=tex(n) if n!='plate01' else Image.new('RGBA',(512,256),(235,235,232,255))
+    im=wipe(n,tex(n)) if n!='plate01' else Image.new('RGBA',(512,256),(235,235,232,255))
     if n=='plate01': d=ImageDraw.Draw(im);d.rectangle((0,0,511,255),outline=(20,20,20,255),width=8);draw(im,(.12,.2,.88,.8),(235,235,232,255))
     if n=='rs5_wheelsrc' or n=='rs5_tyre': draw(im,(0,.86,.385,1),(38,38,38,255))
     if n=='rs5_screen': draw(im,(.14,.51,.36,.62),(38,48,110,255))
     if n=='rs5_engine_lbl' or n=='rs5_engine': draw(im,(.31,.215,1,.45),(0,0,0,0 if n.endswith('lbl') else 255))
-    if n=='rs5_badge_r': draw(im,(.01,.315,.53,.51))
+    if n=='rs5_badge_r':
+        draw(im,(.01,.315,.53,.51))
     if n=='rs5_calbadge':
         im=Image.new('RGBA',(256,64),(0,0,0,0));draw(im,(0,0,1,1))
     return im.resize((size,size),Image.LANCZOS)
