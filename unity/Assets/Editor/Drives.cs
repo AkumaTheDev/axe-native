@@ -145,7 +145,14 @@ public static partial class Build
         CarShot("38-forest", 3.4f, 1.6f, 5.2f, 0, .3f, 0, 46);
         car_.motor.Start(false); car_.Driven = false;
         car_.Place(home, yaw);
+        Roll(150);
+        // he goes far away, and it is still there when he comes back
+        Vector3 left = car_.At;
+        car_.body.isKinematic = false;
+        for (int i = 0; i < 120; i++) { World.Main.Fill(home + new Vector3(400, 0, 0), him.moves); car_.Tick(Fixed); Physics.Simulate(Fixed); }
+        Need((car_.At - left).magnitude < .1f, $"left alone it goes {(car_.At - left).magnitude:0.0} m");
         Roll(90);
+        Need((car_.At - left).magnitude < .2f && car_.Standing == 4, "it does not stand where it was left");
         Physics.simulationMode = mode;
         Player.Main = null;
     }
@@ -304,7 +311,7 @@ public static partial class Build
         Need(bad == 0, $"getting in and out he goes through the car at {bad} places");
         Need(Physics.OverlapCapsule(him.moves.At + Vector3.up * .5f, him.moves.At + Vector3.up * 1.2f, .2f, 1 << Car.Layer).Length == 0, "he stands in the car after getting out");
         car_.Place(home, yaw);
-        Roll(60);
+        Roll(150);
         Physics.simulationMode = mode;
         Player.Main = null;
     }

@@ -79,7 +79,7 @@ public partial class Car : MonoBehaviour
         if (Physics.Raycast(at + Vector3.up * 2, Vector3.down, out var h, 6, Road)) { at = h.point; turn = Quaternion.FromToRotation(Vector3.up, h.normal) * turn; }
         at += turn * Vector3.up * (Round - tyres[0].at.y + .02f);
         transform.SetPositionAndRotation(at, turn);
-        body.isKinematic = false;
+        body.isKinematic = waits = false;
         body.position = at; body.rotation = turn;
         body.linearVelocity = body.angularVelocity = Vector3.zero;
         foreach (var t in tyres) t.Rest();
@@ -92,10 +92,20 @@ public partial class Car : MonoBehaviour
 
     void FixedUpdate() { Tick(Time.fixedDeltaTime); }
 
+    // where nobody is near the ground is not solid: it holds still in the air of that until somebody comes back
+    public bool waits = true;
+    bool Waits()
+    {
+        bool holds = !Driven && World.Main && !World.Main.Firm(transform.position);
+        if (holds && !waits && !body.isKinematic) { body.linearVelocity = body.angularVelocity = Vector3.zero; body.isKinematic = true; waits = true; Speed = 0; }
+        else if (!holds && waits) { waits = false; body.isKinematic = false; body.WakeUp(); still = 0; }
+        return holds;
+    }
+
     public void Tick(float dt)
     {
         Setup();
-        if (dt <= 0) return;
+        if (dt <= 0 || Waits()) return;
         if (!Driven) { wantGo = 0; wantSteer = Mathf.MoveTowards(wantSteer, 0, dt); wantHand = true; }
         // left alone and at rest it is a thing that stands there, and costs nothing
         if (body.isKinematic) { if (!Driven) return; body.isKinematic = false; body.WakeUp(); still = 0; }

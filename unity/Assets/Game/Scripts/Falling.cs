@@ -206,9 +206,9 @@ public partial class ChopTree
             if (Glass.Strike(a, b + v.normalized * wide, 1, v)) body.angularVelocity *= .995f;
             // the boughs reach far beyond the trunk: where that comes to rest on a wall, they go through the windows in it
             float up = Mathf.Lerp(Low + .3f, 13.4f, i / (Points - 1f));
-            if (up > 3 && speed > .5f && (++combs + i) % 3 == 0)
+            if (up > 2.6f && speed > .5f && (++combs + i) % 3 == 0)
             {
-                float bough = crown * .85f * Mathf.Clamp01((14.5f - up) / 10), hangs = .8f;
+                float bough = crown * Mathf.Clamp01((14.5f - up) / 10), hangs = .8f;
                 // ahead and to both sides, straight and hanging
                 Vector3 on = new Vector3(v.x, 0, v.z).normalized;
                 for (int k = 0; k < 6; k++) Glass.Strike(b, b + (Quaternion.AngleAxis((k % 3 - 1) * 34, Vector3.up) * on + Vector3.down * (k < 3 ? .25f : hangs)).normalized * bough, 1, v);

@@ -372,6 +372,8 @@ public partial class World : MonoBehaviour
             for (int i = 0; i < Across; i++) h[q++] = Height(s, x1 - j * Fine, z0 + i * Fine);
         return h;
     }
+    // is there solid ground under this place just now
+    public bool Firm(Vector3 p) => squares.TryGetValue(Land.Key(Mathf.FloorToInt(p.x / Size), Mathf.FloorToInt(p.z / Size)), out var s) && s.solid;
     void Harden(Square s)
     {
         s.solid = true;
