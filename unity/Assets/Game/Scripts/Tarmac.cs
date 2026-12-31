@@ -160,6 +160,7 @@ public class Tarmac : MonoBehaviour
         Signs(o.transform, east, line, t0);
         return o;
     }
+    static Vector2 At_(bool east, int line, float t) { float m = Roads.Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
     static Vector2 Cross_(Vector2 p) { Roads.Round(p.x, p.y, out var mid); return mid; }
 
     // one more joint of a kerb: its face, its top, and its back that goes into the ground
@@ -323,7 +324,10 @@ public class Tarmac : MonoBehaviour
                 float m = Roads.Middle(east, line, t), k = Roads.Slope(east, line, t), n = 1 / Mathf.Sqrt(1 + k * k);
                 Vector2 mid = east ? new Vector2(t, m) : new Vector2(m, t), way = (east ? new Vector2(1, k) : new Vector2(k, 1)) * (n * s), left = new Vector2(-way.y, way.x);
                 float r = Roads.Round(mid.x, mid.y, out _);
-                Board(on, mid + left * (Roads.Wide(r) + 1.15f), way * -1, wide, high, foot, cell, shape, 1);
+                Vector2 at = mid + left * (Roads.Wide(r) + 1.15f);
+                // never on the tarmac of a roundabout or of another road
+                if (Roads.Off(at.x, at.y) < .5f) return;
+                Board(on, at, way * -1, wide, high, foot, cell, shape, 1);
             }
             for (int k = -1; k <= 1; k++)
             {
@@ -343,6 +347,8 @@ public class Tarmac : MonoBehaviour
                 Vector2 Way(float at) { float k = Roads.Slope(east, line, at), n = s / Mathf.Sqrt(1 + k * k); return (east ? new Vector2(1, k) : new Vector2(k, 1)) * n; }
                 float Turn(float from) { Vector2 a = Way(from), b = Way(from + s * 40); return a.x * b.y - a.y * b.x; }
                 float ahead = Turn(t + s * 35);
+                Vector2 here_ = At_(east, line, t);
+                if (Roads.Round(here_.x, here_.y, out _) < Roads.Ring + 40) continue;
                 if (Mathf.Abs(ahead) < .40f || Mathf.Abs(Turn(t + s * 23)) >= .40f) continue;
                 bool right = ahead < 0;
                 Put(t, right ? 7 : 6, 1, .95f, .95f, 2.1f);

@@ -49,6 +49,12 @@ public static partial class Build
         Shot("50-road-giveway", Beside(ring.y - Roads.Ring - 15, -2.2f, 1.7f), new Vector3(ring.x, Land.H(ring.x, ring.y) + .6f, ring.y), 60, 1600, 760);
         Shot("50-road-high", Beside(home.z - 30, 14, 26), Beside(home.z + 22, 0, 0), 56, 1600, 900);
 
+        // no sign stands where one drives
+        int inWay = 0, stand = 0;
+        foreach (var c in Tarmac.Main ? Tarmac.Main.GetComponentsInChildren<BoxCollider>() : World.Main.tarmac.GetComponentsInChildren<BoxCollider>()) { stand++; if (Roads.Off(c.transform.position.x, c.transform.position.z) < .45f) inWay++; }
+        Debug.Log($"AXE road: {stand} signs stand about, {inWay} of them in the way");
+        Need(inWay == 0 && stand > 8, $"{inWay} of {stand} signs stand on the road");
+
         // along the left lane and clockwise round the roundabout, off again on the other side
         car_.Driven = true; car_.motor.Start(true);
         float jolt = 0, off = 0, far = 0, fast = 0;

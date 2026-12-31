@@ -121,7 +121,7 @@ public static class Roads
     public static float Edge(float x, float z)
     {
         float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring - Foot;
-        if (best < 0 || r <= Isle) return best;
+        if (r < Ring) return best;
         for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
         return best;
     }
