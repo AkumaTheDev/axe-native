@@ -63,6 +63,8 @@ public static class Roads
     }
     // half the tarmac here: it opens like a trumpet towards a roundabout
     public static float Wide(float round) => Half + 2.4f * S((Ring + 13 - round) / 13);
+    // (by the middle of the road beside a place, as its kerbs are laid: by the place itself the ground rose up to 35 cm beside the kerb)
+    static float Beside(in Place p) => Round(p.mid.x, p.mid.y, out _);
     // (painted: where its yellow lines run, on past where it is let down)
     // is there a kerb: round the roundabouts, and past the shop (0 to 1, let down at its ends)
     public static float Kerbed(bool east, int line, float along, float round, bool painted = false)
@@ -89,7 +91,7 @@ public static class Roads
     {
         float r = Round(x, z, out _), best = r > 90 ? 99 : r < Isle ? Isle - r : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring;
         if (r < Isle) return best;
-        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 34, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r));
+        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 34, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(Beside(p)));
         return best;
     }
 
@@ -122,10 +124,10 @@ public static class Roads
         for (int k = 0; k < 2; k++)
         {
             if (!On(k == 1, x, z, Reach, out var p)) continue;
-            float d = Mathf.Abs(p.off), half = Wide(r), w = Bank(d - half - Verge);
+            float near = Beside(p), d = Mathf.Abs(p.off), half = Wide(near), w = Bank(d - half - Verge);
             beside = Mathf.Min(beside, d - half);
             if (w <= 0) continue;
-            float edge = Kerbed(p.east, p.line, p.along, r) * Kerb * S((d - half + .05f) / .35f);
+            float edge = Kerbed(p.east, p.line, p.along, near) * Kerb * S((d - half + .05f) / .35f);
             sum += Level(p.mid) * w * w; all += w * w;
             if (w > most) { most = w; lift = edge - Mathf.Min(d, half) * .018f; }
         }
@@ -148,7 +150,7 @@ public static class Roads
         float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : r - Ring - Foot;
         if (r < Ring) return best;
         best = Mathf.Min(best, Paved(x, z));
-        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
+        for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r = Beside(p)) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
         return best;
     }
     // the tarmac lies this much over the ground, and the ground that is seen dips under it

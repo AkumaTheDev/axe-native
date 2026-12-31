@@ -16,6 +16,7 @@ public static partial class Build
         var (lane, yaw) = Lane(33, 1.6f);
         Set(lane, yaw, new Vector3(-1.5f, 0, .3f), 60);
         Climb();
+        face = yaw;
         Go(95, 1);
         Quaternion q = Quaternion.Euler(9, cat.Yaw, 0);
         eye.fieldOfView = 60;
@@ -73,10 +74,17 @@ public static partial class Build
         Need(EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Android, UnityEngine.Rendering.GraphicsTier.Tier3).cascadedShadowMaps, "the phone's shadows are coarse");
     }
 
+    // is a building behind it, as the camera sees it from far away: its bright walls would be measured along with the boughs
+    static bool Before(Vector3 tree)
+    {
+        for (int d = 0; d <= 60; d += 10) { plots.Clear(); Land.Near(tree.x - d * .57f, tree.z + d * .82f, 10, plots); if (plots.Count > 0) return true; }
+        return false;
+    }
+
     // one tree in the same view, as it is near, in between, further off, and as the picture of itself
     static void Same()
     {
-        var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(t => t.Stands).OrderBy(t => (t.transform.position - him.transform.position).sqrMagnitude).Skip(2).First();
+        var tree = UnityEngine.Object.FindObjectsByType<ChopTree>(FindObjectsSortMode.None).Where(t => t.Stands).OrderBy(t => Before(t.transform.position)).ThenBy(t => (t.transform.position - him.transform.position).sqrMagnitude).Skip(2).First();
         Vector3 at = tree.transform.position, from = at + new Vector3(9, 6, -13);
         bool fog = RenderSettings.fog;
         float bias = QualitySettings.lodBias;
