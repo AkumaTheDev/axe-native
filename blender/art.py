@@ -1,5 +1,5 @@
 # The pictures of the wardrobe, made from the owner's own artwork (Schizo Bro Baker's layers) and the pictures of the Schizodio file.
-# python (numpy, pillow): art.py <layers> <source> <Resources/wear> [faces] [tops] [caps]
+# python (numpy, pillow): art.py <layers> <source> <Resources/wear> [faces] [mouths] [tops] [caps]
 # Faces are drawn as seen straight from the front (FX, FZ below) and lie on a piece of the head itself, so nothing can come through them.
 import sys,os,glob,json,numpy as np
 from PIL import Image
@@ -120,7 +120,17 @@ def faces():
     for p in sorted(glob.glob(L+'eyebrows/*.png')):
         k=os.path.basename(p)[:-4];a=bring(pre(clean(layer('eyebrows/'+k),2)),z0,z1,maps);store(squeeze(a,512,112),'brows_'+k);row.append([k,title(k)])
     LIST['brows']=row;print('brows',len(row))
-    # mouths: the 3D ones as they are; the others placed by where the artwork's W lies on the 3D W
+def seat(a,k):
+    'every mouth lies across his own, a slit under the nose, as the W he comes with does: its middle there, and larger than it was drawn'
+    q=a[...,3]>.4
+    if k=='drooling-dog': q=q&(a[...,2]<.4*a[...,3])
+    y,x=np.where(q);s=1 if k in('w','w-red') else 1.3;h,w=a.shape[:2];yy,xx=np.mgrid[0:h,0:w].astype(float)
+    return samp(a,(xx-w/2+.0025*K)/s+(x.min()+x.max())/2,(yy-(1.06-SLIT)*K)/s+(y.min()+y.max())/2)
+SLIT=.9915
+def mouths():
+    global K
+    # twice as fine as the rest of the face. The 3D ones are the file's own; the others are as large as the artwork's W is on the 3D W
+    old,K=K,3200
     mown={'Happy#30':'happy','Neutral#30':'neutral','Open#25':'open','Rectangle#20':'rectangle','Smiley#25':'smiley','Squiggle#20':'squiggle','SquigglyBlue#15':'squiggly-blue','Squiggly#20':'squiggly','UBlue#10':'u-blue','U#15':'u','VBlue#10':'v-blue','V#15':'v','WRed#10':'w-red','W#15':'w'};mown={v:k for k,v in mown.items()}
     z0,z1=.90,1.06;pts=[];q=[]
     for k,o in mown.items():
@@ -131,8 +141,8 @@ def faces():
         if k in mown: a=flat('MOUTH|'+mown[k],z0,z1)
         else:
             w,h=int(2*FX*K),int(round((z1-z0)*K));yy,xx=np.mgrid[0:h,0:w].astype(float);X,Y=hom(g,xx,yy+(ZF-z1)*K);a=samp(pre(clean(layer('mouth/'+k),2)),X,Y)
-        c=a.shape[1]//2;a=a[:,c-192:c+192];store(squeeze(a,384,256),'mouth_'+k);row.append([k,title(k)])
-    LIST['mouth']=row;print('mouths',len(row))
+        a=seat(a,k);c=a.shape[1]//2;a=a[:,c-384:c+384];store(squeeze(a,768,512),'mouth_'+k);row.append([k,title(k)])
+    LIST['mouth']=row;K=old;print('mouths',len(row))
 
 # ---- clothes: the front as drawn, a back without the print, and a sleeve; how the meshes use it is in wardrobe.py (cloth)
 SC=850.;TOP=735;Z1=.915;HX=.17              # points of the artwork to the metre, where the shoulder lies, the upper edge and half the width of the front
@@ -196,5 +206,6 @@ def bare():
 if __name__=='__main__':
     if 'bare' in WHAT: bare()
     if 'faces' in WHAT: faces()
+    if 'faces' in WHAT or 'mouths' in WHAT: mouths()
     if 'tops' in WHAT: tops()
     json.dump(LIST,open(OUT+'list.json','w'),indent=0)

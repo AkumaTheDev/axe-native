@@ -9,7 +9,7 @@ public static partial class Build
     {
         float k = Roads.Slope(false, 0, z), n = 1 / Mathf.Sqrt(1 + k * k);
         Vector2 p = new Vector2(Roads.X(0, z), z) + new Vector2(1, -k) * (n * right);
-        return new Vector3(p.x, Land.H(p.x, p.y) + Roads.Over + over, p.y);
+        return new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over + over, p.y);
     }
     static Vector3 WayAt(float z) { float k = Roads.Slope(false, 0, z); return new Vector3(k, 0, 1).normalized; }
 
@@ -66,11 +66,14 @@ public static partial class Build
         {
             Vector2 at = new Vector2(car_.At.x, car_.At.z), d = at - ring;
             Vector3 to;
-            if (round && d.y > -1 && d.y < 24) to = new Vector3(ring.x - 2.1f, 0, ring.y + Mathf.Max(20, d.y + 8));
-            else if (d.magnitude < Roads.Ring + 9 && !round || round && d.y <= -1)
+            // off it where the road north leaves it: that bends away to the right
+            Vector3 exit = Beside(ring.y + Roads.Ring + 4, -2.1f, 0);
+            float turn = Mathf.Atan2(d.x, d.y), leave = Mathf.Atan2(exit.x - ring.x, exit.z - ring.y);
+            if (round && (d.magnitude > Roads.Ring + 1 || turn > leave - .75f && turn < leave + 1.2f)) to = Beside(Mathf.Max(exit.z, car_.At.z + 9), -2.1f, 0);
+            else if (d.magnitude < Roads.Ring + 9)
             {
                 // clockwise seen from above
-                float a = Mathf.Atan2(d.x, d.y) + 7.5f / 12.6f;
+                float a = turn + 7.5f / 12.6f;
                 to = new Vector3(ring.x + Mathf.Sin(a) * 12.6f, 0, ring.y + Mathf.Cos(a) * 12.6f);
                 if (d.x < -6) round = true;
             }

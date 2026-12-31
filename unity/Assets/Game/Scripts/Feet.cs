@@ -90,7 +90,8 @@ public class Feet
                 if (gap < 0) shift = Mathf.Min(-gap, .3f);
                 else if (gap < 1) shift = -Mathf.Clamp(gap - over, 0, .15f) * near;
             }
-            goal[i] = P(a) + Vector3.up * shift * onGround;
+            // (out of the ground at once, also in the moment after a jump; down on to it gently)
+            goal[i] = P(a) + Vector3.up * (shift > 0 ? shift : shift * onGround);
             turned[i] = tilt * foot[i].rotation;
             float leg = (Vector3.Distance(thigh[i].position, shin[i].position) + Vector3.Distance(shin[i].position, a)) * Reach;
             Vector3 d = goal[i] - thigh[i].position;

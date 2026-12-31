@@ -9,7 +9,7 @@ public static class Roads
     public const float Half = 4.35f, Verge = 1.4f, Ease = 15;
     // how far over the ground the tarmac lies; a kerb's height; the ring's outer edge and its island
     public const float Over = .03f, Kerb = .14f, Ring = 17.5f, Isle = 7.4f;
-    const float West = 208, North = 312, First = 52, Swing = 12.1f;
+    const float West = 208, North = 312, First = 52, FirstZ = 58, Swing = 12.1f;
 
     static float Wave(int k, float t) { float p = k * 1.7f + .6f; return 9 * Mathf.Sin(t / 52 + p) + 3 * Mathf.Sin(t / 23 + p * 2.1f); }
     static float S(float x) { x = Mathf.Clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -19,11 +19,11 @@ public static class Roads
         float x = First + West * a + Wave(a, z);
         return a != 0 ? x : Mathf.Lerp(x, 17, S((z + 140) / 105) * S((150 - z) / 112));
     }
-    public static float Z(int b, float x) => First + North * b + Wave(b * 7 + 3, x);
+    public static float Z(int b, float x) => FirstZ + North * b + Wave(b * 7 + 3, x);
     public static float Middle(bool east, int k, float t) => east ? Z(k, t) : X(k, t);
     public static float Slope(bool east, int k, float t) => (Middle(east, k, t + .5f) - Middle(east, k, t - .5f));
     // which one is nearest
-    public static int Line(bool east, float x, float z) => Mathf.RoundToInt(((east ? z : x) - First) / (east ? North : West));
+    public static int Line(bool east, float x, float z) => Mathf.RoundToInt(east ? (z - FirstZ) / North : (x - First) / West);
 
     // where a place is on a road: how far right of its middle, and the middle beside it. False when it is out of reach
     public struct Place { public float off, along; public Vector2 mid, way; public int line; public bool east; }
@@ -31,7 +31,7 @@ public static class Roads
     {
         p = new Place { east = east, line = Line(east, x, z) };
         float t = east ? x : z, side = east ? z : x;
-        if (Mathf.Abs(side - First - (east ? North : West) * p.line) > Swing + reach * 1.2f + (!east && p.line == 0 ? 36 : 0)) return false;
+        if (Mathf.Abs(side - (east ? FirstZ + North * p.line : First + West * p.line)) > Swing + reach * 1.2f + (!east && p.line == 0 ? 36 : 0)) return false;
         float m = Middle(east, p.line, t);
         if (Mathf.Abs(side - m) > reach * 1.35f) return false;
         float k = Slope(east, p.line, t), n = 1 / Mathf.Sqrt(1 + k * k), d = (side - m) * n;
@@ -48,7 +48,7 @@ public static class Roads
     static readonly ConcurrentDictionary<long, Vector2> rings = new ConcurrentDictionary<long, Vector2>();
     public static Vector2 Cross(int a, int b) => rings.GetOrAdd(Land.Key(a, b), _ =>
     {
-        float x = X(a, First + North * b), z = 0;
+        float x = X(a, FirstZ + North * b), z = 0;
         for (int i = 0; i < 24; i++) { z = Z(b, x); x = X(a, z); }
         return new Vector2(x, z);
     });
@@ -57,7 +57,7 @@ public static class Roads
     {
         int b = Line(true, x, z), a = Line(false, x, z);
         mid = Vector2.zero;
-        if (Mathf.Abs(z - First - North * b) > Swing + 90) return 999;
+        if (Mathf.Abs(z - FirstZ - North * b) > Swing + 90) return 999;
         mid = Cross(a, b);
         return Mathf.Sqrt((x - mid.x) * (x - mid.x) + (z - mid.y) * (z - mid.y));
     }
@@ -89,26 +89,38 @@ public static class Roads
         return s / 7;
     }
 
-    // the ground where a road runs: cut into the hill or banked up, a little higher in the middle so that the rain runs off
-    public static float H(float x, float z, float wild)
+    // how high a road runs: with that, but level with the shop and the warehouse where it passes them, or its banks would reach in at their doors
+    static float Away(Vector2 p, Vector2 at, Vector2 half) { float x = Mathf.Max(0, Mathf.Abs(p.x - at.x) - half.x), z = Mathf.Max(0, Mathf.Abs(p.y - at.y) - half.y); return Mathf.Sqrt(x * x + z * z); }
+    static float Level(Vector2 p)
     {
+        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Yards, Land.WareHalf) - 10) / 32);
+        if (shop >= 1 && ware <= 0) return Land.ShopHeight;
+        float h = shop > 0 ? Mathf.Lerp(Low(p), Land.ShopHeight, shop) : Low(p);
+        return ware > 0 ? Mathf.Lerp(h, Land.WareHeight, ware) : h;
+    }
+
+    // the ground where a road runs: cut into the hill or banked up, a little higher in the middle so that the rain runs off
+    // (hold: how much of this is a place's own level plot, which the road's banks leave alone)
+    public static float H(float x, float z, float wild, float hold)
+    {
+        float Bank(float beyond) => (1 - S(beyond / Ease)) * (1 - hold * S(beyond / 3));
         const float Reach = Half + Verge + Ease + 3;
         float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r - Ring;
         for (int k = 0; k < 2; k++)
         {
             if (!On(k == 1, x, z, Reach, out var p)) continue;
-            float d = Mathf.Abs(p.off), half = Wide(r), w = 1 - S((d - half - Verge) / Ease);
+            float d = Mathf.Abs(p.off), half = Wide(r), w = Bank(d - half - Verge);
             beside = Mathf.Min(beside, d - half);
             if (w <= 0) continue;
             float edge = Kerbed(p.east, p.line, p.along, r) * Kerb * S((d - half + .05f) / .35f);
-            sum += Low(p.mid) * w * w; all += w * w;
+            sum += Level(p.mid) * w * w; all += w * w;
             if (w > most) { most = w; lift = edge - Mathf.Min(d, half) * .018f; }
         }
         float level = all > 0 ? sum / all + lift : wild;
         if (r < Ring + 22)
         {
             // the ring lies level; its island is a low mound
-            float w = 1 - S((r - Ring - 1) / 18), own = Low(mid) - Half * .018f;
+            float w = (1 - S((r - Ring - 1) / 18)) * (1 - hold * S((r - Ring - 1) / 3)), own = Level(mid) - Half * .018f;
             if (r < Isle) own += Kerb * S((Isle - r + .05f) / .35f) + .45f * S((Isle - r) / Isle);
             else if (beside > 0) own += Kerb * S((beside + .05f) / .35f);
             level = all > 0 ? Mathf.Lerp(level, own, r < Ring ? 1 : w) : own;

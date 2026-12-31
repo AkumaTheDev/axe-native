@@ -50,6 +50,9 @@ public static class Land
     public static bool Yard(Spot s, float x, float z) => x > s.at.x + 5.7f && z < s.at.y - 5f;
 
     public static readonly Vector2 Yards = new Vector2(.4f, -30.5f);
+    // the two places the first road passes close by: it runs at their height there (Roads.Level)
+    public static readonly Vector2 Shop = Door + new Vector2(-6.62f, 4.39f), ShopHalf = new Vector2(12.7f, 10.7f), WareHalf = new Vector2(7.7f, 11.2f);
+    public static readonly float ShopHeight = Wild(Shop.x, Shop.y), WareHeight = Wild(Yards.x, Yards.y);
     // how far in front of its middle the warehouse's front wall stands
     public const float Front = 7.5f;
 
@@ -61,7 +64,7 @@ public static class Land
         s = new Spot { id = k, at = new Vector2(a * Square + d.In(-14, 14), b * Square + d.In(-14, 14)), turn = d.Of(4) * 90 };
         float roll = d.One;
         s.place = roll < .38f ? Place.Fort : roll < .72f ? Place.Lookout : Place.None;
-        if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Door + new Vector2(-6.62f, 4.39f); s.turn = 90; }
+        if (a == 0 && b == 0) { s.place = Place.Shop; s.at = Shop; s.turn = 90; }
         if (a == 1 && b == 0) { s.place = Place.Fort; s.at = new Vector2(58, 6); s.turn = 270; }
         if (a == -1 && b == 0) { s.place = Place.Lookout; s.at = new Vector2(-34, 9); s.turn = 0; }
         // the warehouse, straight behind where he starts, its doors towards him
@@ -72,7 +75,7 @@ public static class Land
         bool own = b == 0 && Mathf.Abs(a) < 2 || a == 0 && b == -1;
         if (!own && s.place != Place.None)
             for (int i = 0; i < 25 && s.place != Place.None; i++)
-                if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 5) s.place = Place.None;
+                if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 12) s.place = Place.None;
         s.height = Wild(s.at.x, s.at.y);
         return spots[k] = s;
     }
@@ -98,7 +101,7 @@ public static class Land
     // the ground under a place is level, but a fort and a lookout keep a little of its roll
     public static float H(float x, float z, List<Spot> near)
     {
-        float h = Wild(x, z);
+        float h = Wild(x, z), hold = 0;
         for (int i = 0; i < near.Count; i++)
         {
             var s = near[i];
@@ -106,11 +109,14 @@ public static class Land
             if (o >= Edge) continue;
             float k = 1 - Mathf.SmoothStep(0, 1, o / Edge), level = s.place == Place.Shop || s.place == Place.Warehouse ? 1 : .9f;
             h = Mathf.Lerp(h, s.height, k * level);
+            hold = Mathf.Max(hold, k);
         }
-        return Roads.H(x, z, h);
+        return Roads.H(x, z, h, hold);
     }
     static readonly List<Spot> some = new List<Spot>();
-    public static float H(float x, float z) { Near(x, z, Edge, some); return H(x, z, some); }
+    // the soil, and what one stands on: that, or the tarmac over it
+    public static float Bare(float x, float z) { Near(x, z, Edge, some); return H(x, z, some); }
+    public static float H(float x, float z) => Bare(x, z) + Roads.Lift(x, z);
 
     // how thick the wood is: 0 a clearing, 1 forest
     public static float Wood(float x, float z)

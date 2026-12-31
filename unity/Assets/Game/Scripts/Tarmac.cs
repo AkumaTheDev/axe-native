@@ -66,7 +66,7 @@ public class Tarmac : MonoBehaviour
         public int Add(Vector3 p, Vector3 up, Vector2 u, Vector4 w) { v.Add(p); n.Add(up); uv.Add(u); what.Add(w); return v.Count - 1; }
         public void Quad(int a, int b, int c, int d) { t.Add(a); t.Add(b); t.Add(c); t.Add(c); t.Add(b); t.Add(d); }
     }
-    static Vector3 Up(float x, float z) { const float e = .7f; return new Vector3(Land.H(x - e, z) - Land.H(x + e, z), 2 * e, Land.H(x, z - e) - Land.H(x, z + e)).normalized; }
+    static Vector3 Up(float x, float z) { const float e = .7f; return new Vector3(Land.Bare(x - e, z) - Land.Bare(x + e, z), 2 * e, Land.Bare(x, z - e) - Land.Bare(x, z + e)).normalized; }
 
     GameObject Done(Heap h, string name, Vector3 mid)
     {
@@ -116,14 +116,14 @@ public class Tarmac : MonoBehaviour
                 float off = Over[j] * half;
                 Vector2 p = mid + right * off;
                 float round = Vector2.Distance(p, ring);
-                int q = h.Add(new Vector3(p.x, Land.H(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(bend > .011f || r < Roads.Ring + 48 ? 1 : 0, round - Roads.Ring, towards * half, kerb));
+                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(bend > .011f || r < Roads.Ring + 48 ? 1 : 0, round - Roads.Ring, towards * half, kerb));
                 if (j == 0) first[i] = q;
             }
             // its broken edge goes under the grass
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector2 p = mid + right * (s * (half + .45f));
-                h.Add(new Vector3(p.x, Land.H(p.x, p.y) - .05f, p.y), Vector3.up, new Vector2(s * (half + .45f), t), new Vector4(0, 99, towards * half, kerb));
+                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) - .05f, p.y), Vector3.up, new Vector2(s * (half + .45f), t), new Vector4(0, 99, towards * half, kerb));
             }
         }
         for (int i = 0; i < Along; i++)
@@ -156,7 +156,7 @@ public class Tarmac : MonoBehaviour
             if (Roads.Round(mid.x, mid.y, out _) > Roads.Ring + 6) Eye(h, mid, way);
         }
         Vector2 c = At(t0 + Length / 2);
-        var o = Done(h, "road", new Vector3(c.x, Land.H(c.x, c.y), c.y));
+        var o = Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
         Signs(o.transform, east, line, t0);
         return o;
     }
@@ -167,7 +167,7 @@ public class Tarmac : MonoBehaviour
     static int Stone(Heap h, Vector2 edge, Vector2 outward, float kerb, float along, int last, bool turn)
     {
         const float Thick = .17f;
-        float y = Land.H(edge.x, edge.y), high = Roads.Kerb * kerb;
+        float y = Land.Bare(edge.x, edge.y), high = Roads.Kerb * kerb;
         Vector3 o = new Vector3(outward.x, 0, outward.y), foot = new Vector3(edge.x, y, edge.y);
         var what = new Vector4(3, 99, 0, kerb);
         int q = h.Add(foot - Vector3.up * .06f, -o, new Vector2(0, along), what);
@@ -186,7 +186,7 @@ public class Tarmac : MonoBehaviour
 
     static void Eye(Heap h, Vector2 at, Vector2 way)
     {
-        Vector3 f = new Vector3(way.x, 0, way.y), r = new Vector3(way.y, 0, -way.x), p = new Vector3(at.x, Land.H(at.x, at.y) + Roads.Over, at.y);
+        Vector3 f = new Vector3(way.x, 0, way.y), r = new Vector3(way.y, 0, -way.x), p = new Vector3(at.x, Land.Bare(at.x, at.y) + Roads.Over, at.y);
         const float w = .075f, l = .085f, up = .02f;
         for (int s = -1; s <= 1; s += 2)
         {
@@ -213,7 +213,7 @@ public class Tarmac : MonoBehaviour
             {
                 Vector2 p = mid + out_ * at[j];
                 bool under = j == at.Length - 1;
-                h.Add(new Vector3(p.x, Land.H(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
+                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
             }
         }
         for (int i = 0; i < Round; i++)
@@ -228,7 +228,7 @@ public class Tarmac : MonoBehaviour
             bool open = Roads.Off(f.x, f.y) < .35f;
             outer = open ? -1 : Stone(h, e, way, 1, g * Roads.Ring, outer, false);
         }
-        var o = Done(h, "roundabout", new Vector3(mid.x, Land.H(mid.x, mid.y), mid.y));
+        var o = Done(h, "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
         // the boards with the arrows, one before each road that comes in
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
         {
@@ -248,7 +248,7 @@ public class Tarmac : MonoBehaviour
     {
         var o = new GameObject("Sign", typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
         o.transform.SetParent(on, false);
-        o.transform.SetPositionAndRotation(new Vector3(at.x, Land.H(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
+        o.transform.SetPositionAndRotation(new Vector3(at.x, Land.Bare(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
         int key = cell * 64 + (int)(foot * 10) % 64;
         if (!plates.TryGetValue(key, out var m) || !m) plates[key] = m = Plate(wide, high, foot, cell, shape, posts);
         o.GetComponent<MeshFilter>().sharedMesh = m;

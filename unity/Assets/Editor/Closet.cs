@@ -124,6 +124,13 @@ public static partial class Build
             // of the artwork every eleventh is photographed; every one is tried on
             if (p.on && (string.IsNullOrEmpty(p.pic) || n_++ % 11 == 5)) Both(p.slot.ToString().ToLower() + "-" + p.key);
         }
+        // the mouths lie on his own, from straight ahead and from below
+        foreach (string k in new[] { "", "duct-tape", "symbiote", "open" })
+        {
+            Off(); w.Put(Wardrobe.Slot.Mouth, k); w.Put(Wardrobe.Slot.Skin, "blue");
+            Shot("34-lips-" + (k == "" ? "own" : k), .12f, 1.05f, 1.15f, 1.03f, 34, 640, 480);
+            Shot("34-lips-" + (k == "" ? "own" : k) + "-low", 0, .55f, 1.0f, 1.03f, 34, 640, 480);
+        }
         // the arrows go round the whole row and come back
         Off();
         foreach (Wardrobe.Slot s in Enum.GetValues(typeof(Wardrobe.Slot)))
