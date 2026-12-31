@@ -70,17 +70,27 @@ public partial class Car
     // ---- what is heard of it
     float popped, bumped;
     int changes;
+    // the revs one hears. A lower gear is only heard to go in when he brakes; else the engine glides over to its new revs without a knock
+    float heard;
+    bool glides;
+    public bool Knocks => !motor.Down || Brake > .15f && !motor.Back;
+    public float Hear(float dt)
+    {
+        if (motor.Changed > .9f) glides = !Knocks;
+        if (motor.Revs <= heard || Brake > .15f || !motor.On) glides = false;
+        return heard = glides ? Mathf.MoveTowards(heard, motor.Revs, dt * 1800) : motor.Revs;
+    }
     void Sound(Heard what, Vector3 at, float loud = 1) { if (Application.isPlaying) Sfx.Car((int)what, at, loud); }
     void Heard_(float dt)
     {
         if (!Application.isPlaying || dt <= 0) return;
         var cam = Camera.main;
         float d = cam ? Vector3.Distance(cam.transform.position, At) : 0;
-        voice.Say(motor.Revs, Mathf.Max(Gas, motor.Changing ? .3f : 0), Mathf.Min(1, 9 / Mathf.Max(d, 4)) * .55f, 0);
+        voice.Say(Hear(dt), Mathf.Max(Gas, motor.Changing && Knocks ? .3f : 0), Mathf.Min(1, 9 / Mathf.Max(d, 4)) * .55f, 0);
         // the gases that still burn in the pipes bang when it changes up under full gas, and when the gas is let go at high revs
-        if (motor.Changes != changes) { changes = motor.Changes; if (Driven) voice.Shift(Mathf.Clamp01(Gas * Mathf.InverseLerp(1500, 6500, motor.Revs) * 1.2f)); }
+        if (motor.Changes != changes) { changes = motor.Changes; if (Driven && Knocks) voice.Shift(motor.Down ? Mathf.Lerp(.15f, .6f, Brake * Mathf.InverseLerp(1200, 5000, motor.Revs)) : Mathf.Clamp01(Gas * Mathf.InverseLerp(1500, 6500, motor.Revs) * 1.2f)); }
         popped -= dt;
-        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f || Gas < .1f && Driven && Random.value < dt * 5))
+        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f && !motor.Down || Gas < .1f && Driven && Random.value < dt * 5))
         {
             float hard = Random.Range(.25f, .6f);
             voice.Pop(Random.Range(0, 8), hard);

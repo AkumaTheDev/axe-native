@@ -25,6 +25,41 @@ public static partial class Build
             each?.Invoke(i);
         }
     }
+    // a lower gear is heard to go in only when he brakes: rolling out it changes down without a knock, and the engine's tone glides
+    static void Gears(Vector3 home, float yaw)
+    {
+        var strip = Strip(new Vector3(home.x, home.y + 60, home.z + 600), 40, 1400);
+        foreach (bool brakes in new[] { false, true })
+        {
+            car_.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0);
+            car_.Driven = true; car_.motor.Start(true);
+            Roll(100);
+            int ups = 0, downs = 0, knocks = 0, upKnocks = 0, seen = car_.motor.Changes;
+            float last = car_.Hear(Fixed), leap = 0;
+            void Each(int i)
+            {
+                bool fresh = car_.motor.Changes != seen, down = car_.motor.Down;
+                float h = car_.Hear(Fixed);
+                if (fresh) { seen = car_.motor.Changes; if (down) { downs++; if (car_.Knocks) knocks++; } else { ups++; if (car_.Knocks) upKnocks++; } }
+                if (ups > 0 && down) leap = Mathf.Max(leap, h - last);
+                last = h;
+            }
+            Roll(420, 1, 0, false, Each);
+            float fast = car_.Speed;
+            int most = ups;
+            leap = 0;
+            for (int i = 0; i < 60 && car_.Speed > 4; i++) Roll(60, brakes ? -1 : 0, 0, false, Each);
+            Debug.Log($"AXE car: from {fast * 3.6f:0} km/h {(brakes ? "braking" : "rolling out")} it changes down {downs} times, {knocks} heard; its tone leaps {leap:0} turns a tick at most; {upKnocks} of {most} changes up are heard");
+            Need(most >= 2 && upKnocks == most, $"{upKnocks} of {most} changes up are heard");
+            Need(downs >= 2 && knocks == (brakes ? downs : 0), $"{(brakes ? "braking" : "rolling out")}, {knocks} of {downs} changes down are heard");
+            if (!brakes) Need(leap < 60, $"rolling out, the engine's tone leaps up by {leap:0} turns when it changes down");
+        }
+        UnityEngine.Object.DestroyImmediate(strip);
+        car_.motor.Start(false); car_.Driven = false;
+        car_.Place(home, yaw);
+        Roll(100);
+    }
+
     // on the hand brake the gas only turns the engine; its pipes smoke, and spit fire that is gone at once
     static void Pipes_(Vector3 home, float yaw)
     {
@@ -144,6 +179,7 @@ public static partial class Build
         Dots("behind it", -1.1f, .55f, -3.9f, .2f, .15f, -2.2f); Dots("before it", 1.7f, .8f, 4.4f, 0, .2f, 1.6f); Dots("beside it", -3.6f, 1.0f, -1.6f, -.6f, .3f, 0);
         CarShot("36-paint", 2.2f, .9f, 1.6f, .7f, .3f, .3f, 34);
         Pipes_(home, yaw);
+        Gears(home, yaw);
         CarShot("36-behind", 0, 1.35f, -5.7f, 0, .4f, 0, 62);
         CarShot("36-car-far", 9, 2.4f, 13, 0, .3f, 0, 40);
         foreach (Car.Part p in Enum.GetValues(typeof(Car.Part))) car_.Move(p, 1);

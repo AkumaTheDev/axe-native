@@ -66,7 +66,9 @@ public class Motor
         Pull = gas * full - (1 - gas) * brake * Mathf.Sign(spin * Ratio);
         return Pull * Ratio * .93f;
     }
-    void To(int g) { gear = g; changing = Change; held = 0; Changed = 1; Changes++; }
+    void To(int g) { Down = g < gear; gear = g; changing = Change; held = 0; Changed = 1; Changes++; }
+    // the last change was to a lower gear
+    public bool Down { get; private set; }
     // how often it has changed gear
     public int Changes { get; private set; }
     public void Rest() { gear = 1; changing = 0; Revs = On ? Idle : 0; }
