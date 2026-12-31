@@ -206,7 +206,7 @@ public static partial class Build
             foreach (var c in Shapes)
             {
                 Color l = ((Color)c).linear;
-                if (car.work[i].w < .9f || Mathf.Abs(l.r - car.look[i].x) + Mathf.Abs(l.g - car.look[i].y) + Mathf.Abs(l.b - car.look[i].z) > .03f) continue;
+                if (car.work[i].w < .9f || car.work[i].x > 0 || Mathf.Abs(l.r - car.look[i].x) + Mathf.Abs(l.g - car.look[i].y) + Mathf.Abs(l.b - car.look[i].z) > .03f) continue;
                 car.look[i] = new Vector4(Mathf.Pow(l.r, 1.5f), Mathf.Pow(l.g, 1.5f), Mathf.Pow(l.b, 1.5f), 0);
                 car.work[i].w = .27f;
                 shapes++;
