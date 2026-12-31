@@ -124,6 +124,11 @@ public static partial class Build
     {
         Weapon(false);
         var mode = Physics.simulationMode;
+        // the shop is put up again, with all its windows in it
+        var old = World.Main.Shop;
+        Stand(2000, 2000, 0);
+        Play(4);
+        Need(!old, "the shop is still there from 2 km away");
         Stand(0, 0, 0);
         Play(20);
         Begin();
@@ -194,6 +199,7 @@ public static partial class Build
         var near = Trees().Where(x => x.Stands).Select(x => (x, i: Enumerable.Range(0, win.Count).OrderBy(i => (win.Middle(i) - x.transform.position).sqrMagnitude).First())).OrderBy(p => (win.Middle(p.i) - p.x.transform.position).sqrMagnitude).First();
         Vector3 aim = Vector3.ProjectOnPlane(win.Middle(near.i) - near.x.transform.position, Vector3.up);
         int whole = Enumerable.Range(0, win.Count).Count(i => win.Of(i) == null);
+        Need(whole == win.Count, $"{win.Count - whole} windows of a new shop are broken");
         for (int i = 0; i < 12 && near.x.Stands; i++) near.x.Hit(near.x.transform.position + aim.normalized * 1.1f);
         Weigh(420);
         int left = Enumerable.Range(0, win.Count).Count(i => win.Of(i) == null);

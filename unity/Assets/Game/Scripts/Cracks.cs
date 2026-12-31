@@ -189,6 +189,7 @@ public class Cracks
         }
         // what was cracked before and lies close is shaken out
         Near(at, blunt ? .30f : .13f, (blunt ? .45f : .22f) * power, outs);
+        if (blunt && w > 0) Breach(at, (hits.Count > 1 ? .25f : .13f) * Mathf.Clamp01(power), outs);
         return true;
     }
     // a crack that runs dead ends at the latest where the piece it is in does
@@ -202,6 +203,20 @@ public class Cracks
             if (t < 0) b = a + (b - a) * (s / (s - t));
         }
         if ((b - a).sqrMagnitude > 1e-4f) loose.Add(new Scratch { a = a, b = b });
+    }
+    // something as heavy as an axe goes through: at least this much of the pane is out where it struck, whatever way the cracks ran
+    void Breach(Vector2 at, float open, List<Cell> outs)
+    {
+        var close = cells.FindAll(c => (c.mid - at).magnitude < .55f);
+        close.Sort((a, b) => (a.mid - at).sqrMagnitude.CompareTo((b.mid - at).sqrMagnitude));
+        float sum = 0;
+        foreach (var c in close) if (c.gone) sum += c.area;
+        foreach (var c in close)
+        {
+            if (sum >= open) return;
+            if (c.gone || c.area > .16f) continue;
+            c.gone = true; outs.Add(c); sum += c.area;
+        }
     }
     void Near(Vector2 at, float far, float chance, List<Cell> outs)
     {
