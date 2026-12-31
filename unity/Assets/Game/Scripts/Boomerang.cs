@@ -219,7 +219,7 @@ public class Boomerang : MonoBehaviour
         {
             var c = met[i].collider;
             // (the open ground is seen to in Fly)
-            if (met[i].distance <= 0 || c.name == "Ground" || Person.Of(c) || c.transform.IsChildOf(player.transform)) continue;
+            if (met[i].distance <= 0 || Named.Ground(c) || Person.Of(c) || c.transform.IsChildOf(player.transform)) continue;
             if (global::Loose.Shot(c, met[i].point, way, 6)) { if (struck.Add(c)) { Hits++; Strikes(met[i].point); } continue; }
             if (best < 0 || met[i].distance < met[best].distance) best = i;
         }

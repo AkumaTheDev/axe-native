@@ -9,6 +9,7 @@ public partial class World
     const float Near = 44;
     static readonly Matrix4x4[] many = new Matrix4x4[256];
     readonly List<Renderer> walls = new List<Renderer>();
+    readonly List<int> wallsIn = new List<int>();
     int wallsOf = -1;
 
     // the holes between the needles of a bough
@@ -55,9 +56,15 @@ public partial class World
         if (wallsOf != sites.Count)
         {
             wallsOf = sites.Count;
-            walls.Clear();
-            foreach (var s in sites.Values) if (s) foreach (var r in s.GetComponentsInChildren<MeshRenderer>()) if (r.bounds.size.magnitude > 4) walls.Add(r);
+            walls.Clear(); wallsIn.Clear();
+            foreach (var s in sites.Values) if (s) foreach (var r in s.GetComponentsInChildren<MeshRenderer>()) if (r.bounds.size.magnitude > 4) { walls.Add(r); wallsIn.Add(Rush.Pieces(r)); }
         }
-        foreach (var r in walls) if (r && r.enabled && r.bounds.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, r.bounds)) for (int i = 0; i < r.sharedMaterials.Length; i++) to.DrawRenderer(r, mat, i, 0);
+        for (int w = 0; w < walls.Count; w++)
+        {
+            var r = walls[w];
+            if (!r || !r.enabled) continue;
+            var box = r.bounds;
+            if (box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, box)) for (int i = 0; i < wallsIn[w]; i++) to.DrawRenderer(r, mat, i, 0);
+        }
     }
 }

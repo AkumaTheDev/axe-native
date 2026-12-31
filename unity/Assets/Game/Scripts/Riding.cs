@@ -42,7 +42,7 @@ public partial class Player
         if (!Tiger.Ground(at, .9f, out var h) || Mathf.Abs(h.point.y - level) > .8f) return false;
         floor = h.point;
         int n = Physics.OverlapCapsuleNonAlloc(floor + Vector3.up * .6f, floor + Vector3.up * 1.2f, .22f, full, Feet.World, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < n; i++) if (full[i].name != "Ground") return false;
+        for (int i = 0; i < n; i++) if (!Named.Ground(full[i])) return false;
         return true;
     }
 

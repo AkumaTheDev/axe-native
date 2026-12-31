@@ -50,7 +50,8 @@ public class Film : MonoBehaviour
         Shader.SetGlobalTexture("_AxeFrost", frost);
     }
 
-    void OnRenderImage(RenderTexture src, RenderTexture dst)
+    void OnRenderImage(RenderTexture src, RenderTexture dst) { long since = Shares.Clock; Develop(src, dst); Shares.Add("film", since); }
+    void Develop(RenderTexture src, RenderTexture dst)
     {
         if (!mat) mat = new Material(shader);
         int w = src.width / 4, h = src.height / 4;

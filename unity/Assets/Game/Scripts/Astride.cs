@@ -43,6 +43,8 @@ public partial class Wear
         Ik.Turn(thigh[1 - far], Quaternion.AngleAxis((far == 1 ? -1 : 1) * 16 * high, ahead));
     }
 
+    readonly Vector3[] wrists = new Vector3[2];
+    readonly Quaternion[] turns = new Quaternion[2];
     void Sit(Tiger t, Hands hands, Vector3 look, float dt)
     {
         foreach (var s in still) s.Key.localRotation = s.Value;
@@ -59,8 +61,7 @@ public partial class Wear
         float ease = (steady - pitch) * .6f;
 
         // the hands lie on the neck; he leans on until both of them reach
-        var wrist = new Vector3[2];
-        var turn = new Quaternion[2];
+        var wrist = wrists; var turn = turns;
         for (int i = 0; i < 2; i++)
         {
             int s = i == 0 ? -1 : 1;

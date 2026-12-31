@@ -47,7 +47,7 @@ public class Tracks : MonoBehaviour
         {
             var t = car.tyres[i];
             ref var f = ref feet[i];
-            bool road = t.Grounded && Tarmac.Is(t.hit.collider), soil = t.Grounded && !road && t.hit.collider.name == "Ground";
+            bool road = t.Grounded && Tarmac.Is(t.hit.collider), soil = t.Grounded && !road && Named.Ground(t.hit.collider);
             if (!road && !soil || t.load < 500) { f.on = false; continue; }
             Vector3 at = t.hit.point, n = t.hit.normal, ahead = Vector3.ProjectOnPlane(Quaternion.AngleAxis(t.turn, up) * car.transform.forward, n).normalized, side = Vector3.Cross(n, ahead);
             Vector3 go = car.body.GetPointVelocity(at);

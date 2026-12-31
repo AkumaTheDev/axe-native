@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Item = Greens.Item;
@@ -27,7 +28,13 @@ public partial class World : MonoBehaviour
         public Mesh mesh;
         public float[] h;
         public Bounds box;
-        public readonly List<Item> items = new List<Item>();
+        // what stands on it or near it, and the look of its ground until the graphics chip has it
+        public readonly List<Land.Spot> plots = new List<Land.Spot>();
+        public Skin skin;
+        public float lo, hi;
+        // how many of its rocks are solid
+        public int firmed;
+        public List<Item> items = new List<Item>();
         public readonly List<Item> hard = new List<Item>();
         public readonly List<Land.Tree> trees = new List<Land.Tree>();
         public readonly List<float> treeY = new List<float>();
@@ -36,7 +43,7 @@ public partial class World : MonoBehaviour
         public readonly List<ChopTree> live = new List<ChopTree>();
         public bool solid;
         // worked out beside the game, before he gets there
-        public System.Threading.Tasks.Task<float[]> firm;
+        public Task<float[]> firm;
         public int grown;
     }
     class FarBlock { public readonly List<Matrix4x4>[] at = new List<Matrix4x4>[16]; public Bounds box; public FarBlock() { for (int i = 0; i < 16; i++) at[i] = new List<Matrix4x4>(); } }
@@ -72,10 +79,11 @@ public partial class World : MonoBehaviour
         moves = m;
         greens.Setup();
         if (!holder) { holder = new GameObject("Squares").transform; holder.SetParent(transform, false); }
+        wides ??= System.Array.ConvertAll(greens.kinds, k => { var b = k.mesh[0].bounds; return new Vector2(b.extents.x + Mathf.Abs(b.center.x), b.extents.z + Mathf.Abs(b.center.z)).magnitude; });
         Centre(at);
-        while (Work(at)) { }
+        while (Work(at, true)) { }
         if (tarmac) tarmac.Lay(at, true);
-        Apron(at);
+        Apron(at, true);
         Physics.SyncTransforms();
     }
 
@@ -90,10 +98,11 @@ public partial class World : MonoBehaviour
             int d = Mathf.Max(Mathf.Abs(s.x - cx), Mathf.Abs(s.z - cz));
             if (d > Solid + 1) Soften(s);
             if (d > Tall + 1 && s.grown > 0) { foreach (var t in s.live) if (t) Gone(t.gameObject); s.live.Clear(); s.grown = 0; }
-            if (d > Seen + 1) { s.firm.Wait(); Gone(s.body); Gone(s.mesh); gone.Add(Land.Key(s.x, s.z)); }
+            if (d > Seen + 1) { s.firm.Wait(); Gone(s.body); Gone(s.mesh); gone.Add(Land.Key(s.x, s.z)); Back(s); }
         }
         foreach (long k in gone) squares.Remove(k);
         gone.Clear();
+        Unneeded();
         foreach (var f in far) if ((f.Value.box.center - at).magnitude > 420) gone.Add(f.Key);
         foreach (long k in gone) far.Remove(k);
         gone.Clear();
@@ -104,8 +113,20 @@ public partial class World : MonoBehaviour
 
     // the next thing that is missing, the nearest first; false when nothing is
     string did;
-    bool Work(Vector3 at)
+    // (whole: all of it here and now, for the start and the check pictures; while he plays the squares are worked out beside the game)
+    readonly Dictionary<long, Task<Square>> coming = new Dictionary<long, Task<Square>>();
+    // those he has turned away from while they were worked out
+    void Unneeded()
     {
+        gone.Clear();
+        foreach (var p in coming) if (p.Value.IsCompleted) { var s = p.Value.Result; if (Mathf.Max(Mathf.Abs(s.x - cx), Mathf.Abs(s.z - cz)) > Seen) gone.Add(p.Key); }
+        foreach (long k in gone) coming.Remove(k);
+        gone.Clear();
+    }
+    void Send(long k, int x, int z) => coming[k] = Task.Run(() => Plan(x, z));
+    bool Work(Vector3 at, bool whole)
+    {
+        if (coming.Count > 2) Unneeded();
         Land.Near(at.x, at.z, 95, near);
         foreach (var s in near)
         {
@@ -119,8 +140,15 @@ public partial class World : MonoBehaviour
                 {
                     if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != r) continue;
                     long k = Land.Key(cx + i, cz + j);
-                    if (!squares.TryGetValue(k, out var s)) { did = "square"; squares[k] = Make(cx + i, cz + j); return true; }
-                    if (r <= Solid && !s.solid) { did = "solid"; Harden(s); return true; }
+                    if (!squares.TryGetValue(k, out var s))
+                    {
+                        if (whole) { squares[k] = Make(k, cx + i, cz + j); return true; }
+                        if (coming.TryGetValue(k, out var c)) { if (c.IsCompleted) { did = "square"; squares[k] = Make(k, cx + i, cz + j); return true; } }
+                        else if (coming.Count < 3) Send(k, cx + i, cz + j);
+                        continue;
+                    }
+                    if (r <= Solid && !s.solid) { if (!whole && !s.firm.IsCompleted) continue; did = "solid"; Harden(s); return true; }
+                    if (r <= Solid && s.firmed < s.hard.Count) { did = "rock"; Rock(s); return true; }
                     if (r <= Tall && s.grown < s.trees.Count) { did = "tree"; Grow(s); return true; }
                 }
         return false;
@@ -136,9 +164,20 @@ public partial class World : MonoBehaviour
 
     // ---- a square of ground and all that grows on it
     static float Grid(float[] h, int i, int j) => h[(j + 1) * (Cells + 3) + i + 1];
-    Square Make(int x, int z)
+    Square Make(long k, int x, int z)
     {
-        var s = new Square { x = x, z = z, id = ids++ };
+        var s = coming.TryGetValue(k, out var c) ? c.Result : Plan(x, z);
+        coming.Remove(k);
+        s.id = ids++;
+        Raise(s);
+        return s;
+    }
+    // all that can be worked out without touching the scene, on any thread
+    Square Plan(int x, int z)
+    {
+        var s = new Square { x = x, z = z };
+        if (old.TryTake(out var l)) s.items = l;
+        var plots = s.plots;
         float x0 = x * Size, z0 = z * Size;
         s.road = Roads.Edge(x0 + Size / 2, z0 + Size / 2) < Size;
         Land.Near(x0 + Size / 2, z0 + Size / 2, Size + 15, plots);
@@ -157,10 +196,11 @@ public partial class World : MonoBehaviour
         // what is seen from farthest comes first, so drawing can stop early
         s.items.Sort((a, b) => b.reach.CompareTo(a.reach));
         Cover(s, round);
-        var shape = s.mesh.GetEntityId();
-        s.firm = System.Threading.Tasks.Task.Run(() => { Physics.BakeMesh(shape, false); return Heights(s); });
         return s;
     }
+    // the long lists of the squares left behind are used again
+    static readonly System.Collections.Concurrent.ConcurrentBag<List<Item>> old = new System.Collections.Concurrent.ConcurrentBag<List<Item>>();
+    static void Back(Square s) { var l = s.items; s.items = null; l.Clear(); old.Add(l); }
 
     // the real ground under a place of this square, on its very triangles
     static float Height(Square s, float x, float z)
@@ -175,7 +215,8 @@ public partial class World : MonoBehaviour
     public Tarmac tarmac;
     // where the car stands and the way before it: from here to there no rock and no young fir (x, z, x, z)
     public Vector4 lane;
-    float Wide(int kind) { var b = greens.kinds[kind].mesh[0].bounds; return new Vector2(b.extents.x + Mathf.Abs(b.center.x), b.extents.z + Mathf.Abs(b.center.z)).magnitude; }
+    float[] wides;
+    float Wide(int kind) => wides[kind];
     bool InLane(float x, float z, float round)
     {
         Vector2 a = new Vector2(lane.x, lane.y), d = new Vector2(lane.z, lane.w) - a, p = new Vector2(x, z);
@@ -185,6 +226,7 @@ public partial class World : MonoBehaviour
 
     void Plant(Square s, Land.Tree[] round)
     {
+        var plots = s.plots;
         var d = new Land.Dice(s.x, s.z, 1);
         float x0 = s.x * Size, z0 = s.z * Size;
         bool Free(float x, float z, float r)
@@ -301,11 +343,9 @@ public partial class World : MonoBehaviour
     {
         const int n = Cells + 1;
         float x0 = s.x * Size, z0 = s.z * Size, lo = 1e9f, hi = -1e9f;
-        var v = new Vector3[n * n];
-        var nor = new Vector3[n * n];
-        var tan = new Vector4[n * n];
-        var uv = new Vector2[n * n];
-        var col = new Color32[n * n];
+        if (!skins.TryTake(out var skin)) skin = new Skin();
+        s.skin = skin;
+        var v = skin.v; var nor = skin.nor; var uv = skin.uv; var col = skin.col;
         for (int j = 0, q = 0; j < n; j++)
             for (int i = 0; i < n; i++, q++)
             {
@@ -313,7 +353,6 @@ public partial class World : MonoBehaviour
                 lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y);
                 v[q] = new Vector3(i * Cell, s.road ? y - Roads.Sink(x, z) : y, j * Cell);
                 nor[q] = new Vector3(Grid(s.h, i - 1, j) - Grid(s.h, i + 1, j), 2 * Cell, Grid(s.h, i, j - 1) - Grid(s.h, i, j + 1)).normalized;
-                tan[q] = new Vector4(1, 0, 0, -1);
                 uv[q] = new Vector2(x, z) / 2.3f;
                 float light = 1, litter = Land.Noise(x, z, .23f, 11, 31) * .75f + Land.Noise(x, z, .9f, 3, 7) * .25f;
                 foreach (var t in round)
@@ -346,6 +385,24 @@ public partial class World : MonoBehaviour
                     if (e < 1) col[j * n + i].r = (byte)(col[j * n + i].r * Mathf.Lerp(.45f, 1, Mathf.SmoothStep(0, 1, e)));
                 }
         }
+        s.lo = lo; s.hi = hi;
+    }
+    // the ground's look, filled beside the game and used over and over
+    class Skin
+    {
+        const int All = (Cells + 1) * (Cells + 1);
+        public readonly Vector3[] v = new Vector3[All], nor = new Vector3[All];
+        public readonly Vector2[] uv = new Vector2[All];
+        public readonly Color32[] col = new Color32[All];
+    }
+    static readonly System.Collections.Concurrent.ConcurrentBag<Skin> skins = new System.Collections.Concurrent.ConcurrentBag<Skin>();
+    static Vector4[] tans;
+
+    // the square comes into the world
+    void Raise(Square s)
+    {
+        const int n = Cells + 1;
+        float x0 = s.x * Size, z0 = s.z * Size, lo = s.lo, hi = s.hi;
         if (tris == null)
         {
             tris = new int[Cells * Cells * 6];
@@ -357,7 +414,10 @@ public partial class World : MonoBehaviour
                 }
         }
         s.mesh = new Mesh { name = "ground" };
-        s.mesh.vertices = v; s.mesh.normals = nor; s.mesh.tangents = tan; s.mesh.uv = uv; s.mesh.colors32 = col;
+        if (tans == null) { tans = new Vector4[n * n]; for (int i = 0; i < tans.Length; i++) tans[i] = new Vector4(1, 0, 0, -1); }
+        var k = s.skin;
+        s.mesh.SetVertices(k.v); s.mesh.SetNormals(k.nor); s.mesh.SetTangents(tans); s.mesh.SetUVs(0, k.uv); s.mesh.SetColors(k.col);
+        s.skin = null; skins.Add(k);
         s.mesh.SetTriangles(tris, 0, false);
         s.box = new Bounds(new Vector3(x0 + Size / 2, (lo + hi) / 2 + 1, z0 + Size / 2), new Vector3(Size + 2, hi - lo + 5, Size + 2));
         s.mesh.bounds = new Bounds(new Vector3(Size / 2, (lo + hi) / 2, Size / 2), new Vector3(Size, hi - lo + .2f, Size));
@@ -368,6 +428,12 @@ public partial class World : MonoBehaviour
         var rend = s.body.GetComponent<MeshRenderer>();
         rend.sharedMaterial = ground;
         rend.shadowCastingMode = ShadowCastingMode.Off;
+        Bake(s);
+    }
+    static void Bake(Square s)
+    {
+        var shape = s.mesh.GetEntityId();
+        s.firm = Task.Run(() => { Physics.BakeMesh(shape, false); return Heights(s); });
     }
 
     // ---- solid: the ground and the rocks can be stood on, painted and shot
@@ -389,17 +455,19 @@ public partial class World : MonoBehaviour
         var h = s.firm.Result;
         s.body.AddComponent<MeshCollider>().sharedMesh = s.mesh;
         moves?.Field(s.id, false, (s.x + 1) * Size + Fine, s.z * Size - Fine, Fine, Across, Across, h);
-        foreach (var it in s.hard)
-        {
-            var o = new GameObject("Rock", typeof(MeshCollider));
-            o.transform.SetParent(holder, false);
-            o.transform.SetPositionAndRotation(it.m.GetColumn(3), it.m.rotation);
-            o.transform.localScale = Vector3.one * it.m.GetColumn(0).magnitude;
-            var c = o.GetComponent<MeshCollider>();
-            c.sharedMesh = greens.kinds[it.kind].mesh[0];
-            s.solids.Add(o);
-            if (moves != null) Feel(s, c);
-        }
+    }
+    // one more of its rocks
+    void Rock(Square s)
+    {
+        var it = s.hard[s.firmed++];
+        var o = new GameObject("Rock", typeof(MeshCollider));
+        o.transform.SetParent(holder, false);
+        o.transform.SetPositionAndRotation(it.m.GetColumn(3), it.m.rotation);
+        o.transform.localScale = Vector3.one * it.m.GetColumn(0).magnitude;
+        var c = o.GetComponent<MeshCollider>();
+        c.sharedMesh = greens.kinds[it.kind].mesh[0];
+        s.solids.Add(o);
+        if (moves != null) Feel(s, c);
     }
     void Feel(Square s, MeshCollider c, float most = float.MaxValue)
     {
@@ -420,6 +488,7 @@ public partial class World : MonoBehaviour
         Gone(s.body.GetComponent<MeshCollider>());
         foreach (var o in s.solids) Gone(o);
         s.solids.Clear();
+        s.firmed = 0;
     }
 
     // one more of its trees stands up close: it can be cut and climbed
@@ -438,7 +507,7 @@ public partial class World : MonoBehaviour
         if (moves != null) foreach (var m in o.GetComponentsInChildren<MeshCollider>()) if (!m.transform.IsChildOf(c.top)) Feel(s, m, s.treeY[s.grown - 1] + .3f);
         s.live.Add(c);
     }
-    public void Fell(long id) { cut.Add(id); far.Clear(); }
+    public void Fell(long id) { cut.Add(id); far.Clear(); next = null; }
 
     // ---- ladders in reach: the built ones, and in the air (or once on it) the trunk before him
     public void Ladders(Vector3 at, bool trunks)
@@ -479,6 +548,14 @@ public partial class World : MonoBehaviour
         // in a car the world is made round where he will be in a moment; never so far on that the ground under him is not in the middle nine
         Car car = Player.Main ? Player.Main.car : null;
         Vector3 on = car && car.Driven ? Vector3.ClampMagnitude(Vector3.ProjectOnPlane(car.Going, Vector3.up) * .8f, Size * .92f) : Vector3.zero;
+        long since = Shares.Clock;
+        Tend(at, on, Time.frameCount % 3 == 0);
+        Spores(at);
+        Shares.Add("world", since);
+    }
+    // the world made round him, as much of it as one picture has time for
+    public void Tend(Vector3 at, Vector3 on, bool roads)
+    {
         at += on;
         Centre(at);
         clock.Restart();
@@ -487,16 +564,16 @@ public partial class World : MonoBehaviour
             for (int i = -1; i <= 1; i++)
             {
                 long k = Land.Key(cx + i, cz + j);
-                if (!squares.TryGetValue(k, out var s)) s = squares[k] = Make(cx + i, cz + j);
+                if (!squares.TryGetValue(k, out var s)) s = squares[k] = Make(k, cx + i, cz + j);
                 if (!s.solid) Harden(s);
+                while (s.firmed < s.hard.Count) Rock(s);
             }
         double had = clock.Elapsed.TotalMilliseconds;
         Speed.Took("ground", had);
-        while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
-        at = who.position;
-        if (tarmac && Time.frameCount % 3 == 0) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took("road", clock.Elapsed.TotalMilliseconds - had); }
-        Apron(at);
-        Spores(at);
+        while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at, false)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
+        at -= on;
+        if (tarmac && roads) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took("road", clock.Elapsed.TotalMilliseconds - had); }
+        Apron(at, false);
     }
 
     // how he and all that moves bends the plants
@@ -505,7 +582,9 @@ public partial class World : MonoBehaviour
     {
         if (moves == null) return;
         stir.Tick(who, Time.deltaTime);
+        long since = Shares.Clock;
         if (Camera.main) Draw(Camera.main);
+        Shares.Add("plants", since);
     }
     // near here, the plant of these kinds with the most of them round it, and no trunk, rock or wall in the way
     public bool Thick(Vector3 at, int kind, int many, System.Predicate<Vector3> good, out Vector3 found)
@@ -568,26 +647,41 @@ public partial class World : MonoBehaviour
     }
 
     // the forest past the squares: every tree in its true place, as a picture of itself
+    Task<FarBlock> next;
+    long nextKey;
+    void Ask(long k, int x, int z)
+    {
+        var felled = new HashSet<long>(cut);
+        nextKey = k;
+        next = Task.Run(() => Block(x, z, felled));
+    }
+    const int wide = 4;
+    static FarBlock Block(int x, int z, HashSet<long> felled)
+    {
+        var f = new FarBlock();
+        float x0 = x * Size * wide, z0 = z * Size * wide, mid = Land.H(x0 + 32, z0 + 32);
+        f.box = new Bounds(new Vector3(x0 + 32, mid + 6, z0 + 32), new Vector3(72, 40, 72));
+        for (int b = 0; b < wide * 3; b++)
+            for (int a = 0; a < wide * 3; a++)
+            {
+                var t = Land.TreeAt(x * wide * 3 + a, z * wide * 3 + b);
+                if (t.here && !felled.Contains(t.id)) f.at[t.kind * 4 + (int)(t.yaw / 90)].Add(Matrix4x4.TRS(new Vector3(t.at.x, Land.H(t.at.x, t.at.y), t.at.y), Quaternion.identity, Vector3.one * t.size));
+            }
+        return f;
+    }
     void Beyond(Vector3 eye, float sees)
     {
-        const int wide = 4;
-        int bx = Mathf.FloorToInt(eye.x / (Size * wide)), bz = Mathf.FloorToInt(eye.z / (Size * wide)), r = Mathf.CeilToInt(sees / (Size * wide)), made = 0;
+        if (next != null && next.IsCompleted) { far[nextKey] = next.Result; next = null; }
+        int bx = Mathf.FloorToInt(eye.x / (Size * wide)), bz = Mathf.FloorToInt(eye.z / (Size * wide)), r = Mathf.CeilToInt(sees / (Size * wide));
         for (int j = -r; j <= r; j++)
             for (int i = -r; i <= r; i++)
             {
                 long k = Land.Key(bx + i, bz + j);
                 if (!far.TryGetValue(k, out var f))
                 {
-                    if (Application.isPlaying && ++made > 1) continue;
-                    f = far[k] = new FarBlock();
-                    float x0 = (bx + i) * Size * wide, z0 = (bz + j) * Size * wide, mid = Land.H(x0 + 32, z0 + 32);
-                    f.box = new Bounds(new Vector3(x0 + 32, mid + 6, z0 + 32), new Vector3(72, 40, 72));
-                    for (int b = 0; b < wide * 3; b++)
-                        for (int a = 0; a < wide * 3; a++)
-                        {
-                            var t = Land.TreeAt((bx + i) * wide * 3 + a, (bz + j) * wide * 3 + b);
-                            if (t.here && !cut.Contains(t.id)) f.at[t.kind * 4 + (int)(t.yaw / 90)].Add(Matrix4x4.TRS(new Vector3(t.at.x, Land.H(t.at.x, t.at.y), t.at.y), Quaternion.identity, Vector3.one * t.size));
-                        }
+                    // one after the other, beside the game
+                    if (Application.isPlaying) { if (next == null) Ask(k, bx + i, bz + j); continue; }
+                    f = far[k] = Block(bx + i, bz + j, cut);
                 }
                 if (f.box.SqrDistance(eye) > sees * sees || !GeometryUtility.TestPlanesAABB(view, f.box)) continue;
                 for (int kind = 0; kind < 16; kind++)
@@ -602,14 +696,54 @@ public partial class World : MonoBehaviour
     }
 
     // the ground past the squares, coarse and a little lower, so it never shows through
-    void Apron(Vector3 at)
+    const int Wide_ = 73;
+    class Sheet
     {
-        const int n = 73;
+        public int x, z;
+        public float lo = 1e9f, hi = -1e9f;
+        public readonly Vector3[] v = new Vector3[Wide_ * Wide_], nor = new Vector3[Wide_ * Wide_];
+        public readonly Vector2[] uv = new Vector2[Wide_ * Wide_];
+        public readonly float[] h = new float[(Wide_ + 2) * (Wide_ + 2)];
+    }
+    readonly Sheet sheet = new Sheet();
+    Task laying;
+    // (over five thousand places: all that beside the game)
+    static void Lay(Sheet s, Vector3 at)
+    {
+        const int n = Wide_, m = n + 2;
         const float step = 8;
+        float X(int i) => s.x * 32 + (i - n / 2) * step;
+        float Z(int j) => s.z * 32 + (j - n / 2) * step;
+        for (int j = 0, q = 0; j < m; j++) for (int i = 0; i < m; i++) s.h[q++] = Land.H(X(i - 1), Z(j - 1));
+        s.lo = 1e9f; s.hi = -1e9f;
+        for (int j = 0, q = 0; j < n; j++)
+            for (int i = 0; i < n; i++, q++)
+            {
+                float x = X(i), z = Z(j), d = Mathf.Max(Mathf.Abs(x - at.x), Mathf.Abs(z - at.z));
+                int p = (j + 1) * m + i + 1;
+                float y = s.h[p] - (d < 44 ? 6 : .55f);
+                s.lo = Mathf.Min(s.lo, y); s.hi = Mathf.Max(s.hi, y);
+                s.v[q] = new Vector3(x, y, z);
+                s.nor[q] = new Vector3(s.h[p - 1] - s.h[p + 1], 2 * step, s.h[p - m] - s.h[p + m]).normalized;
+                s.uv[q] = new Vector2(x, z) / 2.3f;
+            }
+    }
+    void Apron(Vector3 at, bool whole)
+    {
+        const int n = Wide_;
+        if (laying != null) { if (whole) laying.Wait(); if (!laying.IsCompleted) return; laying.GetAwaiter().GetResult(); laying = null; Spread(); }
         int ax = Mathf.RoundToInt(at.x / 32), az = Mathf.RoundToInt(at.z / 32);
         if (ax == apronX && az == apronZ) return;
         apronX = ax; apronZ = az;
-        if (!apron)
+        sheet.x = ax; sheet.z = az;
+        if (whole || !apron) { Lay(sheet, at); Spread(); }
+        else laying = Task.Run(() => Lay(sheet, at));
+    }
+    void Spread()
+    {
+        const int n = Wide_;
+        bool first = !apron;
+        if (first)
         {
             apron = new Mesh { name = "far ground" };
             apron.MarkDynamic();
@@ -619,25 +753,20 @@ public partial class World : MonoBehaviour
             o.GetComponent<MeshRenderer>().sharedMaterial = ground;
             o.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
-        var v = new Vector3[n * n];
-        var uv = new Vector2[n * n];
-        var col = new Color32[n * n];
-        var t = new int[(n - 1) * (n - 1) * 6];
-        for (int j = 0, q = 0; j < n; j++)
-            for (int i = 0; i < n; i++, q++)
-            {
-                float x = ax * 32 + (i - n / 2) * step, z = az * 32 + (j - n / 2) * step, d = Mathf.Max(Mathf.Abs(x - at.x), Mathf.Abs(z - at.z));
-                v[q] = new Vector3(x, Land.H(x, z) - (d < 44 ? 6 : .55f), z);
-                uv[q] = new Vector2(x, z) / 2.3f;
-                col[q] = new Color(.72f, .5f, 0, 0);
-            }
-        for (int j = 0, q = 0; j < n - 1; j++)
-            for (int i = 0; i < n - 1; i++) { int a = j * n + i; t[q++] = a; t[q++] = a + n; t[q++] = a + 1; t[q++] = a + 1; t[q++] = a + n; t[q++] = a + n + 1; }
-        apron.Clear();
-        apron.vertices = v; apron.uv = uv; apron.colors32 = col; apron.triangles = t;
-        apron.RecalculateNormals();
-        apron.RecalculateTangents();
-        apron.RecalculateBounds();
+        apron.SetVertices(sheet.v); apron.SetNormals(sheet.nor); apron.SetUVs(0, sheet.uv);
+        if (first)
+        {
+            var t = new int[(n - 1) * (n - 1) * 6];
+            var col = new Color32[n * n];
+            var tan = new Vector4[n * n];
+            for (int i = 0; i < col.Length; i++) { col[i] = new Color(.72f, .5f, 0, 0); tan[i] = new Vector4(1, 0, 0, -1); }
+            for (int j = 0, q = 0; j < n - 1; j++)
+                for (int i = 0; i < n - 1; i++) { int a = j * n + i; t[q++] = a; t[q++] = a + n; t[q++] = a + 1; t[q++] = a + 1; t[q++] = a + n; t[q++] = a + n + 1; }
+            apron.SetColors(col); apron.SetTangents(tan);
+            apron.SetTriangles(t, 0, false);
+        }
+        Vector3 lo = sheet.v[0], hi = sheet.v[n * n - 1];
+        apron.bounds = new Bounds(new Vector3((lo.x + hi.x) / 2, (sheet.lo + sheet.hi) / 2, (lo.z + hi.z) / 2), new Vector3(hi.x - lo.x, sheet.hi - sheet.lo + .2f, hi.z - lo.z));
     }
 
     // specks of light rise from the mushrooms near him

@@ -223,7 +223,7 @@ public class Delivery : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             var h = met[i];
-            if (h.distance <= 0 || h.normal.y < level || h.point.y > feet + Highest || h.collider.name == "Ground" || Person.Of(h.collider) != null) continue;
+            if (h.distance <= 0 || h.normal.y < level || h.point.y > feet + Highest || Named.Ground(h.collider) || Person.Of(h.collider) != null) continue;
             if (!any || h.point.y > top) top = h.point.y;
             any = true;
         }

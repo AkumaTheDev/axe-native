@@ -46,12 +46,14 @@ public static class Roads
     }
 
     static readonly ConcurrentDictionary<long, Vector2> rings = new ConcurrentDictionary<long, Vector2>();
-    public static Vector2 Cross(int a, int b) => rings.GetOrAdd(Land.Key(a, b), _ =>
+    // (asked thousands of times a second: finding one that is known makes no rubbish)
+    public static Vector2 Cross(int a, int b) => rings.TryGetValue(Land.Key(a, b), out var at) ? at : Crossed(a, b);
+    static Vector2 Crossed(int a, int b)
     {
         float x = X(a, FirstZ + North * b), z = 0;
         for (int i = 0; i < 24; i++) { z = Z(b, x); x = X(a, z); }
-        return new Vector2(x, z);
-    });
+        return rings.GetOrAdd(Land.Key(a, b), new Vector2(x, z));
+    }
     // how far it is from the middle of the nearest roundabout
     public static float Round(float x, float z, out Vector2 mid)
     {

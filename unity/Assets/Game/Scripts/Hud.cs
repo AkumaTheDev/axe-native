@@ -191,7 +191,9 @@ public partial class Hud : MonoBehaviour
     void OnGUI()
     {
         if (Event.current.type != EventType.Repaint) return;
+        long since = Shares.Clock;
         Paint(Now, stickId >= 0 ? new Vector2(origin.x, Screen.height - origin.y) : (Vector2?)null);
+        Shares.Add("buttons", since);
     }
     // for the check pictures: any size of screen, with some buttons held
     public void Paint(int w, int h, float dpi, string[] held, Vector2? thumb, Vector2 stick)

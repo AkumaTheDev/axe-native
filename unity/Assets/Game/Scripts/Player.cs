@@ -87,7 +87,8 @@ public partial class Player : MonoBehaviour
         body.flight.Read(body.moves);
     }
 
-    void Update()
+    void Update() { long since = Shares.Clock; Live(); Shares.Add("player", since); }
+    void Live()
     {
         if (stoodUp) Rise();
         cooldown -= Time.deltaTime;
@@ -196,8 +197,8 @@ public partial class Player : MonoBehaviour
             for (int i = 0; i < n; i++)
             {
                 var h = met[i];
-                if (h.distance <= 0 || Mathf.Abs(h.normal.y) > .5f || h.collider.name == "Ground" || h.collider.transform.IsChildOf(transform)) continue;
-                if (m.Holds && !h.collider.name.Contains("pane")) continue;
+                if (h.distance <= 0 || Mathf.Abs(h.normal.y) > .5f || Named.Ground(h.collider) || h.collider.transform.IsChildOf(transform)) continue;
+                if (m.Holds && !Named.Is(h.collider, Named.Of.Pane)) continue;
                 if (first < 0 || h.distance < met[first].distance) first = i;
             }
             if (first < 0) return hit;
@@ -223,7 +224,7 @@ public partial class Player : MonoBehaviour
             Vector3 low = at + mover.center - Vector3.up * (mover.height / 2 - mover.radius), high = at + mover.center + Vector3.up * (mover.height / 2 - mover.radius);
             int n = Physics.OverlapCapsuleNonAlloc(low, high, mover.radius, near, Feet.World, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
-                if (near[i].name != "Ground" && Physics.ComputePenetration(mover, at, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep))
+                if (!Named.Ground(near[i]) && Physics.ComputePenetration(mover, at, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep))
                 {
                     way.y = 0;
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;
@@ -232,7 +233,7 @@ public partial class Player : MonoBehaviour
             n = m.Airborne ? 0 : Physics.OverlapSphereNonAlloc(at + Vector3.up * .29f, .27f, near, Feet.World, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
-                if (!near[i].name.Contains("_base")) continue;
+                if (!Named.Is(near[i], Named.Of.Base)) continue;
                 if (!shoe) { shoe = gameObject.AddComponent<SphereCollider>(); shoe.isTrigger = true; shoe.radius = .27f; }
                 if (Physics.ComputePenetration(shoe, at + Vector3.up * .29f, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep) && way.y < .8f)
                 {

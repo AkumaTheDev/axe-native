@@ -173,7 +173,7 @@ public class Tiger : MonoBehaviour
         for (int q = 0; q < 9; q++) { var t = Land.TreeAt(i + q % 3 - 1, j + q / 3 - 1); if (t.here && (t.at - new Vector2(p.x, p.z)).magnitude < 2.3f) return false; }
         float h = Land.H(p.x, p.z);
         for (int k = 0; k < 4; k++) if (Mathf.Abs(Land.H(p.x + (k < 2 ? k * 2 - 1 : 0), p.z + (k > 1 ? k * 2 - 5 : 0)) - h) > .3f) return false;
-        foreach (var c in Physics.OverlapCapsule(new Vector3(p.x, h + 1.15f, p.z - 1), new Vector3(p.x, h + 1.15f, p.z + 1), .65f, Feet.World, QueryTriggerInteraction.Ignore)) if (c.name != "Ground") return false;
+        foreach (var c in Physics.OverlapCapsule(new Vector3(p.x, h + 1.15f, p.z - 1), new Vector3(p.x, h + 1.15f, p.z + 1), .65f, Feet.World, QueryTriggerInteraction.Ignore)) if (!Named.Ground(c)) return false;
         return true;
     }
 
@@ -307,15 +307,15 @@ public class Tiger : MonoBehaviour
         for (int turn = 0; turn < 2; turn++)
         {
             Vector3 push = Vector3.zero;
-            foreach (var c in new[] { trunk, sitter })
+            for (int which = 0; which < (Rider ? 2 : 1); which++)
             {
-                if (c == sitter && !Rider) continue;
+                var c = which == 0 ? trunk : sitter;
                 Vector3 p = at + all + Vector3.up * lift, axis = c.direction == 2 ? q * Vector3.forward : Vector3.up, mid = p + q * c.center;
                 float half = c.height / 2 - c.radius;
                 int n = Physics.OverlapCapsuleNonAlloc(mid - axis * half, mid + axis * half, c.radius, near, Feet.World, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++)
                 {
-                    if (near[i].name == "Ground") continue;
+                    if (Named.Ground(near[i])) continue;
                     if (!Physics.ComputePenetration(c, p, q, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep)) continue;
                     // what it can step on lies under it, not in its way
                     if (way.y > .72f) continue;

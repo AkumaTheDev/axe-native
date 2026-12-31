@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 // The roads as they are seen and driven on (Roads.cs says where they run): lengths of tarmac laid out ahead of him and taken up behind him,
@@ -15,14 +17,45 @@ public partial class Tarmac : MonoBehaviour
     readonly List<long> gone = new List<long>();
     static PhysicsMaterial hard;
     void Awake() { Main = this; }
-    void OnDestroy() { foreach (var o in laid.Values) Gone(o); }
+    void OnDestroy() { foreach (var o in laid.Values) Gone(o); foreach (var j in jobs) if (j.mesh) { j.bake.Wait(); Gone(j.mesh); } }
     static void Gone(Object o) { if (!o) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
     static long Key(int kind, int line, int part) => (long)(kind & 3) << 60 | (long)(line & 0xFFFFFF) << 32 | (uint)part;
 
+    // a length as it is worked out beside the game: first what it looks like, then what is solid of it. A roundabout took a tenth of a second
+    class Job { public long key; public int kind, line, part; public Task<Heap> heap; public Mesh mesh; public Task bake; }
+    readonly List<Job> jobs = new List<Job>();
+    static Heap Plan(int kind, int line, int part) => kind == 3 ? Slabs() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
+    void Send(int kind, int line, int part) => jobs.Add(new Job { key = Key(kind, line, part), kind = kind, line = line, part = part, heap = Task.Run(() => Plan(kind, line, part)) });
+    bool Comes(long key) { foreach (var j in jobs) if (j.key == key) return true; return false; }
+    // the next step of what is ready
+    bool Next()
+    {
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            var j = jobs[i];
+            if (j.mesh == null)
+            {
+                if (!j.heap.IsCompleted) continue;
+                j.mesh = Sheet(j.heap.Result, j.kind, j.line, j.part);
+                var id = j.mesh.GetEntityId();
+                j.bake = Task.Run(() => Physics.BakeMesh(id, false));
+                return true;
+            }
+            if (!j.bake.IsCompleted) continue;
+            j.bake.GetAwaiter().GetResult();
+            jobs.RemoveAt(i);
+            laid[j.key] = Put(j.mesh, j.kind, j.line, j.part);
+            return true;
+        }
+        return false;
+    }
+
     // lays what is missing round this place: one length at a time, or all of it at once
     public bool Lay(Vector3 at, bool all)
     {
+        if (all) while (jobs.Count > 0) { foreach (var j in jobs) { j.heap.Wait(); j.bake?.Wait(); } Next(); }
+        else { if (Next()) return true; if (jobs.Count > 1) return false; }
         gone.Clear();
         foreach (var p in laid) if (!p.Value || (p.Value.transform.position - at).sqrMagnitude > (Seen + 60) * (Seen + 60)) gone.Add(p.Key);
         foreach (long k in gone) { if (laid[k]) { Gone(laid[k].GetComponent<MeshFilter>().sharedMesh); Gone(laid[k]); } laid.Remove(k); }
@@ -41,20 +74,21 @@ public partial class Tarmac : MonoBehaviour
                 for (int k = k0; k <= k1; k++)
                 {
                     float c = (k + .5f) * Length, m = Roads.Middle(east, near, c), d = Vector2.Distance(new Vector2(at.x, at.z), east ? new Vector2(c, m) : new Vector2(m, c));
-                    if (d < best && !laid.ContainsKey(Key(e, near, k))) { best = d; kind = e; line = near; part = k; }
+                    if (d < best && !Has(Key(e, near, k))) { best = d; kind = e; line = near; part = k; }
                 }
             }
             if (Roads.Round(at.x, at.z, out var mid) < best)
             {
                 int a = Roads.Line(false, at.x, at.z), b = Roads.Line(true, at.x, at.z);
-                if (!laid.ContainsKey(Key(2, a, b))) { best = 0; kind = 2; line = a; part = b; }
+                if (!Has(Key(2, a, b))) { best = 0; kind = 2; line = a; part = b; }
             }
-            if (!laid.ContainsKey(Key(3, 0, 0)) && Vector2.Distance(new Vector2(at.x, at.z), Roads.PaveMid) < best) { best = 0; kind = 3; line = part = 0; }
+            if (!Has(Key(3, 0, 0)) && Vector2.Distance(new Vector2(at.x, at.z), Roads.PaveMid) < best) { best = 0; kind = 3; line = part = 0; }
             if (kind < 0) return false;
-            laid[Key(kind, line, part)] = kind == 3 ? Pave() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
-            if (!all) return true;
+            if (!all) { Send(kind, line, part); return true; }
+            laid[Key(kind, line, part)] = Put(Sheet(Plan(kind, line, part), kind, line, part), kind, line, part);
         }
     }
+    bool Has(long key) => laid.ContainsKey(key) || jobs.Count > 0 && Comes(key);
 
     // ---- one mesh of everything that lies there. uv: metres to the right of the middle, metres along; second: what is painted on it (0 a
     // broken line, 1 a longer one that warns, 2 a ring, 3 kerb, 4 a cat's eye, 5 slabs), metres to the give-way line, half the tarmac here (its sign: which side drives up to that line), kerbed
@@ -64,36 +98,59 @@ public partial class Tarmac : MonoBehaviour
         public readonly List<Vector2> uv = new List<Vector2>();
         public readonly List<Vector4> what = new List<Vector4>();
         public readonly List<int> t = new List<int>();
+        // where it lies in the world, and what it is called
+        public Vector3 mid;
+        public string name;
+        public void Clear() { v.Clear(); n.Clear(); uv.Clear(); what.Clear(); t.Clear(); }
         public int Add(Vector3 p, Vector3 up, Vector2 u, Vector4 w) { v.Add(p); n.Add(up); uv.Add(u); what.Add(w); return v.Count - 1; }
         public void Quad(int a, int b, int c, int d) { t.Add(a); t.Add(b); t.Add(c); t.Add(c); t.Add(b); t.Add(d); }
     }
     static Vector3 Up(float x, float z) { const float e = .7f; return new Vector3(Land.Bare(x - e, z) - Land.Bare(x + e, z), 2 * e, Land.Bare(x, z - e) - Land.Bare(x, z + e)).normalized; }
 
-    GameObject Done(Heap h, string name, Vector3 mid)
+    // (the long lists are used over and over)
+    static readonly ConcurrentBag<Heap> heaps = new ConcurrentBag<Heap>();
+    static Heap New() { if (!heaps.TryTake(out var h)) h = new Heap(); h.Clear(); return h; }
+    static Heap Done(Heap h, string name, Vector3 mid)
     {
         for (int i = 0; i < h.v.Count; i++) h.v[i] -= mid;
-        var m = new Mesh { name = name };
+        h.name = name; h.mid = mid;
+        return h;
+    }
+    readonly Dictionary<Mesh, Vector3> mids = new Dictionary<Mesh, Vector3>();
+    Mesh Sheet(Heap h, int kind, int line, int part)
+    {
+        var m = new Mesh { name = h.name };
+        mids[m] = h.mid;
         m.SetVertices(h.v); m.SetNormals(h.n); m.SetUVs(0, h.uv); m.SetUVs(1, h.what); m.SetTriangles(h.t, 0);
         m.RecalculateBounds();
+        heaps.Add(h);
+        return m;
+    }
+    GameObject Put(Mesh m, int kind, int line, int part)
+    {
+        Vector3 mid = mids[m];
+        mids.Remove(m);
         // (all that asks what somebody stands on knows the open ground by its name)
         var o = new GameObject("Ground", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
         o.transform.SetParent(transform, false);
         o.transform.position = mid;
         o.GetComponent<MeshFilter>().sharedMesh = m;
         var r = o.GetComponent<MeshRenderer>();
-        r.sharedMaterial = road;
+        r.sharedMaterial = kind == 3 ? pave : road;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         if (!hard) hard = new PhysicsMaterial("road") { staticFriction = .95f, dynamicFriction = .8f };
         var c = o.GetComponent<MeshCollider>();
         c.sharedMaterial = hard;
         c.sharedMesh = m;
+        if (kind < 2) { Signs(o.transform, kind == 1, line, part * Length); Street(o.transform, kind == 1, line, part * Length); }
+        if (kind == 2) Arrows(o.transform, line, part);
         return o;
     }
     public static bool Is(Collider c) => hard && c.sharedMaterial == hard;
 
-    GameObject Strip(bool east, int line, int part)
+    static Heap Strip(bool east, int line, int part)
     {
-        var h = new Heap();
+        var h = New();
         float t0 = part * Length;
         int w = Over.Length;
         var row = new Vector3[w];
@@ -160,10 +217,7 @@ public partial class Tarmac : MonoBehaviour
             if (Roads.Round(mid.x, mid.y, out _) > Roads.Ring + 6) Eye(h, mid, way);
         }
         Vector2 c = At(t0 + Length / 2);
-        var o = Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
-        Signs(o.transform, east, line, t0);
-        Street(o.transform, east, line, t0);
-        return o;
+        return Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
     }
     static Vector2 At_(bool east, int line, float t) { float m = Roads.Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
     static Vector2 Cross_(Vector2 p) { Roads.Round(p.x, p.y, out var mid); return mid; }
@@ -283,9 +337,9 @@ public partial class Tarmac : MonoBehaviour
         bool Outside(Vector2 v) => v.x > Roads.X(0, v.y) || v.y < Roads.PaveFrom || v.y > Roads.PaveTo || Mathf.Abs(v.x - Roads.PaveEdge(v.y)) > 1;
     }
 
-    GameObject Ring(int a, int b)
+    static Heap Ring(int a, int b)
     {
-        var h = new Heap();
+        var h = New();
         Vector2 mid = Roads.Cross(a, b);
         const int Round = 84;
         float[] at = { Roads.Isle, Roads.Isle + .6f, 9.5f, 12.4f, 15, Roads.Ring - .7f, Roads.Ring, Roads.Ring + .4f };
@@ -315,7 +369,11 @@ public partial class Tarmac : MonoBehaviour
         Corner(h, mid, true, b, 1, 1, false, a, -1, 1);
         Corner(h, mid, false, a, -1, -1, true, b, -1, 1);
         Corner(h, mid, true, b, -1, -1, false, a, 1, -1);
-        var o = Done(h, "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
+        return Done(h, "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
+    }
+    void Arrows(Transform on, int a, int b)
+    {
+        Vector2 mid = Roads.Cross(a, b);
         // the boards with the arrows, one before each road that comes in
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
         {
@@ -323,9 +381,8 @@ public partial class Tarmac : MonoBehaviour
             Vector2 from = (east ? new Vector2(t, m) : new Vector2(m, t)) - mid;
             from *= 1 / from.magnitude;
             Vector2 p = mid + from * (Roads.Isle - 1.5f);
-            Board(o.transform, p, from, 1.5f, .62f, .5f, 3, 1, 2);
+            Board(on, p, from, 1.5f, .62f, .5f, 3, 1, 2);
         }
-        return o;
     }
 
     // ---- signs: sixteen pictures on a sheet (blender/signs.py), on grey posts

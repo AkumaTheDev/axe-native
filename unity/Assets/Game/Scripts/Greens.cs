@@ -34,6 +34,8 @@ public class Greens : MonoBehaviour
     Bounds all;
     public int Drawn { get; private set; }
     public int Tris { get; private set; }
+    // the same for each kind by itself, those whose shadow is drawn first (for the checks)
+    [System.NonSerialized] public int[] each;
 
     public void Setup()
     {
@@ -44,6 +46,7 @@ public class Greens : MonoBehaviour
         at = new Matrix4x4[kinds.Length * 2][];
         for (int i = 0; i < at.Length; i++) at[i] = new Matrix4x4[Most];
         count = new int[kinds.Length * 2];
+        each = new int[kinds.Length * 2];
     }
 
     public void Begin(Camera c)
@@ -51,6 +54,7 @@ public class Greens : MonoBehaviour
         cam = c;
         all = new Bounds(c.transform.position, Vector3.one * 700);
         Drawn = Tris = 0;
+        System.Array.Clear(each, 0, each.Length);
     }
 
     void Put(int k, in Matrix4x4 m)
@@ -69,7 +73,8 @@ public class Greens : MonoBehaviour
         {
             var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, shadowCastingMode = kind.shadow && heap == k ? ShadowCastingMode.On : ShadowCastingMode.Off };
             Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[heap], n);
-            Tris += (int)kind.mesh[i].GetIndexCount(0) / 3 * n;
+            int t = (int)kind.mesh[i].GetIndexCount(0) / 3 * n;
+            Tris += t; each[heap] += t;
         }
         Drawn += n;
     }

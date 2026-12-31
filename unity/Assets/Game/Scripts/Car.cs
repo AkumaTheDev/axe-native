@@ -211,7 +211,7 @@ public partial class Car : MonoBehaviour
     }
 
     // rubber on the forest's floor, on boards and on stone
-    static float Grips(Collider on) => Tarmac.Is(on) ? 1.08f : on.name == "Ground" ? .92f : on.name == "Rock" ? .85f : 1.08f;
+    static float Grips(Collider on) => Tarmac.Is(on) ? 1.08f : Named.Ground(on) ? .92f : Named.Is(on, Named.Of.Rock) ? .85f : 1.08f;
 
     // on its roof or its side with somebody in it: it is helped back on to its wheels
     float lies;
@@ -224,7 +224,7 @@ public partial class Car : MonoBehaviour
     }
 
     // ---- what is seen of it
-    void LateUpdate() { Show(Time.deltaTime); }
+    void LateUpdate() { long since = Shares.Clock; Show(Time.deltaTime); Shares.Add("car", since); }
     public void Show(float dt)
     {
         if (tyres == null) return;

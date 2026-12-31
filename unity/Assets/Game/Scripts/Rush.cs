@@ -15,13 +15,20 @@ public class Rush : MonoBehaviour
     public static Vector3 Velocity, Spin;
     public static float Amount;
     public static readonly List<Renderer> Along = new List<Renderer>();
+    // how many pieces each is drawn in (asking a renderer for its materials makes a new list of them every time)
+    static readonly List<int> pieces = new List<int>();
+    static readonly List<Material> mats = new List<Material>();
+    static readonly List<LODGroup> groups = new List<LODGroup>();
+    static readonly HashSet<Renderer> finer = new HashSet<Renderer>();
+    public static int Pieces(Renderer r) { r.GetSharedMaterials(mats); int n = mats.Count; mats.Clear(); return n; }
     static readonly List<Renderer> found = new List<Renderer>();
     Quaternion was;
     float next;
+    Component on;
     bool fresh;
     CommandBuffer draw;
 
-    void OnDisable() { draw?.Release(); draw = null; if (Application.isPlaying) { Amount = 0; Along.Clear(); } }
+    void OnDisable() { draw?.Release(); draw = null; if (Application.isPlaying) { Amount = 0; Along.Clear(); pieces.Clear(); } }
 
     void LateUpdate()
     {
@@ -42,17 +49,29 @@ public class Rush : MonoBehaviour
         Spin = fresh ? Vector3.Lerp(Spin, spin, k) : Vector3.zero;
         fresh = true;
         Amount = Ik.Smooth(Mathf.InverseLerp(From, Full, Velocity.magnitude));
-        if ((next -= dt) <= 0) { next = .5f; Goes(body, ride); }
+        // (now and then anew, for what he holds changes)
+        if ((next -= dt) <= 0 || ride != on) { next = 2; on = ride; Goes(body, ride); }
     }
 
     // he and what he rides; their shades lie on the ground and are the ground's
     public static void Goes(Body body, Component ride)
     {
-        Along.Clear();
+        Along.Clear(); pieces.Clear();
         foreach (var from in new Component[] { body, ride })
         {
+            // of a thing that has several finenesses one that is coarse will do: this picture is a quarter as wide and high. (All four of the
+            // car were drawn here, 390,000 triangles for every picture)
+            finer.Clear();
+            from.GetComponentsInChildren(groups);
+            foreach (var g in groups)
+            {
+                var l = g.GetLODs();
+                int coarse = Mathf.Min(2, l.Length - 1);
+                for (int i = 0; i < l.Length; i++) if (i != coarse) foreach (var r in l[i].renderers) if (r) finer.Add(r);
+                foreach (var r in l[coarse].renderers) finer.Remove(r);
+            }
             from.GetComponentsInChildren(found);
-            foreach (var r in found) if ((r is SkinnedMeshRenderer || r is MeshRenderer) && r.name != "Shade") Along.Add(r);
+            foreach (var r in found) if ((r is SkinnedMeshRenderer || r is MeshRenderer) && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly && !finer.Contains(r) && r.name != "Shade") { Along.Add(r); pieces.Add(Pieces(r)); }
         }
     }
 
@@ -71,9 +90,11 @@ public class Rush : MonoBehaviour
         draw.ClearRenderTarget(true, true, new Color(90, 0, 0, 0));
         draw.SetViewProjectionMatrices(cam.worldToCameraMatrix, cam.nonJitteredProjectionMatrix);
         World.Main.Relief(draw, mat, cam);
-        foreach (var r in Along)
-            if (r && r.enabled && r.gameObject.activeInHierarchy)
-                for (int i = 0; i < r.sharedMaterials.Length; i++) draw.DrawRenderer(r, mat, i, 1);
+        for (int k = 0; k < Along.Count; k++)
+        {
+            var r = Along[k];
+            if (r && r.enabled && r.gameObject.activeInHierarchy) for (int i = 0; i < pieces[k]; i++) draw.DrawRenderer(r, mat, i, 1);
+        }
         Graphics.ExecuteCommandBuffer(draw);
 
         var t = cam.transform;

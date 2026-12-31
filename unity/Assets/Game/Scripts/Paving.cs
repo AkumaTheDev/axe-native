@@ -6,9 +6,9 @@ public partial class Tarmac
 {
     public Material pave;
 
-    GameObject Pave()
+    static Heap Slabs()
     {
-        var h = new Heap();
+        var h = New();
         const float Row = .6f;
         const int Main = 24;
         // the last ones follow the kerb: its back, then the strip of blisters
@@ -45,9 +45,7 @@ public partial class Tarmac
         }
         for (int j = 0; j < rows; j++) Skirt(j * (cols + 1), (j + 1) * (cols + 1), Vector3.left);
         for (int i = 0; i < cols; i++) { Skirt(i, i + 1, Vector3.back); Skirt(rows * (cols + 1) + i, rows * (cols + 1) + i + 1, Vector3.forward); }
-        var o = Done(h, "pavement", new Vector3(Roads.PaveMid.x, Land.ShopHeight, Roads.PaveMid.y));
-        o.GetComponent<MeshRenderer>().sharedMaterial = pave;
-        return o;
+        return Done(h, "pavement", new Vector3(Roads.PaveMid.x, Land.ShopHeight, Roads.PaveMid.y));
     }
 
     // well inside the shop: its own floor lies over this

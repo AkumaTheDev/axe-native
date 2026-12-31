@@ -150,7 +150,7 @@ public class Body : MonoBehaviour
         yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
     }
 
-    void LateUpdate() { Pose(Time.deltaTime); }
+    void LateUpdate() { long since = Shares.Clock; Pose(Time.deltaTime); Shares.Add("body", since); }
 
     public void Pose(float dt)
     {

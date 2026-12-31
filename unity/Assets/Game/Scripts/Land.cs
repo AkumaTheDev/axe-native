@@ -1,8 +1,9 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
 
 // The shape of the endless forest: how high the ground is anywhere, where every tree grows, and where the places are. All of it
-// comes from the coordinates alone, so the same spot is always the same.
+// comes from the coordinates alone, so the same spot is always the same. All of it may be asked on any thread at once.
 public static class Land
 {
     public const float Chunk = 16, TreeCell = 16f / 3;
@@ -41,7 +42,7 @@ public static class Land
 
     // the places: one in most squares of the forest this wide, those round the start always the same
     const float Square = 104, Edge = 13;
-    static readonly Dictionary<long, Spot> spots = new Dictionary<long, Spot>();
+    static readonly ConcurrentDictionary<long, Spot> spots = new ConcurrentDictionary<long, Spot>();
     public static long Key(int a, int b) => (long)a << 32 | (uint)b;
 
     // the dispensary's door, straight ahead of where he starts
@@ -79,7 +80,7 @@ public static class Land
             for (int i = 0; i < 25 && s.place != Place.None; i++)
                 if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 12) s.place = Place.None;
         s.height = Wild(s.at.x, s.at.y);
-        return spots[k] = s;
+        return spots.GetOrAdd(k, s);
     }
 
     public static void Near(float x, float z, float reach, List<Spot> into)
@@ -117,9 +118,9 @@ public static class Land
         }
         return Roads.H(x, z, h, hold);
     }
-    static readonly List<Spot> some = new List<Spot>();
+    [System.ThreadStatic] static List<Spot> some;
     // the soil, and what one stands on: that, or the tarmac over it
-    public static float Bare(float x, float z) { Near(x, z, Edge, some); return H(x, z, some); }
+    public static float Bare(float x, float z) { Near(x, z, Edge, some ??= new List<Spot>()); return H(x, z, some); }
     public static float H(float x, float z) => Bare(x, z) + Roads.Lift(x, z);
 
     // how thick the wood is: 0 a clearing, 1 forest
@@ -130,7 +131,7 @@ public static class Land
     }
 
     public struct Tree { public bool here; public Vector2 at; public float size, yaw; public int kind; public long id; }
-    static readonly List<Spot> around = new List<Spot>();
+    [System.ThreadStatic] static List<Spot> around;
     // the one tree that may grow in each square of TreeCell
     public static Tree TreeAt(int i, int j)
     {
@@ -142,7 +143,7 @@ public static class Land
         t.here = d.One < .86f * Wood(t.at.x, t.at.y) + (r < 30 ? .25f : 0);
         // the clear ways from the start to the shop and to the warehouse, and the plots of the places
         if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > -21 && t.at.y < 24) { t.here = false; return t; }
-        Near(t.at.x, t.at.y, 2.6f, around);
+        Near(t.at.x, t.at.y, 2.6f, around ??= new List<Spot>());
         if (around.Count > 0 || Roads.Off(t.at.x, t.at.y) < 2.3f || Roads.Paved(t.at.x, t.at.y) < 1.6f) t.here = false;
         return t;
     }
