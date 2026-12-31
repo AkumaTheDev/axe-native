@@ -137,6 +137,7 @@ public static partial class Build
         });
         Debug.Log($"AXE car: nine seconds through the forest, {(car_.At - home).magnitude:0} m far, {car_.Speed * 3.6f:0} km/h, hardest jolt {jolt / 9.81f:0.0} g, deepest {worst:0.00} m under the ground line");
         Need(worst < .45f, "it sinks into the ground");
+        Need((car_.At - home).magnitude > 15, "it does not get away from where it stands");
         CarShot("38-forest", 3.4f, 1.6f, 5.2f, 0, .3f, 0, 46);
         car_.motor.Start(false); car_.Driven = false;
         car_.Place(home, yaw);
@@ -292,7 +293,7 @@ public static partial class Build
         CarShot("42-stands", -3.6f, 1.3f, 1.2f, -.8f, .4f, 0, 46);
         foreach (var t in through.OrderByDescending(x => x.Value).Take(12)) Debug.Log($"AXE car: {t.Value} through, {t.Key}");
         Need(sat == 0, $"sitting he goes through the car at {sat} places");
-        Need(bad < 12, $"getting in and out he goes through the car at {bad} places");
+        Need(bad == 0, $"getting in and out he goes through the car at {bad} places");
         Need(Physics.OverlapCapsule(him.moves.At + Vector3.up * .5f, him.moves.At + Vector3.up * 1.2f, .2f, 1 << Car.Layer).Length == 0, "he stands in the car after getting out");
         car_.Place(home, yaw);
         Roll(60);

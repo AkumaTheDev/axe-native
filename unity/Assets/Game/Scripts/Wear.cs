@@ -30,6 +30,7 @@ public partial class Wear
             straight[foot[i]] = rest(foot[i]).rotation; straight[toe[i]] = rest(toe[i]).rotation;
             Limb(arm[i], fore[i]); Limb(fore[i], hand[i]); Limb(hand[i], B("middle_proximal" + s));
         }
+        Binds(rest);
         float ankle = P(foot[0]).y, tall = ankle / .08f, thighs = Vector3.Distance(P(thigh[0]), P(shin[0])), shins = Vector3.Distance(P(shin[0]), P(foot[0]));
         float root = thighs + shins + ankle + (.06f + .07f) * tall, wide = Mathf.Abs(P(thigh[0]).x - P(thigh[1]).x) / 2;
         lengths = new[] { ankle, thighs, shins, wide, .096f, P(neck).y - root, Mathf.Abs(P(arm[0]).x - P(arm[1]).x) / 2, P(arm[0]).y - root,

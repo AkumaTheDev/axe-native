@@ -320,13 +320,15 @@ public static partial class Build
         var parts = stage == "look all" ? new string[0] : stage.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
         if (parts.Contains("time")) { Slow(); return; }
         foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
+        var calm = Physics.simulationMode;
         foreach (var part in Parts)
         {
             // an app always has all the checks; the parts named after it also get all their pictures
             if (!app && parts.Length > 0 && !parts.Contains(part.Key)) continue;
             few = app && !parts.Contains(part.Key);
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            part.Value();
+            // one that breaks off does not keep the others from being looked at; there is no app then either
+            try { part.Value(); } catch (Exception e) { Debug.LogException(e); Need(false, $"part {part.Key} broke off: {e.Message}"); Physics.simulationMode = calm; Player.Main = null; }
             Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
         }
         Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");

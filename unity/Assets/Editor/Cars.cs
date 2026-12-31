@@ -47,7 +47,7 @@ public static partial class Build
     {
         if (!CarHere) { Debug.Log("AXE car: not here, the game is built without it"); return; }
         Vector3 cat = p.tiger.transform.position;
-        float best = -1, turned = 0;
+        float best = -1, turned = 0, clear = 0;
         Vector3 place = Vector3.zero;
         for (float d = 7.5f; d < 22; d += .75f)
             for (int k = 0; k < 15; k++)
@@ -68,10 +68,17 @@ public static partial class Build
                     // of all the places the one with the longest open way ahead, and rather a near one
                     for (; q < 26 && Tiger.Open(s + f * (q * 1.6f)); q++) { }
                     float worth = q * 1.6f - d * .5f;
-                    if (worth > best) { best = worth; place = s; turned = yaw; }
+                    if (worth > best) { best = worth; place = s; turned = yaw; clear = q * 1.6f; }
                 }
             }
-        if (best >= 0) { p.car = Drivable(At(place.x, place.z), turned); Debug.Log($"AXE car: {best + place.magnitude * .5f:0} m of open way before it, {place.magnitude:0} m from the start"); return; }
+        if (best >= 0)
+        {
+            p.car = Drivable(At(place.x, place.z), turned);
+            Vector3 way = Quaternion.Euler(0, turned, 0) * Vector3.forward, from = place - way * 3.2f, to = place + way * clear;
+            p.body.world.lane = new Vector4(from.x, from.z, to.x, to.z);
+            Debug.Log($"AXE car: {clear:0} m of open way before it, {place.magnitude:0} m from the start");
+            return;
+        }
         throw new Exception("no place for the car");
     }
 
