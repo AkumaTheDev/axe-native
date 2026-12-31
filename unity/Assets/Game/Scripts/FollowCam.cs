@@ -54,6 +54,8 @@ public partial class FollowCam : MonoBehaviour
     {
         Yaw = yaw; Pitch = pitch;
         bool now = dt <= 0;
+        // (a shake from before has died away by then)
+        if (now) shake = 0;
         Modes(armed, false, now ? 9 : dt);
         Follow(now ? 1e-4f : dt, now);
     }
