@@ -10,6 +10,7 @@ public partial class Hud : MonoBehaviour
     public Updater updater;
     public Account account;
     public Coins coins;
+    public Eggs eggs;
     public Holder holder;
     public Wardrobe wardrobe;
     // before the mirror in the store: the wardrobe opens by itself
@@ -216,6 +217,7 @@ public partial class Hud : MonoBehaviour
         if (thumb is Vector2 at) StickAt(at, f.ui * c);
         if (!Job(f)) { if (player.GunOut) Ammo(f, player.body.sim); else if (player.boxes.Cash > 0) Corner(f, null, null, "$ " + player.boxes.Cash, Marks.Ink); }
         if (coins.Says) Found(f);
+        if (eggs && eggs.Says) Hunt(f);
         if (!player.Down) Places(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
@@ -260,6 +262,16 @@ public partial class Hud : MonoBehaviour
         m.Label("Schizodio", AmmoW, 11, Marks.Soft, 1);
         if (coins.Counts) m.Text(coins.Number, AmmoW, 52, 34, Marks.Ink, Marks.Face.Mono, 0, 1);
         m.Label(coins.Under, AmmoW, coins.Counts ? 80 : 40, Marks.Soft, 1);
+    }
+    // the egg hunt, under it: how warm it is here, and how many are left
+    void Hunt(Frame f)
+    {
+        float k = f.hud * AmmoScale;
+        m.Pane((f.w - f.right - (Margin + Bezel) * f.k - AmmoW * k) * f.css, (f.top + 14 + (coins.Says ? AmmoH * k + 6 : 0)) * f.css, AmmoW, AmmoH, k * f.css);
+        m.Label(eggs.Title, AmmoW, 11, Marks.Soft, 1);
+        m.Text(eggs.Big, AmmoW, 48, 30, Marks.Ink, Marks.Face.Strong, 0, 1);
+        if (eggs.Share > 0) m.Meter(AmmoW - 120, 60, 120, 5, eggs.Share, 5, Marks.Ink);
+        m.Label(eggs.Under, AmmoW, 84, Marks.Soft, 1);
     }
     // a box in his hands: how far to go and what it pays; put down there: what he got
     bool Job(Frame f)

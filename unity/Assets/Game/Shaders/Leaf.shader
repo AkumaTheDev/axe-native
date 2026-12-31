@@ -21,7 +21,7 @@ Shader "Axe/Leaf"
         sampler2D _MainTex, _BumpMap;
         fixed4 _Color;
         half _Wind, _Glow;
-        struct Input { float2 uv_MainTex; float face : VFACE; };
+        struct Input { float2 uv_MainTex; float3 worldPos; float face : VFACE; };
         half4 LightingLeaf (SurfaceOutput s, half3 l, half3 v, half atten)
         {
             half d = saturate(dot(s.Normal, l) * .75 + .25);
@@ -44,7 +44,8 @@ Shader "Axe/Leaf"
         {
             fixed4 c = tex2D(_MainTex, i.uv_MainTex) * _Color;
             o.Albedo = c.rgb;
-            o.Alpha = c.a;
+            // right before the lens a leaf thins out and is gone before the lens can cut into it
+            o.Alpha = c.a * saturate((distance(_WorldSpaceCameraPos, i.worldPos) - .35) * 4);
             o.Normal = UnpackNormal(tex2D(_BumpMap, i.uv_MainTex)) * half3(1, 1, i.face > 0 ? 1 : -1);
         }
         ENDCG

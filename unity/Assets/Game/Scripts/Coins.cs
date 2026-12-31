@@ -22,7 +22,12 @@ public class Coins : MonoBehaviour
     const float Radius = .24f, Thick = .022f, Over = .66f, Seen = 75, Reach = 1.05f, Flight = .32f;
     const int Most = 72;
 
-    [Serializable] public class Told { public bool open; public int round, coins, left; public double value, paid, coming; public string taken, why, error; public int[] got, gone; }
+    [Serializable] public class Told { public bool open; public int round, coins, left; public double value, paid, coming; public string taken, why, error; public int[] got, gone; public Eggs.Hunt hunt; }
+    // the egg hunt that is on, or null (Eggs.cs)
+    public Eggs.Hunt Hunting { get; private set; }
+    // look again soon; and what an egg he found has brought him
+    public void Again() => nextAsk = Mathf.Min(nextAsk, clock + 1);
+    public void Got(string text) { Mine(JsonUtility.FromJson<Told>(text)); told = clock; why = null; nextAsk = Mathf.Min(nextAsk, clock + 6); }
     // (the path, what is sent or null, his token or null) to (the code, the answer); the checks put their own here
     public static Func<string, string, string, Task<(long, string)>> Ask = Send;
 
@@ -187,6 +192,7 @@ public class Coins : MonoBehaviour
     {
         Ready();
         Mine(now);
+        Hunting = now.hunt != null && now.hunt.id > 0 ? now.hunt : null;
         Open = now.open;
         if (!Open) return;
         if (now.round != round) { round = now.round; waiting.Clear(); }

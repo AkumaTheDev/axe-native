@@ -139,6 +139,7 @@ public static partial class Build
             case "beacon": m = New("Beacon"); break;
             case "rush": m = New("Rush"); m.enableInstancing = true; break;
             case "coin": m = New("Coin"); m.mainTexture = Must("coin_diff"); m.SetTexture("_BumpMap", Must("coin_nor")); m.enableInstancing = true; break;
+            case "egg": m = New("Coin"); m.mainTexture = Must("egg_diff"); m.SetTexture("_BumpMap", Must("egg_nor")); m.enableInstancing = true; break;
             case "wood": m = New("Wood"); m.SetTexture("_Noise", Noise()); break;
             case "chip": m = New("Wood"); m.SetTexture("_Noise", Noise()); m.SetFloat("_Chip", 1); break;
             case "needle": m = new Material(Shader.Find("Standard")) { color = new Color(.17f, .24f, .08f) }; m.SetFloat("_Glossiness", .2f); break;
