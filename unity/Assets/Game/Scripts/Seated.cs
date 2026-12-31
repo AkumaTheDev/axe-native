@@ -125,7 +125,7 @@ public partial class Wear
             return;
         }
         if (k <= 0) return;
-        // a quarter to three; past a third of a turn the wheel slips through the hands
+        // twenty to four, as low as his arms like it; past a twelfth of a turn the wheel slips through the hands
         float turn = Mathf.Clamp(car.WheelTurn, -Seated.Most, Seated.Most), a = (s < 0 ? 180 : 0) + s * Seated.High - turn;
         Vector3 r = car.wheel.parent.rotation * Car.Rim * new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0), n = car.wheel.parent.rotation * Car.Rim * Vector3.forward;
         Vector3 mid = car.wheel.position + r * (Seated.RimRound * Car.Big), along = Vector3.Cross(n, r) * s;
@@ -140,5 +140,5 @@ public static partial class Seated
     // x, ahead, up, turned, leaning, tipped, nod, head tipped; the left thigh up, out, its knee; the right one's
     public const int Wide = 14;
     // how far his eyes turn his head in the car, how far the wheel takes his hands along, how high on it they lie, and the wheel itself
-    public const float Turns = 14, Most = 62, High = 8, RimRound = .172f;
+    public const float Turns = 14, Most = 28, High = -20, RimRound = .172f;
 }

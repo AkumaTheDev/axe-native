@@ -39,6 +39,8 @@ public partial class Car : MonoBehaviour
     public float Yaw => transform.eulerAngles.y;
     // how far the steering column is drawn up and away for him to get in (enter.py's "away")
     [System.NonSerialized] public float Column;
+    // and how far it has come to him once he sits: his arms are short
+    [System.NonSerialized] public float ToHim;
     Vector3 wheelAt;
     float wantSteer, wantGo, still, wheelTurn;
     bool wantHand;
@@ -215,7 +217,7 @@ public partial class Car : MonoBehaviour
         }
         wheelTurn = Steer * 5.4f;
         wheel.localRotation = Rim * Quaternion.AngleAxis(-wheelTurn, Vector3.forward) * Quaternion.Inverse(Rim);
-        wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column;
+        wheel.localPosition = wheelAt + new Vector3(0, .03f, .08f) * Column + new Vector3(0, -.06f, -.08f) * Ik.Smooth(ToHim);
         Heard_(dt);
         Swing(dt);
         Light(dt);

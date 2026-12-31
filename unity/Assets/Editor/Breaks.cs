@@ -197,7 +197,7 @@ public static partial class Build
         for (int i = 0; i < 12 && near.x.Stands; i++) near.x.Hit(near.x.transform.position + aim.normalized * 1.1f);
         Weigh(420);
         int left = Enumerable.Range(0, win.Count).Count(i => win.Of(i) == null);
-        Debug.Log($"AXE a tree {aim.magnitude:0.0} m from the shop, {near.x.Long:0.0} m long, falls on it: {whole - left} windows broken, it leans {near.x.Lean:0}, met{near.x.Met}");
+        Debug.Log($"AXE a tree {aim.magnitude:0.0} m from the shop, {near.x.Long:0.0} m long, falls on it: {whole - left} windows broken, it leans {near.x.Lean:0}, met{near.x.Met}, its boughs reach {near.x.Crown:0.0} m, the window is at {win.Middle(near.i)}, the root at {near.x.transform.position}, it falls to {near.x.Fall} and should to {aim.normalized}");
         Shot("19-shop", near.x.transform.position - aim.normalized * 4 + Vector3.Cross(Vector3.up, aim.normalized) * 7 + Vector3.up * 3, near.x.transform.position + aim * .8f + Vector3.up * 1.5f, 62, 1280, 592);
         if (aim.magnitude < near.x.Long * .75f) Need(whole > left, "a tree falls on the windows and breaks none");
         Physics.simulationMode = mode;

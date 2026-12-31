@@ -237,6 +237,7 @@ public static partial class Build
         float jump = 0;
         Vector3 hip = him.Pose_.Hips;
         var last = Player.Trip.None;
+        int since = 0;
         for (; n < 60 * 9 && who.trip != Player.Trip.Sits && who.trip != Player.Trip.None; n++)
         {
             if (!who.Aboard)
@@ -259,10 +260,10 @@ public static partial class Build
             else Roll(1);
             if (who.trip == Player.Trip.Pulls && him.Pose_.grabs is Vector3) grip = Mathf.Min(grip, him.Pose_.HandOff);
             float by = Vector3.Distance(hip, him.Pose_.Hips); hip = him.Pose_.Hips; jump = Mathf.Max(jump, by);
-            if (who.trip != last) { Debug.Log($"AXE car: {who.trip} after {n * Fixed:0.00} s, at {car_.frame.InverseTransformPoint(him.transform.position)}"); last = who.trip; }
+            if (who.trip != last) { Debug.Log($"AXE car: {who.trip} after {n * Fixed:0.00} s, at {car_.frame.InverseTransformPoint(him.transform.position)}"); last = who.trip; since = n; }
             if (n % 14 == 0) CarShot($"39-in-{n:000}", -3.0f, 1.25f, -1.7f, -.6f, .35f, 0, 46, 640, 480);
             if (n % 14 == 7 && who.Aboard) CarShot($"39-in-front-{n:000}", -1.6f, 1.2f, 2.9f, -.55f, .4f, 0, 42, 640, 480);
-            if (who.Aboard && n % 3 == 0) { seen++; bad += Through(arms, edges, who.trip.ToString()); }
+            if (who.Aboard && n % 3 == 0) { seen++; bad += Through(arms, edges, $"{who.trip} {n - since}"); }
         }
         Need(who.trip == Player.Trip.Sits, "he never gets into the car: " + who.trip);
         Debug.Log($"AXE car: in after {n * Fixed:0.0} s, his hips never jump further than {jump * 1000:0} mm in one picture; {bad} places through the car in {seen} moments");
@@ -298,7 +299,7 @@ public static partial class Build
         Roll(100);
         Play(20);
         CarShot("42-stands", -3.6f, 1.3f, 1.2f, -.8f, .4f, 0, 46);
-        foreach (var t in through.OrderByDescending(x => x.Value).Take(12)) Debug.Log($"AXE car: {t.Value} through, {t.Key}");
+        foreach (var t in through.OrderByDescending(x => x.Value).Take(20)) Debug.Log($"AXE car: {t.Value} through, {t.Key}");
         Need(sat == 0, $"sitting he goes through the car at {sat} places");
         Need(bad == 0, $"getting in and out he goes through the car at {bad} places");
         Need(Physics.OverlapCapsule(him.moves.At + Vector3.up * .5f, him.moves.At + Vector3.up * 1.2f, .2f, 1 << Car.Layer).Length == 0, "he stands in the car after getting out");
