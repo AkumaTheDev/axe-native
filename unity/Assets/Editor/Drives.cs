@@ -409,6 +409,7 @@ public static partial class Build
         Need(jump < .09f, $"his body jumps {jump * 1000:0} mm in one picture getting in");
         if (who.trip != Player.Trip.Sits) { Physics.simulationMode = mode; Player.Main = null; return; }
         Roll(60);
+        CarViews();
         CarShot("40-sits-side", -3.1f, .95f, .1f, -.3f, .4f, 0, 34);
         CarShot("40-sits-front", -.5f, .95f, 3.0f, -.36f, .42f, 0, 30);
         CarShot("40-sits-hands", .25f, .82f, -.15f, -.38f, .42f, .4f, 66);

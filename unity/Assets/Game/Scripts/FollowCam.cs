@@ -3,7 +3,7 @@ using UnityEngine;
 // Follows him; with the marker out it slides over his right shoulder, and aiming pulls it in and narrows the lens
 // (00's engine/camera/director.ts, scaled to his height).
 [DefaultExecutionOrder(10)]
-public class FollowCam : MonoBehaviour
+public partial class FollowCam : MonoBehaviour
 {
     public Transform target;
     public Hud hud;
@@ -29,7 +29,7 @@ public class FollowCam : MonoBehaviour
     void Start() { Yaw = target.eulerAngles.y; focus = target.position + Vector3.up * height; lens = GetComponent<Camera>(); Pivot = focus; }
     public void Shake(float amount) { shake = Mathf.Max(shake, amount); }
     public void Kick(float up, float across) { kickPitch += up * Mathf.Rad2Deg; Yaw += across * Mathf.Rad2Deg; }
-    static float To(float v, bool on, float time) => Mathf.MoveTowards(v, on ? 1 : 0, Time.deltaTime / time);
+    static float To(float v, bool on, float time, float dt) => Mathf.MoveTowards(v, on ? 1 : 0, dt / time);
 
     // round to his face, for the wardrobe
     public void Front() => round = Mathf.DeltaAngle(Yaw, target.eulerAngles.y + 180);
@@ -41,14 +41,27 @@ public class FollowCam : MonoBehaviour
         round = left;
     }
 
+    void Modes(bool armed, bool aiming, float dt)
+    {
+        side = To(side, armed, ShoulderTime, dt);
+        ads = To(ads, armed && aiming, AimTime, dt);
+        ride = To(ride, body.Carried, RideTime, dt);
+        drives = To(drives, body.car, RideTime, dt);
+        rush += (Mathf.Clamp01((body.CarrySpeed - 5) / (body.car ? 22 : 6)) * (body.car ? 1.5f : 1) - rush) * Ik.Ease(.35f, dt);
+    }
+    // for the checks: looked at from there, at once or as time goes on
+    public void See(float yaw, float pitch, bool armed, float dt)
+    {
+        Yaw = yaw; Pitch = pitch;
+        bool now = dt <= 0;
+        Modes(armed, false, now ? 9 : dt);
+        Follow(now ? 1e-4f : dt, now);
+    }
+
     // turning happens before anything aims
     public void Turn(bool armed, bool aiming)
     {
-        side = To(side, armed, ShoulderTime);
-        ads = To(ads, armed && aiming, AimTime);
-        ride = To(ride, body.Carried, RideTime);
-        drives = To(drives, body.car, RideTime);
-        rush += (Mathf.Clamp01((body.CarrySpeed - 5) / (body.car ? 22 : 6)) * (body.car ? 1.5f : 1) - rush) * Ik.Ease(.35f, Time.deltaTime);
+        Modes(armed, aiming, Time.deltaTime);
         float half = Mathf.Tan((Fov + Rush * rush) / 2 * Mathf.Deg2Rad), now = half / (1 + (AimZoom - 1) * Ik.Smooth(ads));
         lens.fieldOfView = 2 * Mathf.Atan(now) * Mathf.Rad2Deg;
         // 00 turns .005 rad for each screen point, slower through a narrower lens
@@ -73,23 +86,25 @@ public class FollowCam : MonoBehaviour
         Pitch += (11 - Pitch) * Ik.Ease(1.1f, Time.deltaTime) * k;
     }
 
-    void LateUpdate()
+    void LateUpdate() { Follow(Time.deltaTime, false); }
+
+    void Follow(float dt, bool now)
     {
-        Vector3 want = (body.Down ? body.doll.Pelvis.position + Vector3.up * .45f : target.position + Vector3.up * Mathf.Lerp(height, Mathf.Lerp(RideHeight, CarHeight, Ik.Smooth(drives)), Ik.Smooth(ride)));
-        focus = Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : Mathf.Lerp(-12, Mathf.Lerp(-16, -30, drives), ride)) * Time.deltaTime));
+        Vector3 from = body.Down ? body.doll.Pelvis.position : target.position + Vector3.up * .6f;
+        Vector3 want = (body.Down ? from + Vector3.up * .45f : target.position + Vector3.up * Mathf.Lerp(height, Mathf.Lerp(RideHeight, CarHeight, Ik.Smooth(drives)), Ik.Smooth(ride)));
+        focus = now ? want : Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : Mathf.Lerp(-12, Mathf.Lerp(-16, -30, drives), ride)) * dt));
+        int solid = body.car ? Solid : Feet.World;
+        // it trails behind him: a trunk or a corner he has just passed must not come in between
+        if (Physics.Linecast(from, focus, out var c, solid, QueryTriggerInteraction.Ignore)) focus = Vector3.MoveTowards(c.point, from, Ball);
         float s = Ik.Smooth(side), a = Ik.Smooth(ads);
-        Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, back = -Look, pivot = focus;
+        Vector3 right = Quaternion.Euler(0, Yaw, 0) * Vector3.right, pivot = focus;
         if (s > 0)
         {
-            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s, body.car ? Solid : Feet.World) ? w.distance : Shoulder * s;
+            float room = Physics.SphereCast(focus, .1f, right, out var w, Shoulder * s, solid, QueryTriggerInteraction.Ignore) ? w.distance : Shoulder * s;
             pivot += right * room;
         }
         Pivot = pivot;
         float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, Mathf.Lerp(RideDistance, CarDistance, Ik.Smooth(drives)), Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
-        float free = Physics.SphereCast(pivot, .14f, back, out RaycastHit h, far, body.car ? Solid : Feet.World) ? Mathf.Max(.55f, h.distance) : far;
-        near = free < near ? free : Mathf.Lerp(near, free, 1 - Mathf.Exp(-5 * Time.deltaTime));
-        shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * .25f);
-        transform.position = pivot + back * near + Random.insideUnitSphere * shake;
-        transform.rotation = Quaternion.LookRotation(-back);
+        Settle(pivot, far, dt, now);
     }
 }

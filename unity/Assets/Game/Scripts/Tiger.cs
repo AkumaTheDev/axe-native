@@ -110,7 +110,17 @@ public class Tiger : MonoBehaviour
     {
         push = Vector3.zero;
         if (Rider || (at - At).sqrMagnitude > 16) return false;
-        if (!Physics.ComputePenetration(who, at, Quaternion.identity, trunk, transform.position, transform.rotation, out var way, out float deep)) return false;
+        bool met = Physics.ComputePenetration(who, at, Quaternion.identity, trunk, transform.position, transform.rotation, out var way, out float deep);
+        // its neck and head are in the way too, wherever it looks
+        if (!met)
+        {
+            Vector3 a = neck[0].position, b = head.position + Quaternion.Euler(0, Yaw + glance, 0) * Vector3.forward * (.17f * Big), p = at;
+            a.y = b.y = p.y = 0;
+            Vector3 l = b - a, off = p - (a + l * Mathf.Clamp01(Vector3.Dot(p - a, l) / Mathf.Max(l.sqrMagnitude, 1e-4f)));
+            deep = who.radius + .15f * Big - off.magnitude;
+            if (deep <= 0) return false;
+            way = off;
+        }
         way.y = 0;
         if (way.sqrMagnitude < .04f) way = (at - At) * .1f + transform.right * .01f;
         push = way.normalized * deep;
