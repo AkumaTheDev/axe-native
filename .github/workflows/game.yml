@@ -1,9 +1,7 @@
 name: Build the game
+# by hand only: all of it on one machine, and the way to sign in to Unity again. Every push goes to quick.yml
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['unity/**', 'ci/**', '.github/workflows/game.yml']
 concurrency: { group: game, cancel-in-progress: false }
 permissions: { contents: write }
 env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0' }

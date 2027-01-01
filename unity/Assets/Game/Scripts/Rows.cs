@@ -63,9 +63,31 @@ public partial class Tarmac
     public string Step = "road";
     void Then(GameObject on, string what, Action put) { if (whole) put(); else after.Enqueue((on, what, put)); }
 
-    // one step of that; false when there is nothing to do yet
+    // where everything goes is worked out beside the game (nothing of Unity's may be touched there), and only put up in it, one thing after another
+    readonly Queue<(GameObject on, string what, Task<List<Action>> made)> soon = new Queue<(GameObject, string, Task<List<Action>>)>();
+    void Soon(GameObject on, string what, Action<List<Action>> plan)
+    {
+        List<Action> All() { var l = new List<Action>(); plan(l); return l; }
+        if (whole) foreach (var put in All()) put();
+        else soon.Enqueue((on, what, Task.Run(All)));
+    }
+
+    // as much of that as a picture has room for; false when there is nothing to do yet
+    const double Room = 1.5;
     bool Later()
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        bool any = false;
+        while (One()) { any = true; if (!whole && clock.Elapsed.TotalMilliseconds > Room) break; }
+        return any;
+    }
+    bool One()
+    {
+        while (soon.Count > 0 && (whole || soon.Peek().made.IsCompleted))
+        {
+            var (on, what, made) = soon.Dequeue();
+            foreach (var put in made.GetAwaiter().GetResult()) after.Enqueue((on, what, put));
+        }
         while (after.Count > 0)
         {
             var a = after.Dequeue();

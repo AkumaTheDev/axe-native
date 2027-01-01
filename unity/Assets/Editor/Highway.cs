@@ -118,6 +118,26 @@ public static partial class Build
             }
             Debug.Log("AXE motorway: shapes held after each time there and back: " + string.Join(", ", counts));
         }
+        // put up a little at a time, as in the game, it is the same as all at once; and how long the longest of those times is
+        {
+            Vector3 here = On(x.at.y - 60, north, 0), away = On(x.at.y + 900, north, 0);
+            string All() => string.Join(", ", tar.GetComponentsInChildren<Transform>(true).GroupBy(o => o.name).OrderBy(g => g.Key, System.StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+            tar.Lay(away, true); tar.Lay(here, true);
+            string once = All();
+            tar.Lay(away, true);
+            var took = new System.Collections.Generic.Dictionary<string, double>();
+            int idle = 0, times = 0;
+            for (; idle < 200 && times < 20000; times++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                bool did = tar.Lay(here, false);
+                double ms = clock.Elapsed.TotalMilliseconds;
+                if (did) { idle = 0; took[tar.Step] = System.Math.Max(ms, took.TryGetValue(tar.Step, out var t_) ? t_ : 0); } else { idle++; System.Threading.Thread.Sleep(2); }
+            }
+            string steps = All();
+            Debug.Log($"AXE motorway: laid in {times - idle} steps, the longest: {string.Join(", ", took.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value:0.0} ms"))}");
+            Need(steps == once, $"laid step by step there stands something else than all at once: {steps} | {once}");
+        }
         Physics.SyncTransforms();
 
         // the bridges: every bay begins where the last one ended, over their whole width; at either end the soil comes up to the road, and nothing of

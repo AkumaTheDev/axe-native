@@ -161,9 +161,9 @@ public partial class Tarmac : MonoBehaviour
         c.sharedMesh = m;
         var on = o.transform;
         if (kind < 2) { Then(o, "signs", () => Signs(on, kind == 1, line, part * Length)); Then(o, "street", () => Street(on, kind == 1, line, part * Length)); }
-        if (kind == 4) Then(o, "motorway", () => Furnish(on, part));
-        if (kind == 2) { Then(o, "junction", () => { if (Roads.Lit(line, part)) Junction(on, line, part); else Arrows(on, line, part); }); Then(o, "plates", () => Plaques(on, line, part)); }
-        if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Then(o, "crossing", () => Crossing_(on));
+        if (kind == 4) Soon(o, "motorway", put => Furnish(on, part, put));
+        if (kind == 2) { if (Roads.Lit(line, part)) Soon(o, "junction", put => Junction(on, line, part, put)); else Then(o, "junction", () => Arrows(on, line, part)); Then(o, "plates", () => Plaques(on, line, part)); }
+        if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Soon(o, "crossing", put => Crossing_(on, put));
         return o;
     }
     public static bool Is(Collider c) => hard && c.sharedMaterial == hard;

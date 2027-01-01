@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -55,41 +56,47 @@ public partial class Tarmac
     }
 
     // the crossing by the shop: what is painted, and its two posts
-    void Crossing_(Transform on)
+    void Crossing_(Transform on, List<Action> put)
     {
         if (signals == null || signals.Length < 12) return;
         float c = Roads.Crossing;
-        var of = Stands(true, 0, 0, on.gameObject);
+        Spot of = null;
+        put.Add(() => of = Stands(true, 0, 0, on.gameObject));
         // driving north one keeps to the left, west of the middle: the post there stands before the crossing, the other one behind it
         foreach (int s in new[] { -1, 1 })
         {
             float t = c + s * PostAt, k = Roads.Slope(false, 0, t);
             Vector2 mid = At_(false, 0, t), way = new Vector2(k, 1).normalized, right = new Vector2(way.y, -way.x);
-            Pole(on, Roads.Aside(mid, right * s, .62f), way * s, of, 0);
+            Vector2 post = Roads.Aside(mid, right * s, .62f);
+            put.Add(() => Pole(on, post, way * s, of, 0));
         }
-        Put(Painted(false, 0, c, 0), 2, 0, 0, on, "paint");
+        var paint = Painted(false, 0, c, 0);
+        put.Add(() => Put(paint, 2, 0, 0, on, "paint"));
     }
 
     // ---- a crossroads: over each of its four roads a way with the men, before it the line where cars stop, and two posts: on the left of those
     // who come, and behind it on the left of those who come from across
     const float JunctionStop = HalfWay + 2.3f;
-    void Junction(Transform on, int a, int b)
+    void Junction(Transform on, int a, int b, List<Action> put)
     {
         if (signals == null || signals.Length < 12) return;
         Vector2 mid = Roads.Cross(a, b);
-        var of = Stands(false, a, b, on.gameObject);
+        Spot of = null;
+        put.Add(() => of = Stands(false, a, b, on.gameObject));
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
         {
             int line = east ? b : a;
             float c = OutAt(east, line, mid, s, Roads.Box + Roads.Walk);
-            Put(Painted(east, line, c, s), 2, a, b, on, "paint");
+            var paint = Painted(east, line, c, s);
+            put.Add(() => Put(paint, 2, a, b, on, "paint"));
             foreach (int e in new[] { s, -s })
             {
                 float t = c + e * PostAt, k = Roads.Slope(east, line, t);
                 Vector2 m = At_(east, line, t), up = (east ? new Vector2(1, k) : new Vector2(k, 1)).normalized, right = new Vector2(up.y, -up.x);
-                Pole(on, Roads.Aside(m, right * e, .62f), up * e, of, east ? 1 : 0);
+                Vector2 post = Roads.Aside(m, right * e, .62f);
+                put.Add(() => Pole(on, post, up * e, of, east ? 1 : 0));
             }
-            foreach (int e in new[] { -1, 1 }) Put(Blisters(east, line, c, e), 3, a, b, on, "blisters", pave);
+            foreach (int e in new[] { -1, 1 }) { var slabs = Blisters(east, line, c, e); put.Add(() => Put(slabs, 3, a, b, on, "blisters", pave)); }
         }
     }
     // where along a road it is this far from there
