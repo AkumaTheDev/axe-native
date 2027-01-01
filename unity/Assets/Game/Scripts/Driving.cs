@@ -48,7 +48,7 @@ public partial class Player
     }
     public bool GetIn()
     {
-        if (GetInWith()) return true;
+        if (TakeWheel() || GetInWith()) return true;
         int at = Lid();
         if (at > 0) { lid = at; Next(Trip.Lifts); return true; }
         if (!Drivable) return false;
@@ -246,6 +246,7 @@ public partial class Player
     {
         at = Vector3.zero;
         if (!ride) return null;
+        if (WheelNear() is Online.Other own) { at = own.car.frame.TransformPoint(new Vector3(-.95f, .62f, -.1f)); return "Drive"; }
         if (WithHint(out at) is string with) return with;
         if (trip == Trip.Sits && Mathf.Abs(ride.Speed) < .5f && !hud.Held("cross")) { at = ride.At + Vector3.up * 1.75f; return "Get out"; }
         at = ride.frame.TransformPoint(new Vector3(-.95f, .62f, -.1f));

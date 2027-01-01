@@ -36,6 +36,8 @@ public partial class Online : MonoBehaviour
         public Tiger cat;
         public bool dressed;
         public double heard = -99;
+        // his car and his tiger where they stand about (Parked.cs)
+        public readonly Stood parked = new Stood(), lies = new Stood();
         public Told Now => g.now;
         public bool Rides => g && g.Shown && (g.now.has & Told.Has.Rides) != 0;
     }
@@ -96,6 +98,7 @@ public partial class Online : MonoBehaviour
     void LateUpdate()
     {
         if (line != null) while (line.came.TryDequeue(out var s)) Hear(s);
+        Stand_(Line.Clock);
         Show(Line.Clock, Time.deltaTime);
     }
 
@@ -137,6 +140,8 @@ public partial class Online : MonoBehaviour
     {
         wire.Read(b, 1, b.Length - 1);
         int who = wire.UShort(), kind = wire.Byte();
+        if (kind == Parks) { Parked_(who, Line.Clock); return; }
+        if (kind == Swaps) { Changed(who, Line.Clock); return; }
         if (kind is Shoots or Hurts or Falls or Pushes) { Fought(who, kind); return; }
         if (kind == Bomb)
         {
@@ -186,14 +191,13 @@ public partial class Online : MonoBehaviour
             if (!o.g) continue;
             bool here = now - o.heard < 6 && o.g.play.Show(now, dt, o.g.play.Gap, o.g.now);
             if (now - o.heard < 2) Company = true;
-            if (!here) { o.g.Hide(); if (o.car) o.car.gameObject.SetActive(false); if (o.cat) o.cat.gameObject.SetActive(false); continue; }
+            // (he is too far off to be heard of: what he left here still stands here)
+            if (!here) { o.g.Hide(); Car_(o, false, false, dt, now, ref made); Cat_(o, false, false, dt, ref made); continue; }
             // what he drives or has left standing; only one new thing in a picture, so that nobody's coming is felt
             if (o.sits != null) o.seat = o.sits; else if ((o.Now.has & Told.Has.Rides) == 0) o.seat = null;
             bool rides = (o.Now.has & Told.Has.Rides) != 0 && o.seat == null, car = (o.Now.has & Told.Has.Car) != 0, cat = (o.Now.has & Told.Has.Tiger) != 0;
-            if (car && !o.car && carLike && made++ == 0) { o.car = Instantiate(carLike); o.car.name = "Car of " + o.id; o.car.gameObject.SetActive(true); o.car.Ghost(); }
-            if (cat && !o.cat && tigerLike && made++ == 0) { o.cat = Instantiate(tigerLike); o.cat.name = "Tiger of " + o.id; o.cat.gameObject.SetActive(true); o.cat.Ghost(); }
-            if (o.car) { if (o.car.gameObject.activeSelf != car) o.car.gameObject.SetActive(car); if (car) o.car.Follow(o.Now, rides, dt); }
-            if (o.cat) { if (o.cat.gameObject.activeSelf != cat) o.cat.gameObject.SetActive(cat); if (cat) o.cat.Follow(o.Now, rides, dt); }
+            Car_(o, car, rides, dt, now, ref made);
+            Cat_(o, cat, rides, dt, ref made);
         }
         foreach (var o in others.Values)
         {
