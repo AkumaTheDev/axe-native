@@ -95,12 +95,12 @@ Shader "Axe/Road"
                 float gr = length(gp - gc - .15 - .7 * g3.xy) * .55, ge = max(fwidth(gp.x) * .55, 1e-4);
                 half gum = saturate((.013 + .011 * g3.x - gr) / max(ge, .003) + .5) * saturate(.02 / ge) * step(g3.z, .42);
                 c = lerp(c, g3.y > .5 ? half3(.10, .10, .095) : half3(.36, .35, .33), gum * .7);
-                // the buff slabs with their blisters, six and six, where one crosses
+                // the red slabs with their blisters, six and six, where one crosses by the lights
                 float2 bp = i.at.xz / .0867, bf = frac(bp) - .5, bs = abs(frac(bp / 6) - .5) * 6;
                 float bl = length(bf), be = max(fwidth(bp.x), fwidth(bp.y));
                 half near_ = saturate(1.7 - be * 2.6), blister = step(.5, i.uv.w);
                 half dome = smoothstep(.37, .25, bl), side = smoothstep(.40, .33, bl) * smoothstep(.20, .27, bl);
-                half3 buff = half3(.40, .27, .135) * (.72 + .5 * far.x) * (.80 + .3 * d.g) * (1 - .25 * dirt);
+                half3 buff = half3(.285, .082, .058) * (.72 + .5 * far.x) * (.80 + .3 * d.g) * (1 - .25 * dirt);
                 buff *= lerp(1, .80 + .28 * dome, near_) * (1 - .6 * smoothstep(2.93, 2.98, max(bs.x, bs.y)) * near_);
                 c = lerp(c, buff, blister);
                 b.xy = lerp(b.xy, bf / max(bl, .05) * side * .9 * near_, blister);
