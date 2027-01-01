@@ -134,7 +134,7 @@ public static partial class Build
 
     // the side windows go down: which of them a corner belongs to (1 to 4), and how high it lies above its door's sill. (The mirrors' small glass is
     // on the other side of the door's hinge.)
-    static Vector2 Sill(string sub, string name, Vector3 p)
+    static Vector2 Above(string sub, string name, Vector3 p)
     {
         int door = Array.IndexOf(CarLeaves, name);
         if (sub != "glass" || door < 0 || door > 3 || p.x * (door < 2 ? 1 : -1) < .05f) return Vector2.zero;
@@ -189,7 +189,7 @@ public static partial class Build
                 {
                     v.Add(new Vector3(F(i, 0), F(i, 1), F(i, 2))); n.Add(new Vector3(F(i, 3), F(i, 4), F(i, 5)));
                     uv.Add(new Vector4(F(i, 6), F(i, 7), F(i, 8), F(i, 9)));
-                    c.Add(new Color(F(i, 10), F(i, 11), 0, 1)); sill.Add(Sill(p.sub, part.Key.name, v[v.Count - 1]));
+                    c.Add(new Color(F(i, 10), F(i, 11), 0, 1)); sill.Add(Above(p.sub, part.Key.name, v[v.Count - 1]));
                 }
                 var t = new int[p.faces * 3];
                 Buffer.BlockCopy(b, o + p.verts * 48, t, 0, t.Length * 4);
