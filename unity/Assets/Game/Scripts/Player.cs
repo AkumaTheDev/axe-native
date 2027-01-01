@@ -124,7 +124,7 @@ public partial class Player : MonoBehaviour
         var s = body.swing;
         bool free = !s.Busy && !boom.Busy && !body.moves.Holds && body.moves.ThrowStage == 0;
         // the triangle: a box in reach is taken, one in his hands is put down, and he gets on what he can ride
-        if (hud.Pressed("triangle") && free && !boxes.Use() && !GetIn() && !GetOn()) TryOn();
+        if (hud.Pressed("triangle") && free && !boxes.Use() && !GetIn() && !GetOn() && !TryOn()) PushButton();
         // the weapon button: the axe, the one he throws, the paint marker, the rifle, the bazooka, his bare fists
         else if (hud.Pressed("weapon") && free && !Laden && seat == Seat.None && trip == Trip.None) Hold(Round_[(System.Array.IndexOf(Round_, holds) + 1) % Round_.Length]);
         Move();
@@ -158,6 +158,7 @@ public partial class Player : MonoBehaviour
         }
         if (seat == Seat.Goes) { Approach(m, dt); if (Rides) return; }
         if (trip != Trip.None) { Board(m, dt); if (Rides) return; }
+        Pushes(m, stick, dt);
         // held, the arm stays cocked; let go, it throws
         if (bombs.Ready && !m.Holds && !Laden && hud.Held("bomb")) m.Throw();
         // the ladders in reach; a trunk is one when he jumps at it

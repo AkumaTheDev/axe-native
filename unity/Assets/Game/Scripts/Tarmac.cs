@@ -348,7 +348,7 @@ public partial class Tarmac : MonoBehaviour
         Vector2 mid = Roads.Cross(a, b);
         const int Round = 84;
         bool lit = Roads.Lit(a, b);
-        float[] at = lit ? new[] { 0, 1.5f, 3, 4.5f, 6, Roads.Box - .7f, Roads.Box, Roads.Box + .4f } : new[] { Roads.Isle, Roads.Isle + .6f, 9.5f, 12.4f, 15, Roads.Ring - .7f, Roads.Ring, Roads.Ring + .4f };
+        float[] at = lit ? new[] { 0, 1.5f, 3, 4.5f, 6.3f, Roads.Box, Roads.Box + 1.6f, Roads.Box + 1.9f } : new[] { Roads.Isle, Roads.Isle + .6f, 9.5f, 12.4f, 15, Roads.Ring - .7f, Roads.Ring, Roads.Ring + .4f };
         for (int i = 0; i <= Round; i++)
         {
             float g = i * 2 * Mathf.PI / Round;

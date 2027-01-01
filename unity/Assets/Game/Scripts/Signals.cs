@@ -2,8 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The traffic lights, after the Traffic Signs Manual chapter 6: at the crossing by the shop a post on either side, each with a head for both
-// ways of driving, the red and green man, and the box with the button. They change as British ones do: green, amber, red, and red with amber
-// before green. All phones go by the same clock, so that everybody sees the same.
+// ways of driving, the red and green man, and the box with the button (Crossings.cs says when they change).
 public partial class Tarmac
 {
     // (head, men, push, post; each as it is, thinner, and a few faces) and the sheet of street names (Plaques.cs)
@@ -14,51 +13,6 @@ public partial class Tarmac
     public const int Zigs = 4;
     // where the zig-zag lines begin and end; between them there are no other lines
     public static bool Controlled(bool east, int line, float t) => !east && line == 0 && Mathf.Abs(t - Roads.Crossing) < StopAt + .3f + Zigs * (Zig + ZigGap) + .3f;
-
-    // ---- the turn they take: seconds of green, amber, all red, green man, and red again until he is over
-    public const float Green = 24, Amber = 3, Clear = 1.5f, Man = 7, Over_ = 6.5f, Both = 2, Turn = Green + Amber + Clear + Man + Over_ + Both;
-    public struct Burns { public bool red, amber, green, man; }
-    public static Burns At(double seconds)
-    {
-        float t = (float)(seconds - System.Math.Floor(seconds / Turn) * Turn);
-        if (t < Green) return new Burns { green = true };
-        if ((t -= Green) < Amber) return new Burns { amber = true };
-        if ((t -= Amber) < Clear) return new Burns { red = true };
-        if ((t -= Clear) < Man) return new Burns { red = true, man = true };
-        if ((t -= Man) < Over_) return new Burns { red = true };
-        return new Burns { red = true, amber = true };
-    }
-    public static double Clock => (System.DateTime.UtcNow - System.DateTime.UnixEpoch).TotalSeconds;
-    // at a crossroads first those who go north and south, then those who go east and west, then all who walk
-    public const float Go = 18, AllRed = 2, Cycle = 2 * (Both + Go + Amber + AllRed) + Man + Over_ + .5f;
-    public static Burns At(double seconds, bool east)
-    {
-        float t = (float)(seconds - System.Math.Floor(seconds / Cycle) * Cycle), half = Both + Go + Amber + AllRed;
-        if (t >= 2 * half) return new Burns { red = true, man = t < 2 * half + Man };
-        if (east) t -= half;
-        if (t < 0 || t >= half - AllRed) return new Burns { red = true };
-        return t < Both ? new Burns { red = true, amber = true } : t < Both + Go ? new Burns { green = true } : new Burns { amber = true };
-    }
-    static readonly int Cars_ = Shader.PropertyToID("_Cars"), Walk_ = Shader.PropertyToID("_Walk");
-    readonly int[] burns = { -1, -1, -1 };
-    readonly Material[] of_ = new Material[3];
-    // the lamps of the crossing by the shop, and those of each way at the crossroads
-    Material Lamps_(int k) { if (!of_[k]) { of_[k] = k == 0 ? signal : new Material(signal) { name = "signals " + k }; burns[k] = -1; } return of_[k]; }
-    void Update() => Light(Clock);
-    public void Light(double seconds)
-    {
-        if (!signal) return;
-        Light(0, At(seconds)); Light(1, At(seconds, false)); Light(2, At(seconds, true));
-    }
-    void Light(int k, Burns b)
-    {
-        var with = Lamps_(k);
-        int now = (b.red ? 1 : 0) | (b.amber ? 2 : 0) | (b.green ? 4 : 0) | (b.man ? 8 : 0);
-        if (now == burns[k]) return;
-        burns[k] = now;
-        with.SetVector(Cars_, new Vector4(b.red ? 1 : 0, b.amber ? 1 : 0, b.green ? 1 : 0, 0));
-        with.SetVector(Walk_, new Vector4(b.man ? 0 : 1, b.man ? 1 : 0, b.man ? 0 : 1, 0));
-    }
 
     // ---- a post with all that hangs on it, in one piece; it looks along the road, and the men look
     // over it, to its left, at the other side
@@ -77,7 +31,7 @@ public partial class Tarmac
         m.RecalculateBounds();
         return posts_[key] = m;
     }
-    void Pole(Transform on, Vector2 at, Vector2 faces, int with = 0)
+    void Pole(Transform on, Vector2 at, Vector2 faces, Spot of, int road_)
     {
         var o = new GameObject("Traffic light", typeof(CapsuleCollider), typeof(LODGroup));
         o.transform.SetParent(on, false);
@@ -89,14 +43,15 @@ public partial class Tarmac
         {
             var d = new GameObject("lod" + i, typeof(MeshFilter), typeof(MeshRenderer));
             d.transform.SetParent(o.transform, false);
-            d.GetComponent<MeshFilter>().sharedMesh = Post(i, with == 0);
-            d.GetComponent<MeshRenderer>().sharedMaterial = Lamps_(with);
+            d.GetComponent<MeshFilter>().sharedMesh = Post(i, of.shop);
+            d.GetComponent<MeshRenderer>().sharedMaterial = of.with[road_];
             // (the full one to about eight metres, the thin one to thirty, then the last as far as a road is laid)
             lods[i] = new LOD(i == 0 ? .45f : i == 1 ? .12f : .004f, new Renderer[] { d.GetComponent<MeshRenderer>() });
         }
         var g = o.GetComponent<LODGroup>();
         g.SetLODs(lods);
         g.RecalculateBounds();
+        Button_(o.transform, of);
     }
 
     // the crossing by the shop: what is painted, and its two posts
@@ -104,12 +59,13 @@ public partial class Tarmac
     {
         if (signals == null || signals.Length < 12) return;
         float c = Roads.Crossing;
+        var of = Stands(true, 0, 0, on.gameObject);
         // driving north one keeps to the left, west of the middle: the post there stands before the crossing, the other one behind it
         foreach (int s in new[] { -1, 1 })
         {
             float t = c + s * PostAt, k = Roads.Slope(false, 0, t);
             Vector2 mid = At_(false, 0, t), way = new Vector2(k, 1).normalized, right = new Vector2(way.y, -way.x);
-            Pole(on, Roads.Aside(mid, right * s, .62f), way * s);
+            Pole(on, Roads.Aside(mid, right * s, .62f), way * s, of, 0);
         }
         Put(Painted(false, 0, c, 0), 2, 0, 0, on, "paint");
     }
@@ -121,6 +77,7 @@ public partial class Tarmac
     {
         if (signals == null || signals.Length < 12) return;
         Vector2 mid = Roads.Cross(a, b);
+        var of = Stands(false, a, b, on.gameObject);
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
         {
             int line = east ? b : a;
@@ -130,7 +87,7 @@ public partial class Tarmac
             {
                 float t = c + e * PostAt, k = Roads.Slope(east, line, t);
                 Vector2 m = At_(east, line, t), up = (east ? new Vector2(1, k) : new Vector2(k, 1)).normalized, right = new Vector2(up.y, -up.x);
-                Pole(on, Roads.Aside(m, right * e, .62f), up * e, east ? 2 : 1);
+                Pole(on, Roads.Aside(m, right * e, .62f), up * e, of, east ? 1 : 0);
             }
             foreach (int e in new[] { -1, 1 }) Put(Blisters(east, line, c, e), 3, a, b, on, "blisters", pave);
         }

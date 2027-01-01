@@ -149,6 +149,7 @@ public partial class Hud : MonoBehaviour
             if (t.phase == TouchPhase.Began)
             {
                 string verb = Under(t.position);
+                if (verb == null && tapAt is Vector2 box && Vector2.Distance(t.position, box) < 44 * point) verb = "triangle";
                 if (verb != null && !down.Contains(verb)) { down.Add(verb); pressed.Add(verb); }
                 else if (t.position.x < Screen.width * Split && stickId < 0) { verb = "walk"; stickId = t.fingerId; origin = t.position; }
                 else if (lookId < 0) { verb = "look"; lookId = t.fingerId; }
@@ -287,6 +288,7 @@ public partial class Hud : MonoBehaviour
     }
 
     // over the box his button is for, what it does; and the way to the place, kept inside the screen
+    Vector2? tapAt;
     void Places(Frame f)
     {
         var lens = player.cam.GetComponent<Camera>();
@@ -299,6 +301,10 @@ public partial class Hud : MonoBehaviour
             return v.z > 0;
         }
         string does = b.Hint(out var over) ?? player.CarHint(out over) ?? player.TigerHint(out over) ?? player.FitHint(out over);
+        // (the button of the lights may be tapped itself)
+        string push = does == null ? player.PushHint(out over) : null;
+        does ??= push;
+        tapAt = push != null && On(over - Vector3.up * .3f, out float tx, out float ty) ? new Vector2(tx * Screen.width, (1 - ty) * Screen.height) : (Vector2?)null;
         if (does != null && On(over, out float bx, out float by))
         {
             m.Pane(bx * f.w * f.css, by * f.h * f.css, 1, 1, k);

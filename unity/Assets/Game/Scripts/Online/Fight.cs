@@ -4,7 +4,7 @@ using UnityEngine;
 // line. How much is left of a player only his own phone says: it takes what it is told, within bounds, and tells the others.
 public partial class Online
 {
-    public const int Shoots = 7, Hurts = 8, Falls = 9;
+    public const int Shoots = 7, Hurts = 8, Falls = 9, Pushes = 10;
     readonly Wire said = new Wire(64);
     // what is sent, for checks
     [System.NonSerialized] public System.Action<Wire> also;
@@ -85,6 +85,13 @@ public partial class Online
     // by: whose work it was
     public void Fell(int by) { said.Clear(); said.Byte(2); said.Byte(Falls); said.Short(by); Send(); Tell(by, Me); }
 
+    // he has pushed the button of some traffic lights: how long until the green man
+    public void Pushed(bool shop, int a, int b, float wait)
+    {
+        said.Clear(); said.Byte(2); said.Byte(Pushes); said.Byte(shop ? 1 : 0); said.Short(a); said.Short(b); said.Short(Mathf.RoundToInt(wait * 100));
+        Send();
+    }
+
     public string NameOf(int id) => id == Me ? "You" : others.TryGetValue(id, out var o) ? o.name : "Somebody";
     // the last thing that happened between players, for the screen
     public string News { get; private set; }
@@ -93,6 +100,12 @@ public partial class Online
 
     void Fought(int who, int kind)
     {
+        if (kind == Pushes)
+        {
+            bool shop = wire.Byte() != 0; int a = wire.Short(), b = wire.Short(); float wait = wire.Short() / 100f;
+            if (!wire.Broken && Tarmac.Main && wait > 0 && wait < 120) Tarmac.Main.Heard(shop, a, b, wait, Tarmac.Clock);
+            return;
+        }
         if (!others.TryGetValue(who, out var o)) return;
         if (kind == Shoots)
         {

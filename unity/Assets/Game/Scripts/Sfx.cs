@@ -196,6 +196,21 @@ public static class Sfx
     public static void Falls(Vector3 at, float k = 1) { Warm(); Play(fell, k * Fall(Away(at), 18), .07f); }
     public static void Whirls() { Warm(); Play(whirl, .8f, .05f); }
 
+    // the button of the traffic lights, and their quick beeps while the green man burns
+    static AudioClip click, beep;
+    static void Lights_()
+    {
+        if (click) return;
+        var d = Room(.09f);
+        Burst(d, 0, .018f, .7f, Pass.Band, 2600); Burst(d, .045f, .015f, .45f, Pass.Band, 1900);
+        click = Clip("click", d, .7f * Master);
+        d = Room(.12f);
+        for (int i = 0; i < d.Length; i++) { float t = i / (float)Rate, k = Mathf.Min(1, Mathf.Min(t, .11f - t) / .004f); if (k > 0) d[i] = Mathf.Sin(6.2831853f * 2900 * t) * k; }
+        beep = Clip("beep", d, .22f * Master);
+    }
+    public static void Click(Vector3 at) { Warm(); Lights_(); Play(click, Fall(Away(at), 4), .03f); }
+    public static void Beep(Vector3 at) { Warm(); Lights_(); float d = Away(at); if (d < 45) Play(beep, Fall(d, 5), 0); }
+
     public static void Warm()
     {
         if (speakers != null && speakers[0]) return;

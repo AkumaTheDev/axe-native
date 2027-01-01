@@ -242,5 +242,29 @@ public class Body : MonoBehaviour
         if (bare && load == null) arms.Clear(moves.Guard);
         if (load != null) arms.Press(load, moves.Yaw, moves.OnBox, feet.Drop);
         wear.Reaches(arms.Hands, dt);
+        Points(dt);
+    }
+
+    // his left forefinger on something: where its tip is to be
+    [System.NonSerialized] public Vector3? finger;
+    Vector3 fingerAt;
+    float fingers;
+    Hands.Hold pointing;
+    // how far the tip is from it, for checks
+    public float FingerOff { get; private set; }
+    void Points(float dt)
+    {
+        if (finger is Vector3 f) fingerAt = fingers <= 0 ? f : Vector3.Lerp(fingerAt, f, Ik.Ease(.03f, dt));
+        fingers = Mathf.MoveTowards(fingers, finger != null ? 1 : 0, dt / .26f);
+        if (fingers <= 0) return;
+        var h = arms.Hands;
+        float k = Ik.Smooth(fingers);
+        if (pointing == null) { pointing = h.Fist(0); for (int i = 0; i < 3; i++) pointing.fingers[i] = h.Straight(0, i); }
+        Vector3 from = h.Shoulder(0).position, way = (fingerAt - from).normalized;
+        h.Close(0, pointing, k);
+        h.Reach(0, fingerAt - way * .1f, h.Turned(0, way, Vector3.up), Vector3.down * .9f - transform.right * .4f, k);
+        // (the last bone ends a centimetre and a half before the tip)
+        for (int i = 0; i < 3 && k > .99f; i++) h.Nudge(0, fingerAt - way * .015f - h.Finger(0, 2).position);
+        FingerOff = Vector3.Distance(h.Finger(0, 2).position, fingerAt - way * .015f);
     }
 }

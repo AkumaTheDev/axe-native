@@ -80,6 +80,16 @@ static partial class Build
         void Told_(Action<Wire> rest, int kind) { w_.Clear(); w_.Byte(2); w_.Short(9); w_.Byte(kind); rest(w_); var b = new byte[w_.n]; Buffer.BlockCopy(w_.b, 0, b, 0, w_.n); on.Hear(new Line.Said { b = b }); }
         void Hurts_(int whom, int much, int limb = 0) => Told_(w => { w.Short(whom); w.Byte(much); w.Byte(1); w.Near(Vector3.up * .2f); w.Part(0, 1); w.Part(0, 1); w.Part(-1, 1); w.Byte(limb); }, Online.Hurts);
         Need(who.Health == Player.Whole, $"he starts with {who.Health}");
+        // the other one pushes the button of some lights: what is sent is what is understood
+        {
+            var tar = World.Main.tarmac; heard.Clear();
+            on.Pushed(false, 7, -4, 12.34f);
+            var lit = tar.SpotOf(false, 7, -4); lit.man = lit.before = lit.asked = -1e9;
+            byte[] said_ = heard.Last();
+            Told_(w => { for (int i = 2; i < said_.Length; i++) w.Byte(said_[i]); }, Online.Pushes);
+            double wait = lit.man - Tarmac.Clock;
+            Need(said_[1] == Online.Pushes && wait > -1 && wait < 26, $"told of a push, the lights of the crossroads change in {wait:0.0} s");
+        }
         Hurts_(on.Me + 77, 18);
         Need(who.Health == Player.Whole, "what hits another one hurts him");
         // one round: he reels and comes up again

@@ -137,7 +137,7 @@ public partial class Online : MonoBehaviour
     {
         wire.Read(b, 1, b.Length - 1);
         int who = wire.UShort(), kind = wire.Byte();
-        if (kind is Shoots or Hurts or Falls) { Fought(who, kind); return; }
+        if (kind is Shoots or Hurts or Falls or Pushes) { Fought(who, kind); return; }
         if (kind == Bomb)
         {
             Vector3 at = wire.Place(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
