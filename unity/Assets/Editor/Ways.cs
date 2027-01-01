@@ -14,6 +14,27 @@ public static partial class Build
     }
     static Vector3 WayAt(float z) { float k = Roads.Slope(false, 0, z); return new Vector3(k, 0, 1).normalized; }
 
+    // puts the car on open soil beside the road, all four wheels on it, and tells where; zero when there is no such place. Each spot is filled before
+    // it is judged: what was not put up yet could not be seen, and since the yard stands where this was always tried, the car came to stand on other things
+    static Vector3 Soil(Vector3 home)
+    {
+        for (int pass = 0; pass < 2; pass++)
+            for (float z = home.z - 40; z > home.z - 130; z -= 3)
+                foreach (float side in new[] { 11f, -11f, 14f, -14f })
+                {
+                    Vector3 p = Beside(z, side, 0), way = WayAt(z);
+                    if (Roads.Edge(p.x, p.z) < 3 || Land.Way(p.x, p.z) || !Tiger.Open(p)) continue;
+                    World.Main.Fill(p, him.moves);
+                    // (first only where the whole car has room, before it and behind it)
+                    if (!Tiger.Open(p) || !Tiger.Open(p + way * 3) || pass == 0 && !(Tiger.Open(p - way * 3) && Tiger.Open(p + way * 5.5f))) continue;
+                    car_.Place(p, Quaternion.LookRotation(way).eulerAngles.y); car_.motor.Start(true);
+                    Roll(60);
+                    if (car_.tyres.All(y => y.Grounded && !Tarmac.Is(y.hit.collider) && Named.Ground(y.hit.collider) && y.load > 500)) return p;
+                    Debug.Log($"AXE road: no good soil at {p}: " + string.Join(", ", car_.tyres.Select(y => (y.Grounded ? y.hit.collider.name : "in the air") + $" {y.load:0}")));
+                }
+        return Vector3.zero;
+    }
+
     static void Ways()
     {
         if (!Ready()) return;
@@ -169,15 +190,10 @@ public static partial class Build
         CarShot("52-skid", 1.6f, 2.6f, -7.5f, 0, -.2f, 0, 60, 1600, 900);
 
         // and in the forest wheels that spin throw soil
-        Vector3 soilAt = Vector3.zero;
-        for (float z = home.z - 40; z > home.z - 95 && soilAt == Vector3.zero; z -= 3)
-            foreach (float side in new[] { 11f, -11f, 14f, -14f }) { Vector3 p = Beside(z, side, 0); if (Roads.Edge(p.x, p.z) > 3 && Tiger.Open(p) && Tiger.Open(p + WayAt(z) * 3)) { soilAt = p; break; } }
+        Vector3 soilAt = Soil(home);
         Need(soilAt != Vector3.zero, "no soil to spin on");
         if (soilAt != Vector3.zero)
         {
-            World.Main.Fill(soilAt, him.moves);
-            car_.Place(soilAt, Quaternion.LookRotation(WayAt(soilAt.z)).eulerAngles.y); car_.motor.Start(true);
-            Roll(60);
             had = t.Thrown;
             Roll(38, 1, .7f);
             Debug.Log($"AXE road: spinning wheels throw {t.Thrown - had} clods at {soilAt}, the car at {car_.At}, {car_.Speed:0.0} m/s, its ground {Land.H(car_.At.x, car_.At.z):0.00}; wheels: " + string.Join(", ", car_.tyres.Select(y => $"{(y.Grounded ? y.hit.collider.name + (Tarmac.Is(y.hit.collider) ? " tarmac" : Named.Ground(y.hit.collider) ? " soil" : " neither") : "in the air")} load {y.load:0} spin {y.spin:0.0} slides {y.Slides:0.00}")));
