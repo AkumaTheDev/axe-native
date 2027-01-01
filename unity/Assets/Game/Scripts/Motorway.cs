@@ -96,14 +96,14 @@ public static class Motorway
     public static float H(float x, float z, float h)
     {
         if (!On(x, z, out float off, out float along)) return h;
-        float a = Mathf.Abs(off), level = Level(along), road = h;
+        float a = Mathf.Abs(off), level = Level(along);
         if (a < Half + Verge + 60) h = Cut(h, level - Mathf.Clamp(a - Inner, 0, Half - Inner) * Fall, a - Half - Verge, Bank);
         if (a > Half + .2f && Slips(off, along, out int b, out int side, out _, out float s, out float e) && s > Roads.Half + Roads.Verge)
         {
             float half = HalfOf(s) + 1, y = HeightOf(s, FootOf(b, side).z, along), d = Mathf.Abs(e) - half;
             // near the road above it lies as that road's own edge does
             float w = Ease((s - Roads.Half - Roads.Verge) / 9);
-            if (d < 40) h = Mathf.Lerp(road, Cut(h, y, d, .7f), w);
+            if (d < 40) h = Mathf.Lerp(h, Cut(h, y, d, .7f), w);
         }
         return h;
     }

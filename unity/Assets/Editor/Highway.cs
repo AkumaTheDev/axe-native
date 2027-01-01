@@ -61,13 +61,54 @@ public static partial class Build
         Shot("70-m1-under", On(x.at.y - 14, north, 1.7f), On(x.at.y + 6, 0, 4.5f), 60, 1400, 900);
         Shot("70-m1-barrier", On(x.at.y - 46, -3.4f, 1.3f), On(x.at.y - 40, 0, .5f), 46, 1400, 800);
 
+        // what it costs to draw from the middle lane: how many things, how many triangles, each as it is at its distance
+        {
+            Vector3 from = On(x.at.y - 110, north, 1.6f), ahead = (On(x.at.y - 60, north, 1.6f) - from).normalized;
+            int things = 0; long three = 0;
+            foreach (var g in tar.GetComponentsInChildren<LODGroup>())
+            {
+                Vector3 to = g.transform.TransformPoint(g.localReferencePoint) - from;
+                float big = g.size * g.transform.lossyScale.y / (2 * Mathf.Max(1, to.magnitude) * Mathf.Tan(30 * Mathf.Deg2Rad));
+                if (Vector3.Dot(to, ahead) < -g.size) continue;
+                foreach (var l in g.GetLODs()) if (big >= l.screenRelativeTransitionHeight) { foreach (var r in l.renderers) { things++; three += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3; } break; }
+            }
+            Debug.Log($"AXE motorway: from its middle lane {things} things with {three / 1000}k triangles stand about");
+            Need(three < 150000 && things < 220, $"the motorway is {things} things with {three / 1000}k triangles to draw");
+        }
+        // what stands over the lanes before an exit, looked at by those who drive there, and the exit itself, both ways
+        foreach (int s in new[] { -1, 1 })
+        {
+            float t = Motorway.Cross(s).at.y + s * 20, d = -s;
+            World.Main.Fill(On(t - d * 30, s * (Motorway.Lanes + 1.5f * Motorway.Lane), 0), him.moves);
+            tar.Lay(On(t - d * 30, 0, 0), true);
+            string n = s < 0 ? "north" : "south";
+            Shot("73-gantry-" + n, On(t - d * 34, s * (Motorway.Lanes + 1.5f * Motorway.Lane), 2.2f), On(t, s * (Motorway.Lanes + 1.8f * Motorway.Lane), 7.5f), 54, 1600, 900);
+            Shot("73-gantry-near-" + n, On(t - d * 15, s * (Motorway.Lanes + 1.9f * Motorway.Lane), 3), On(t, s * (Motorway.Lanes + 2.1f * Motorway.Lane), 10), 56, 1600, 900);
+            var gantry = tar.GetComponentsInChildren<LODGroup>().Where(g => g.name == "Gantry").OrderBy(g => Mathf.Abs(g.transform.position.z - t)).First();
+            var lanes = tar.GetComponentsInChildren<LODGroup>().Where(g => g.name == "Lane" && (g.transform.position - gantry.transform.position).magnitude < 20).ToArray();
+            Need(Mathf.Abs(gantry.transform.position.z - t) < 2 && lanes.Length == 4, $"at the exit to the {n} there are {lanes.Length} signals over the lanes");
+            foreach (var l in lanes) Need(l.transform.forward.z * -d > .9f && (l.transform.position.z - gantry.transform.position.z) * -d > .8f, $"a signal hangs behind its gantry or looks the wrong way ({n})");
+            float e = Motorway.Cross(0).at.y - d * (Motorway.Long - 40);
+            tar.Lay(On(e, 0, 0), true);
+            Shot("74-exit-" + n, On(e - d * 70, s * (Motorway.Outer - 2), 3.4f), On(e, s * (Motorway.Outer + 3), 0), 54, 1600, 900);
+            Shot("74-exit-high-" + n, On(e - d * 50, s * (Motorway.Outer - 8), 22), On(e + d * 20, s * (Motorway.Outer + 5), 0), 58, 1600, 900);
+            float f = Motorway.FootOf(0, s).y;
+            tar.Lay(On(f, 0, 0), true);
+            Shot("75-slip-top-" + n, On(f - d * 62, s * 40, 9), On(f - d * 8, s * 40, 0), 60, 1600, 900);
+            Shot("75-bank-" + n, On(f - d * 50, s * (Motorway.Half - 6), 3), On(f, s * (Motorway.Half + 10), 4), 60, 1600, 900);
+        }
+        World.Main.Fill(On(x.at.y - 60, north, 0), him.moves);
+        tar.Lay(On(x.at.y - 60, north, 0), true);
+        Physics.SyncTransforms();
+
         // over the bridge on foot, from bank to bank, never through it
         {
             float a = x.at.x - 34;
             Vector3 p = new Vector3(a, Land.Bare(a, Roads.Z(near, a), true), Roads.Z(near, a));
             World.Main.Fill(p, him.moves);
-            tar.Bridges(him.moves);
             him.moves.Place(p, 90); face = 90;
+            tar.Bridges(him.moves);
+            him.moves.Place(p, 90);
             float low = 99; int steps = 0;
             for (; steps < 2200 && him.moves.At.x < x.at.x + 30; steps++)
             {
@@ -82,6 +123,8 @@ public static partial class Build
             Need(him.moves.At.x >= x.at.x + 30 && low > -.1f, $"he does not get over the bridge ({him.moves.At.x - x.at.x:0.0} m, lowest {low:0.00})");
             // and below it he stands on the motorway
             Vector3 u = On(x.at.y, north, 0);
+            him.moves.Place(u, 0);
+            tar.Bridges(him.moves);
             him.moves.Place(u, 0);
             face = 0;
             Play(40, 0, false, false, false, _ => tar.Bridges(him.moves));

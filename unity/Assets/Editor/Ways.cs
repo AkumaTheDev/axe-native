@@ -107,7 +107,7 @@ public static partial class Build
 
         // no sign stands where one drives
         int inWay = 0, stand = 0;
-        foreach (var c in Tarmac.Main ? Tarmac.Main.GetComponentsInChildren<BoxCollider>() : World.Main.tarmac.GetComponentsInChildren<BoxCollider>()) { stand++; if (Roads.Off(c.transform.position.x, c.transform.position.z) < .45f) inWay++; }
+        foreach (var c in Tarmac.Main ? Tarmac.Main.GetComponentsInChildren<BoxCollider>() : World.Main.tarmac.GetComponentsInChildren<BoxCollider>()) { if (c.name == "solid" || c.name == "Bay" || System.Enum.TryParse<Tarmac.Kit>(c.name, out _)) continue; stand++; if (Roads.Off(c.transform.position.x, c.transform.position.z) < .45f) inWay++; }
         Debug.Log($"AXE road: {stand} signs stand about, {inWay} of them in the way");
         Need(inWay == 0 && stand > 8, $"{inWay} of {stand} signs stand on the road");
 

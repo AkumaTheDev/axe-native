@@ -131,9 +131,11 @@ Shader "Axe/Road"
                 float2 bit = float2(floor(ml) + (u < 0 ? 7 : 0), floor((v + floor(ml) * 17.3) / 60));
                 c *= 1 + mway * on_ * (.22 * frac(sin(dot(bit, float2(12.9898, 78.233)) * .37) * 4375.85) - .16);
                 c = lerp(c, half3(.008, .008, .008), mway * .7 * (Stripe(a - 8.67, .05, eu) + Stripe(a - 13.54, .05, eu) + Stripe(a - 18.47, .05, eu)));
-                c *= 1 + mway * step(3, ml) * .28;
+                // (a motorway is laid with a darker, closer stone)
+                c *= half3(1, 1, 1) - (mway * .40 + slip * .30) * half3(.94, 1, 1.03);
+                c *= 1 + mway * step(3, ml) * .24;
                 half grit = mway * (smoothstep(21.2, 22.5, a + far.y * 1.3) + smoothstep(1.3, .5, a - far.y * .9));
-                c = lerp(c, half3(.085, .068, .046) * (.5 + d.g), grit * .8);
+                c = lerp(c, half3(.070, .062, .050) * (.5 + d.g), grit * .55);
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
                 bump *= 1 - .35 * go;
