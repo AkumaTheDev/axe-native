@@ -25,7 +25,10 @@ public partial class Car : MonoBehaviour
     public const float Mass = 2370, Round = .3522f * Big, Up = .085f * Big, Down = .10f * Big;
     // springs by how often the car would nod on them in a second
     const float Nods = 1.75f, Damp = .30f, Rebound = .48f, Roll = 5500, Lock = 38, Ahead = .40f;
-    const float Brakes = 13000, Hand = 5200, Drag = .92f;
+    const float Brakes = 20500, Hand = 5200, Drag = .92f;
+    // the world is a third larger than life and the clock shows life's speed: to stop as the real one does from what the clock shows, its tyres
+    // hold this much more while it brakes
+    const float Bites = Big * 1.1f;
 
     public Motor motor { get; private set; }
     public Tyre[] tyres { get; private set; }
@@ -175,10 +178,11 @@ public partial class Car : MonoBehaviour
             // the pair on an axle helps the one that still grips
             float turn = drive * t.share - Mathf.Clamp((i < 2 ? apart : behind) * (t.left ? 90 : -90), -700, 700);
             float mu = t.Grounded ? Grips(t.hit.collider) : 1, stop = Brake * Brakes * (i < 2 ? .31f : .19f);
+            if (!motor.Back) mu *= Mathf.Lerp(1, Bites, Brake);
             // rolling, a wheel is never braked harder than its rubber can hold, so it does not lock and still steers
             if (fast > 3 && t.Grounded) stop = Mathf.Min(stop, Mathf.Max(.02f, mu * t.load * Round * (Mathf.Abs(t.spin * Round) < Mathf.Abs(ahead) * .8f ? .5f : 1.0f)));
             if (HandOn && i > 1) stop += Hand * .5f;
-            if (holds) stop += Brakes * .2f;
+            if (holds) stop += 2600;
             Vector3 at = t.Grounded ? t.hit.point : transform.TransformPoint(t.at), way = Quaternion.AngleAxis(t.turn, up) * transform.forward;
             Vector3 there = body.GetPointVelocity(at);
             if (t.Grounded && t.hit.rigidbody) there -= t.hit.rigidbody.GetPointVelocity(at);
