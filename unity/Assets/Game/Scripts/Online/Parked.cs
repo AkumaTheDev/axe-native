@@ -100,7 +100,7 @@ public partial class Online
         Vector3 from = c.At;
         for (int k = 1; k <= 24; k++)
         {
-            float z = from.z + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 6.6f, s = Roads.Slope(false, 0, z), n = 1 / Mathf.Sqrt(1 + s * s);
+            float z = from.z + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 7.6f, s = Roads.Slope(false, 0, z), n = 1 / Mathf.Sqrt(1 + s * s);
             Vector3 way = new Vector3(s * n, 0, n), at = new Vector3(Roads.X(0, z), 0, z) + new Vector3(-way.z, 0, way.x) * 1.75f;
             if (Mathf.Abs(z - Roads.Crossing) < 8 || Roads.Round(at.x, at.z, out _) < Roads.Ring + 14) continue;
             at.y = Land.H(at.x, at.z);

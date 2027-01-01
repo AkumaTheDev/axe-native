@@ -106,7 +106,8 @@ static partial class Build
         Need(!on.carLike || two.car && two.car.Open(Car.Part.DriverDoor) && Car.Main != two.car, "the other one's car does not stand as he says");
         Shot("95-others", here + new Vector3(.5f, 2.2f, -5.5f), here + new Vector3(.5f, .6f, 3), 58, 1500, 800);
         on.Show(now + 20, 1 / 60f);
-        Need(!o.g.Shown && !o.cat.gameObject.activeSelf, "who is heard of no more is still there");
+        // (the tiger he had got off stays where he left it: Garage.cs)
+        Need(!o.g.Shown && o.cat.gameObject.activeSelf, "who is heard of no more is still there, or what he left standing is not");
         foreach (var x in new[] { o, two }) { UnityEngine.Object.DestroyImmediate(x.g.gameObject); if (x.car) UnityEngine.Object.DestroyImmediate(x.car.gameObject); if (x.cat) UnityEngine.Object.DestroyImmediate(x.cat.gameObject); }
         on.others.Clear();
         UnityEngine.Object.DestroyImmediate(sender.gameObject);
