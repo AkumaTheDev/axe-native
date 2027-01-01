@@ -146,7 +146,7 @@ public class Online : MonoBehaviour
             int of = wire.UShort();
             Vector3 at = wire.Near(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
             Car from = of == Me ? player.car : others.TryGetValue(of, out var h) ? h.car : null;
-            if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going);
+            if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going, true);
         }
         if (kind is Door or Window)
         {

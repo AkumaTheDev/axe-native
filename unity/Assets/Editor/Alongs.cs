@@ -80,6 +80,13 @@ static partial class Build
             for (int i = 0; i < 30; i++) { Step(); off = Mathf.Max(off, Vector3.Distance(sits, o.car.transform.InverseTransformPoint(him.Pose_.Hips))); }
             t.on -= t.onSpeed * .5f; t.onSpeed = Vector3.zero; Step();
             Need(off < .01f && Vector3.Distance(him.CarryGoing, Vector3.zero) < .01f, $"driving, seat {place} slides {off * 1000:0} mm under him");
+            // and the others see him on that seat
+            var told = new Told(); Teller.Take(him, who, told);
+            var seen = UnityEngine.Object.Instantiate(on.guestLike); seen.gameObject.SetActive(true); seen.Setup(him); seen.now.Between(told, told, 0, 1);
+            seen.Stand(Fixed, o.car.transform);
+            float aside = Vector3.Distance(seen.Bone(0).position, him.Pose_.Hips) + Vector3.Distance(seen.Head, Ik.Find(him.model, "head").position);
+            Need(aside < .02f, $"others see him {aside * 1000:0} mm off seat {place}");
+            UnityEngine.Object.DestroyImmediate(seen.gameObject);
             // the window goes down, and a grenade goes out through it while the car drives
             int win = (int)part;
             who.Pane(1);

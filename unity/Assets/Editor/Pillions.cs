@@ -80,13 +80,15 @@ static partial class Build
         Stand(mid.x - 1.2f, mid.z, yaw);
         him.Mount(own, -1); him.hop = 1;
         him.look = way;
-        var t = new Told();
+        var t = new Told(); float first = 9;
         void Front(float speed, float phase, float dt)
         {
+            own.gameObject.SetActive(true);
             own.Follow(Like(speed, phase), true, dt);
             him.Mount(own, -1); him.hop = 1;
             him.transform.SetPositionAndRotation(mid, Quaternion.Euler(0, yaw, 0));
             him.Pose(dt);
+            first = Mathf.Min(first, him.Pose_.Hips.y - own.Touch("seat", out _).y);
             Teller.Take(him, who, t);
             t.has |= Told.Has.Tiger;
             own.Tell(t);
@@ -149,10 +151,14 @@ static partial class Build
                 }
             See("98-both-hands", new Vector3(-1.5f, 2.0f, .7f), new Vector3(0, 1.75f, .1f), 40);
             See("98-both-above", new Vector3(0, 4.2f, -1.2f), new Vector3(0, 1.5f, 0), 34);
-            Debug.Log($"AXE both: his hands are at most {worst * 1000:0} mm short of the front one's waist ({when}), their heads at least {heads * 100:0} cm apart, his hips {sunk * 1000:0} mm over the hide");
+            Debug.Log($"AXE both: his hands are at most {worst * 1000:0} mm short of the front one's waist ({when}), their heads at least {heads * 100:0} cm apart, his hips {sunk * 1000:0} mm over the hide, the front one's {first * 1000:0}");
             Need(worst < .02f, $"his hands miss the front one's waist by {worst * 1000:0} mm ({when})");
-            Need(sunk > .02f, $"he sits {sunk * 1000:0} mm over the hide");
+            Need(sunk > first - .02f, $"he sits {sunk * 1000:0} mm over the hide, the front one {first * 1000:0}");
+            Need(heads > .3f, $"their heads are only {heads * 100:0} cm apart");
+            Front(0, 0, .05f);
+            him.Mount(null, -1); own.gameObject.SetActive(false);
             Ghosts(.02f);
+            him.Mount(o.cat, -1, o.g); him.hop = 1; who.Goes_Along(); him.Pose(.05f);
             // what the others are told of him, and where they see him
             var told = new Told(); Teller.Take(him, who, told);
             o.cat.transform.position += way * 3; o.cat.Follow(Shifted(t, way * 3), true, .02f);

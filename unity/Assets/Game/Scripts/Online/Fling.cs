@@ -56,9 +56,13 @@ public partial class Player
         // in the car's own directions: so far to the side and so little down that it goes through the opening and not through the door
         Vector3 way = (Quaternion.Inverse(ride.frame.rotation) * to).normalized;
         way.y = Mathf.Max(way.y, -.12f);
+        Vector3 hand = ride.frame.InverseTransformPoint(at);
         const float Least = .55f;
         float off = way.x * s;
         if (off < Least) { Vector3 rest = new Vector3(0, way.y, way.z); way = new Vector3(s * Least, 0, 0) + rest.normalized * Mathf.Min(rest.magnitude, Mathf.Sqrt(1 - Least * Least)); }
+        way = way.normalized;
+        // where it passes the side of the car it is over the sill
+        way.y = Mathf.Max(way.y, (.66f - hand.y) / Mathf.Max(.05f, .8f - Mathf.Abs(hand.x)) * Mathf.Abs(way.x) - .12f);
         bombs.Sling(at, way.normalized, ride, hostId);
     }
 }

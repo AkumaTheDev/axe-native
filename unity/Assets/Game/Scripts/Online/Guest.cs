@@ -55,14 +55,16 @@ public class Guest : MonoBehaviour
     {
         Told t = now;
         Quaternion turn = Quaternion.Euler(0, t.yaw, 0);
-        transform.SetPositionAndRotation(t.place, turn);
+        Quaternion stands = turn;
         bool rides = (t.has & Told.Has.Rides) != 0 && carrier;
         Vector3 from = rides ? on_ ?? carrier.position : t.place;
         if (rides) turn = carrier.rotation;
-        bones[0].SetPositionAndRotation(from + turn * t.hips, turn * t.turn[0]);
+        Vector3 mid = from + turn * t.hips;
+        // (before the bones: they hang on it)
+        transform.SetPositionAndRotation(rides ? mid - Vector3.up * .6f : t.place, stands);
+        bones[0].SetPositionAndRotation(mid, turn * t.turn[0]);
         for (int i = 1; i < bones.Length; i++) bones[i].localRotation = t.turn[i];
         for (int k = 0; k < 30; k++) fingers[k].localRotation = Quaternion.Slerp(straight[k], fist[k], t.fingers[k / 15 * Told.Parts + Hands.PartOf(k % 15)]);
-        if (rides) transform.position = bones[0].position - Vector3.up * .6f;
 
         bool on = axe.gameObject.activeSelf;
         if (on != (t.item == 1)) axe.gameObject.SetActive(!on);

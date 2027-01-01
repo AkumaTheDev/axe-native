@@ -154,7 +154,7 @@ public partial class Wear
                 float lift = Ik.Smooth(Mathf.Clamp01(flung / .24f)) * (1 - Ik.Smooth(Mathf.Clamp01((flung - .6f) / .3f)));
                 float goes = Ik.Smooth(Mathf.Clamp01((flung - .24f) / .18f)) * (1 - Ik.Smooth(Mathf.Clamp01((flung - .46f) / .18f)));
                 float long_ = hands.ArmLength(i);
-                Vector3 back = c * new Vector3(s * .62f, .66f, -.42f).normalized * (long_ * .8f), ahead = (car.frame.TransformPoint(flingTo) + c * Vector3.up * .08f - arm[i].position).normalized * (long_ * .97f);
+                Vector3 back = c * new Vector3(s * .62f, .66f, -.42f).normalized * (long_ * .8f), ahead = (car.frame.TransformPoint(flingTo + Vector3.up * .26f) - arm[i].position).normalized * (long_ * .97f);
                 Vector3 to = arm[i].position + Vector3.Slerp(back, ahead, goes);
                 wrist = Vector3.Lerp(wrist, to, lift);
                 Vector3 points = c * Vector3.Lerp(new Vector3(s * .25f, 1, -.2f), new Vector3(s, .25f, .1f), goes).normalized;

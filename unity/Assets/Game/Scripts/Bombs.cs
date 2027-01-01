@@ -12,7 +12,7 @@ public class Bombs : MonoBehaviour
     public Material plasma;
     public Mesh ball;
     public ParticleSystem sparks;
-    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck, theirs; public float age, left; }
+    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck, theirs; public float age, left, clear; }
     class Wave { public Transform t; public Renderer r; public Light light; public float age; }
     readonly List<Bomb> alive = new List<Bomb>();
     readonly List<Wave> waves = new List<Wave>();
@@ -80,12 +80,14 @@ public class Bombs : MonoBehaviour
         said.Clear(); said.Byte(2); said.Byte(Online.Slung); said.Short(whose); said.Near(from.frame.InverseTransformPoint(at));
         for (int i = 0; i < 3; i++) said.Part(own[i], 120);
         if (Online.Main) Online.Main.Event(said);
+        held.clear = Inside;
         Let(from.frame.rotation * own + from.Going, false);
     }
     // somebody else's: it flies here as it does there
-    public void Comes(Vector3 at, Vector3 vel)
+    const float Inside = .07f;
+    public void Comes(Vector3 at, Vector3 vel, bool car = false)
     {
-        var b = new Bomb { vel = vel, theirs = true };
+        var b = new Bomb { vel = vel, theirs = true, clear = car ? Inside : 0 };
         b.t = Ball("Bomb", out b.r, out b.light, 1.6f);
         b.t.position = at;
         alive.Add(b);
@@ -127,7 +129,8 @@ public class Bombs : MonoBehaviour
             {
                 Vector3 step = b.vel * dt - Vector3.up * (.5f * Gravity * dt * dt);
                 float len = step.magnitude;
-                if (len > 1e-6f && Glass.Ray(b.t.position, step / len, len + Size, out var h))
+                // (out of a car: first it only has to get out)
+                if ((b.clear -= dt) <= 0 && len > 1e-6f && Glass.Ray(b.t.position, step / len, len + Size, out var h))
                 {
                     b.t.position += step / len * Mathf.Max(0, h.distance - Size);
                     b.stuck = true;

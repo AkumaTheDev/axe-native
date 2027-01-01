@@ -19,7 +19,7 @@ public partial class Player
 
     // places beside it, in the car's own metres: where he pulls the handle, clear of the door as it swings, and where he starts getting in
     static readonly Vector3 PullsAt_ = new Vector3(-1.19f, 0, -.34f), Clear_ = new Vector3(-1.34f, 0, -.66f), StepsAt_ = new Vector3(-1.32f, 0, -.06f);
-    static readonly Vector3 PullsBack = new Vector3(-1.19f, 0, -1.245f), ClearBack = new Vector3(-1.34f, 0, -1.57f), StepsBack = new Vector3(-1.32f, 0, -1.06f);
+    static readonly Vector3 PullsBack = new Vector3(-1.19f, 0, -1.245f), ClearBack = new Vector3(-1.34f, 0, -1.57f), StepsBack = new Vector3(-1.32f, 0, -1.14f);
     static Vector3 Turned_(int place, Vector3 p) => place % 2 == 1 ? new Vector3(-p.x, p.y, p.z) : p;
     Vector3 PullsAt => Turned_(place, place < 2 ? PullsAt_ : PullsBack);
     Vector3 Clear => Turned_(place, place < 2 ? Clear_ : ClearBack);
