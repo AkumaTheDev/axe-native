@@ -70,6 +70,10 @@ static partial class Build
         Need(hits_ >= 2 && last != null && last[4] == 5 && last[5] == 0, $"{hits_} of {shots_} balls of paint hit him");
 
         // and the other way round: what he is told that others did to him
+        var mode = Physics.simulationMode; Physics.simulationMode = SimulationMode.Script;
+        float High() => Ik.Find(him.model, "head").position.y - H(him.doll.Pelvis.position.x, him.doll.Pelvis.position.z);
+        // the same as the other phones draw it
+        float Seen_() { Teller.Take(him, who, t); o.g.now.Between(t, t, 0, 1); o.g.Stand(Fixed, null); return Vector3.Distance(o.g.Bone(5).position, Ik.Find(him.model, "head").position); }
         Weapon(false); Stand(0, 0, 0); Play(20);
         o.g.Stand(.02f, null);
         var w_ = new Wire(64);
@@ -94,16 +98,22 @@ static partial class Build
         who.Mend(1.2f); Hurts_(on.Me, 18); Need(!him.Down, "one round after a pause brings him down");
         Hurts_(on.Me, 18);
         Need(him.Down && !him.Dead && Mathf.Abs(who.Health - 46) < .01f, $"two rounds at once leave him {(him.Down ? "down" : "up")} with {who.Health}");
-        for (int i = 0; i < 70; i++) { Physics.Simulate(Fixed); him.Step(false); him.Pose(Fixed); }
+        for (int i = 0; i < 70; i++) { him.Step(false); Physics.Simulate(Fixed); him.Pose(Fixed); }
+        Need(High() < .5f, $"down his head is {High():0.00} m over the ground");
         Shot("99-down", him.doll.Pelvis.position + new Vector3(1.5f, 1.2f, 1.3f), him.doll.Pelvis.position, 42, 960, 592);
+        string went = "";
         for (int limb = 0; limb < Online.Limbs.Length; limb++)
         {
             var part = him.doll.parts[Online.Limbs[limb]].body;
             Vector3 was = part.linearVelocity;
             him.Struck(limb, part.worldCenterOfMass + Vector3.up * .05f, Vector3.back);
             Need((part.linearVelocity - was).magnitude > .3f, $"a round in his {Online.Limbs[limb]} moves it by {(part.linearVelocity - was).magnitude:0.0} m/s");
-            for (int i = 0; i < 20; i++) { Physics.Simulate(Fixed); him.Step(false); him.Pose(Fixed); }
+            Vector3 lay_ = part.position; float gone = 0;
+            for (int i = 0; i < 20; i++) { him.Step(false); Physics.Simulate(Fixed); him.Pose(Fixed); gone = Mathf.Max(gone, Vector3.Distance(part.position, lay_)); }
+            went += $" {Online.Limbs[limb]} {gone * 1000:0}";
+            Need(gone > .004f, $"a round in his {Online.Limbs[limb]} moves it only {gone * 1000:0} mm");
         }
+        Debug.Log($"AXE fight: lying, each limb goes this far when it is hit (mm):{went}");
         Hurts_(on.Me, 18, 3); Hurts_(on.Me, 18, 1);
         Need(Mathf.Abs(who.Health - 10) < .01f && !him.Dead, $"lying he has {who.Health} left");
         heard.Clear();
@@ -115,11 +125,19 @@ static partial class Build
         int lay = 0;
         for (int i = 0; i < 1200 && !up; i++)
         {
-            Physics.Simulate(Fixed); up = him.Step(true); him.Pose(Fixed);
+            up = him.Step(true); Physics.Simulate(Fixed); him.Pose(Fixed);
             if (him.Dead) lay++;
+            if (i == 120)
+            {
+                Need(High() < .5f, $"dead his head is {High():0.00} m over the ground");
+                float off2 = Seen_(); Need(off2 < .01f, $"another phone draws him {off2 * 1000:0} mm from where he lies");
+            }
             if (i == 120) Shot("99-dead", him.doll.Pelvis.position + new Vector3(1.6f, 1.5f, 1.4f), him.doll.Pelvis.position, 44, 960, 592);
         }
         Need(lay >= Body.Lies - 2, $"dead he lies only {lay / 60f:0.0} s");
+        Need(up, "he does not get up again");
+        if (up) { him.Stand(out var on2, out float yaw2); him.moves.Place(on2, yaw2); }
+        Play(40); Need(High() > .6f, $"up again his head is {High():0.00} m over the ground");
         who.Up_();
         Need(up && who.Health == Player.Whole, $"up again he has {who.Health}");
         Hurts_(on.Me, 50);
@@ -129,6 +147,7 @@ static partial class Build
         who.Mend(3); Need(Mathf.Abs(who.Health - 70) < .01f, "he mends at once");
         for (int i = 0; i < 80; i++) who.Mend(.1f);
         Need(who.Health == Player.Whole, $"after a quiet while he has only {who.Health}");
+        Physics.simulationMode = mode;
         on.also = null;
         UnityEngine.Object.DestroyImmediate(o.g.gameObject);
         on.others.Clear(); Online.Main = null; Player.Main = null;
