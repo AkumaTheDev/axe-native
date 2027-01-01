@@ -98,6 +98,9 @@ public static partial class Build
         cam.targetTexture = null;
         RenderTexture.active = null;
         UnityEngine.Object.DestroyImmediate(cam.gameObject);
+        // (hundreds of pictures are taken: what each was drawn in goes at once)
+        rt.Release();
+        UnityEngine.Object.DestroyImmediate(rt);
         return tex;
     }
 
@@ -165,7 +168,15 @@ public static partial class Build
         eye.fieldOfView = fov;
         eye.transform.position = from;
         eye.transform.LookAt(at);
-        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), Frozen(() => Photo(w, h)).EncodeToJPG(90));
+        var tex = Frozen(() => Photo(w, h));
+        File.WriteAllBytes(Path.Combine(shots, name + ".jpg"), tex.EncodeToJPG(90));
+        UnityEngine.Object.DestroyImmediate(tex);
+    }
+    // what this program holds of the machine's memory
+    static int Held()
+    {
+        try { foreach (string l in File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS")) return int.Parse(new string(l.Where(char.IsDigit).ToArray())) / 1024; } catch (IOException) { }
+        return 0;
     }
     static Texture2D Frozen(Func<Texture2D> photo)
     {
@@ -188,7 +199,7 @@ public static partial class Build
             skin.enabled = false;
         }
         var tex = photo();
-        foreach (var copy in frozen) UnityEngine.Object.DestroyImmediate(copy);
+        foreach (var copy in frozen) { UnityEngine.Object.DestroyImmediate(copy.GetComponent<MeshFilter>().sharedMesh); UnityEngine.Object.DestroyImmediate(copy); }
         foreach (var skin in skins) skin.enabled = true;
         return tex;
     }
@@ -345,7 +356,9 @@ public static partial class Build
             if (who.car) who.car.gameObject.SetActive(part.Key is "first" or "fine" or "button" or "car" or "sit" or "road" or "boot" or "mway");
             // one that breaks off does not keep the others from being looked at; there is no app then either
             try { part.Value(); } catch (Exception e) { Debug.LogException(e); Need(false, $"part {part.Key} broke off: {e.Message}"); Physics.simulationMode = calm; Player.Main = null; }
-            Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
+            int held = Held();
+            UnityEditor.EditorUtility.UnloadUnusedAssetsImmediate();
+            Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s, {held} MB held, {Held()} after tidying");
         }
         if (who.car) who.car.gameObject.SetActive(true);
         Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");

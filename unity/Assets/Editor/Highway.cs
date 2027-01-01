@@ -107,6 +107,17 @@ public static partial class Build
         }
         World.Main.Fill(On(x.at.y - 60, north, 0), him.moves);
         tar.Lay(On(x.at.y - 60, north, 0), true);
+        // up and down it: what is left behind is given back
+        {
+            int Meshes() => Resources.FindObjectsOfTypeAll<Mesh>().Length;
+            var counts = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 4; i++)
+            {
+                foreach (float z in new[] { x.at.y + 900, x.at.y - 60 }) { World.Main.Fill(On(z, north, 0), him.moves); tar.Lay(On(z, north, 0), true); }
+                counts.Add(Meshes());
+            }
+            Debug.Log("AXE motorway: shapes held after each time there and back: " + string.Join(", ", counts));
+        }
         Physics.SyncTransforms();
 
         // over the bridge on foot, from bank to bank, never through it
