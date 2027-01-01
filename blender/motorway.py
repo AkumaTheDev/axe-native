@@ -8,9 +8,11 @@ from mathutils import Vector,Matrix
 A=sys.argv[sys.argv.index('--')+1:];OUT=A[0];WHAT=A[1] if len(A)>1 else 'look';HERE=os.path.dirname(os.path.abspath(__file__));SRC=HERE+'/../source/roads/';os.makedirs(OUT,exist_ok=True);T0=time.time()
 say=lambda *a:print('MW',round(time.time()-T0,1),*a,flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;PI=math.pi;M=Matrix.Translation;Rot=lambda d,a:Matrix.Rotation(math.radians(d),4,a)
-MATS=['concrete','zinc','paint','black','orange','white','lens','red'];mats={n:bpy.data.materials.new(n) for n in MATS}
+import json
+SIGNS=json.load(open(SRC+'signs.json'))
+MATS=['concrete','zinc','paint','black','orange','white','lens','red','sign','lit','board'];mats={n:bpy.data.materials.new(n) for n in MATS}
 class Shape:
-    def __init__(s,name): s.name=name;s.b=bmesh.new();s.mats=[]
+    def __init__(s,name): s.name=name;s.b=bmesh.new();s.mats=[];s.signs=[]
     def m(s,n):
         if n not in s.mats: s.mats.append(n)
         return s.mats.index(n)
@@ -44,7 +46,13 @@ class Shape:
         # a square tube from a to b
         a,b=Vector(a),Vector(b);d=b-a;X=Matrix.Translation((a+b)/2)@d.to_track_quat('X','Z').to_matrix().to_4x4();s.box(X,(d.length,w,h),n,bev,1)
     def bolt(s,X,r=.016,h=.014): s.turn(X,[(r*1.7,0),(r*1.7,.003),(r,.003),(r,h),(0,h)],'zinc',6)
+    def sign(s,n,x,z,y,what='sign',size=None):
+        # a face of the sheet of signs, looked at from -y, its middle at x,z
+        u0,v0,u1,v1,w,h=SIGNS[n]
+        if size: w=h=size
+        s.signs.append((u0,v0,u1,v1,x-w/2,x+w/2,z-h/2,z+h/2,y,what));return w,h
     def done(s):
+        s.m('zinc');[s.m(q[-1]) for q in s.signs]
         bmesh.ops.remove_doubles(s.b,verts=s.b.verts,dist=1e-5);bmesh.ops.recalc_face_normals(s.b,faces=s.b.faces);bmesh.ops.triangulate(s.b,faces=s.b.faces);me=bpy.data.meshes.new(s.name);s.b.to_mesh(me);o=bpy.data.objects.new(s.name,me);sc.collection.objects.link(o)
         for n in s.mats: me.materials.append(mats[n])
         uv=me.uv_layers.new(name='UVMap').data
@@ -53,6 +61,12 @@ class Shape:
             n=p.normal;ax=max(range(3),key=lambda i:abs(n[i]));k=1/3 if me.materials[p.material_index].name=='concrete' else 1
             for i in p.loop_indices:
                 c=me.vertices[me.loops[i].vertex_index].co;uv[i].uv=((c.y if ax==0 else c.x)*k,(c.y if ax==2 else c.z)*k)
+        if s.signs:
+            q=bmesh.new();q.from_mesh(me);U=q.loops.layers.uv.active
+            for u0,v0,u1,v1,x0,x1,z0,z1,y,what in s.signs:
+                f=q.faces.new([q.verts.new(c) for c in((x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1))]);f.material_index=s.m(what);f.normal_update()
+                for l,c in zip(f.loops,((u0,v0),(u1,v0),(u1,v1),(u0,v1))): l[U].uv=c
+            bmesh.ops.triangulate(q,faces=q.faces);q.to_mesh(me);q.free()
         me.set_sharp_from_angle(angle=math.radians(35));say(s.name,'tris',len(me.polygons),[round(v,2) for v in o.dimensions]);return o
 def barrier():
     s=Shape('barrier');h=[(.271,0),(.271,.030),(.262,.045),(.207,.238),(.196,.250),(.178,.258),(.172,.270),(.112,.872),(.104,.890),(.088,.900)]
@@ -132,7 +146,9 @@ def signal():
     for g in(-1,1): s.box(M((g*(w/2+.005),-.13,h*.18)),(.022,.27,h*.64),'black',.006)
     for g in(-1,1):
         for k in(-1,1): s.turn(M((g*.62,-.012,k*.62))@Rot(90,'X'),[(.085,0),(.085,.035),(.075,.035),(.072,.012)],'black',24);s.turn(M((g*.62,-.018,k*.62))@Rot(90,'X'),[(.072,0),(.055,.010),(.03,.016),(0,.018)],'lens',24)
-    for z in(-.5,.5): s.box(M((0,d+.05,z)),(1.1,.10,.09),'zinc',.008)
+    s.sign('lit60',0,0,-.016,'lit',1.10)
+    for z in(-.45,.45): s.box(M((0,d+.05,z)),(1.1,.10,.09),'zinc',.008)
+    for g in(-1,1): s.box(M((g*.42,d+.05,0)),(.09,.10,1.25),'zinc',.008)
     return s.done()
 def marker():
     # the marker post of the hard shoulder, every hundred metres: white, its black band, the telephone and the arrow on its face, a red stud to those who drive up
@@ -145,7 +161,44 @@ def phone():
     s.box(M((.13,-.200,1.25)),(.030,.030,.13),'zinc',.008);s.box(M((-.03,-.195,1.20)),(.14,.016,.14),'zinc',.006)
     for i in range(5): s.box(M((-.03,-.205,1.155+i*.022)),(.10,.004,.007),'black',0)
     return s.done()
-O=[barrier(),bay(),pier(),seat(),gantry(),signal(),marker(),phone()]
+def rail():
+    # the steel crash rail of the verge: a pressed beam on a post every three metres, its face to the road at -y
+    s=Shape('rail');e=.0035;f=[(0,-.155),(-.012,-.150),(-.062,-.118),(-.082,-.098),(-.082,-.066),(-.022,-.030),(-.010,0),(-.022,.030),(-.082,.066),(-.082,.098),(-.062,.118),(-.012,.150),(0,.155)]
+    s.run([(y,z+.61) for y,z in f]+[(y+e*2,z+.61) for y,z in f[::-1]],-1.5,1.5,'zinc',1.5,True)
+    # the lap where the next one is bolted on
+    s.run([(y-e,z+.61) for y,z in f]+[(y+e,z+.61) for y,z in f[::-1]],-.17,.17,'zinc',.34,True)
+    for x in(-.11,.11):
+        for z in(-.082,.082): s.bolt(M((x,-.084,.61+z))@Rot(90,'X'),.012,.010)
+    for y,w in((.10,.006),(.20,.006)): s.box(M((0,y,.29)),(.11,w,.94),'zinc',.001,1,.5)
+    s.box(M((.0,.15,.29)),(.006,.10,.94),'zinc',.001,1,.5);s.box(M((0,.05,.61)),(.12,.10,.20),'zinc',.006);return s.done()
+def column():
+    # a light column of the central reserve: twelve metres, two arms, a flat lantern on each; it stands in a block of the barrier
+    s=Shape('column');H=12
+    h=[(.36,0),(.36,.04),(.345,.25),(.32,.90),(.29,.96)];s.run(h+[(-y,z) for y,z in h[::-1]],-.85,.85,'concrete',.4)
+    s.box(M((0,0,.975)),(.44,.44,.03),'zinc',.004)
+    for a in(-.17,.17):
+        for b in(-.17,.17): s.bolt(M((a,b,.99)),.018,.05)
+    s.turn(M((0,0,0)),[(.11,.98),(.11,2.5),(.085,2.62),(.045,H-.1),(.045,H+.12),(0,H+.14)],'zinc',20);s.box(M((.108,0,1.75)),(.012,.11,.55),'zinc',.004)
+    for g in(-1,1):
+        P=[(0,H-.05),(.35,H+.05),(1.1,H+.17),(1.75,H+.22)]
+        for a,b in zip(P,P[1:]): s.turn(Matrix.Translation((0,g*a[0],a[1]))@(Vector((0,g*(b[0]-a[0]),b[1]-a[1])).to_track_quat('Z','X').to_matrix().to_4x4()),[(.03,0),(.03,math.dist(a,b)+.01)],'zinc',12)
+        s.box(M((0,g*2.02,H+.235)),(.27,.66,.085),'zinc',.03,3);s.box(M((0,g*2.06,H+.188)),(.20,.46,.014),'white',.003)
+    return s.done()
+BEAM=7.62 # where the boards stand on the gantry
+def board(n,sign,post=True):
+    # a blue panel on its pale backboard, its foot at 0, held by ribs behind
+    s=Shape(n);w,h=s.sign(sign,0,.14+SIGNS[sign][5]/2,-.034);s.box(M((0,0,(h+.28)/2)),(w+.30,.05,h+.28),'board',.004,1)
+    for z in(.22,h+.05): s.box(M((0,.06,z)),(w+.2,.07,.06),'zinc',.004,1)
+    k=max(2,round(w/1.6))
+    for i in range(k): x=(i-(k-1)/2)*(w/k);s.box(M((x,.13,(h+.28)/2-.10)),(.09,.10,h+.30),'zinc',.006,1);s.bar((x,.16,h*.8),(x,.62,-.05),.05,.05,'zinc')
+    return s.done()
+def plate(n,sign,up=0):
+    # a small sign: on the gantry's beam (up 0, its middle at 0), or on posts of its own
+    s=Shape(n);w,h=SIGNS[sign][4:];z=up+h/2 if up else 0;s.sign(sign,0,z,-.022);s.box(M((0,0,z)),(w-.006,.04,h-.006),'board',.004,1)
+    for g in(-.3,.3): s.box(M((0,.035,z+g*h)),(w*.9,.04,.05),'zinc',.004,1)
+    for g in((-.3,.3) if up else ()): s.turn(M((g*w,.09,-.3)),[(.038,0),(.038,z+h/2+.25),(0,z+h/2+.26)],'zinc',14)
+    return s.done()
+O=[barrier(),bay(),pier(),seat(),gantry(),signal(),marker(),phone(),rail(),column()]+[board(n,n) for n in('north','south','exit0','exit1')]+[plate('j%d'%i,'j%d'%i) for i in range(6)]+[plate('camera','camera')]+[plate('count%d'%i,'count%d'%i,.9) for i in(1,2,3)]+[plate('start','start',1.6),plate('end','end',1.6)]
 # ---- the shade of the corners, in the points
 def shade(o,samples=48,far=1.2):
     from mathutils.bvhtree import BVHTree
@@ -166,20 +219,23 @@ def shade(o,samples=48,far=1.2):
                 known[key]=1-.85*hit/samples
             a=known[key];ca.data[i].color=(a,a,a,1)
     say('shade',o.name,len(known))
-for o in O: shade(o)
+if WHAT!='fast':
+    for o in O: shade(o,48 if len(o.data.polygons)<6000 else 32)
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'/motorway.blend')
 # ---- into the game: what each face is made of goes beside the shade, so that all of it is one surface; thinner ones for further off
 if WHAT=='game':
     one=bpy.data.materials.new('works');all_=[]
-    thin=dict(barrier=(.30,.07),bay=(.22,.05),pier=(.18,.05),seat=(.16,.05),gantry=(.30,.10),lane=(.25,.05),marker=(.3,.1),phone=(.3,.08))
+    thin=dict(barrier=(.30,.07),bay=(.22,.05),pier=(.18,.05),seat=(.16,.05),gantry=(.30,.10),lane=(.25,.05),marker=(.3,.1),phone=(.3,.08),rail=(.45,.12),column=(.35,.10))
     for o in O:
         me=o.data;ca=me.color_attributes['shade'].data;names=[m.name for m in me.materials]
         for p in me.polygons:
-            k=(MATS.index(names[p.material_index])+.5)/8
+            k=(MATS.index(names[p.material_index])+.5)/16
             for i in p.loop_indices: ca[i].color=(ca[i].color[0],k,0,1)
         me.materials.clear();me.materials.append(one);me.polygons.foreach_set('material_index',[0]*len(me.polygons));n=o.name;o.name=n+'_0';all_.append(o)
-        for k,share in enumerate(thin[n],1):
-            q=o.copy();q.data=me.copy();q.name=f'{n}_{k}';sc.collection.objects.link(q);m=q.modifiers.new('d','DECIMATE');m.ratio=share;m.use_collapse_triangulate=True
+        for k,share in enumerate(thin.get(n,(1,1)),1):
+            q=o.copy();q.data=me.copy();q.name=f'{n}_{k}';sc.collection.objects.link(q);
+            if share==1: all_.append(q);continue
+            m=q.modifiers.new('d','DECIMATE');m.ratio=share;m.use_collapse_triangulate=True
             bpy.ops.object.select_all(action='DESELECT');q.select_set(True);bpy.context.view_layer.objects.active=q;bpy.ops.object.modifier_apply(modifier='d');all_.append(q);say(q.name,len(q.data.polygons))
     bpy.ops.object.select_all(action='DESELECT')
     for o in all_: o.select_set(True)
