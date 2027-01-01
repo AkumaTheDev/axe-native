@@ -219,9 +219,10 @@ public static partial class Build
         float v0 = car_.Speed;
         int took = 0;
         while (car_.Speed > .3f && took < 600) { Car_(1, -1); took++; }
-        float stops = (car_.At - from).magnitude * (27.8f * 27.8f) / Mathf.Max(1, v0 * v0);
-        Debug.Log($"AXE car: brakes from 100 km/h in {stops:0.0} m, {took * Fixed:0.0} s");
-        Need(stops > 28 && stops < 48, $"it needs {stops:0} m to stop from 100 km/h; real ones 34-38");
+        // (from 100 on its clock, in metres of the real size: the world is a third larger)
+        float stops = (car_.At - from).magnitude * (27.8f * 27.8f) / Mathf.Max(1, v0 * v0) * Car.Big;
+        Debug.Log($"AXE car: brakes from 100 km/h on its clock in {stops:0.0} m, {took * Fixed:0.0} s from {v0 * 3.6f / Car.Big:0}");
+        Need(stops > 30 && stops < 38, $"it needs {stops:0} m to stop from 100 km/h; real ones 34-38");
         // full lock at three speeds: it goes round, and it stays on its wheels
         foreach (float want in new[] { 8f, 18f, 32f })
         {
