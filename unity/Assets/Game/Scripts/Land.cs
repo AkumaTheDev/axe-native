@@ -7,7 +7,7 @@ using UnityEngine;
 public static class Land
 {
     public const float Chunk = 16, TreeCell = 16f / 3;
-    public enum Place { None, Shop, Fort, Lookout, Warehouse, Store }
+    public enum Place { None, Shop, Fort, Lookout, Warehouse, Store, Yard }
     public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height, edge = Edge; public long id; }
 
     // numbers that look like chance but are always the same for the same seed
@@ -57,6 +57,11 @@ public static class Land
     // the clothes store, across the road from the dispensary's door, its front to the road and a pavement before it as wide as a street of shops
     // has (Paving.cs). Its bank is short: the fort stands close behind it
     public static readonly Spot Store = new Spot { place = Place.Store, at = new Vector2(33.1f, Roads.Crossing), half = new Vector2(7.5f, 7.7f), turn = 90, height = ShopHeight, edge = 5.5f, id = Key(1 << 20, 0) };
+    // the fenced yard the warehouse stands in (blender/yard.py): from the road to well into the wood, a way in at its south and one out at its north
+    public static readonly Spot Grounds = new Spot { place = Place.Yard, at = new Vector2(-11.5f, -32), half = new Vector2(22.5f, 28), turn = 0, height = WareHeight, edge = 11, id = Key(1 << 20, 1) };
+    public const float Slab = .1f, WayIn = -50.5f, WayOut = -8.5f;
+    // on one of its two ways to the road
+    public static bool Way(float x, float z) => x > Grounds.at.x + Grounds.half.x - 1 && x < 14.2f && (Mathf.Abs(z - WayIn) < 4.6f || Mathf.Abs(z - WayOut) < 3.8f);
     // how far in front of its middle the warehouse's front wall stands
     public const float Front = 7.5f;
 
@@ -94,7 +99,8 @@ public static class Land
                 var s = At(a, b);
                 if (s.place != Place.None && Out(s, x, z) < reach) into.Add(s);
             }
-        // (last: its own plot is quite level, whatever is near)
+        // (last: their own plots are quite level, whatever is near)
+        if (Out(Grounds, x, z) < reach) into.Add(Grounds);
         if (Out(Store, x, z) < reach) into.Add(Store);
     }
     // how far outside a place's plot this is
@@ -113,7 +119,7 @@ public static class Land
             var s = near[i];
             float o = Out(s, x, z);
             if (o >= s.edge) continue;
-            float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store ? 1 : .9f;
+            float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store || s.place == Place.Yard ? 1 : .9f;
             // (before the store the ground comes up to its step)
             h = Mathf.Lerp(h, s.place == Place.Store && x < s.at.x - 5.9f ? s.height + .078f : s.height, k * level);
             hold = Mathf.Max(hold, k);
@@ -123,7 +129,7 @@ public static class Land
     [System.ThreadStatic] static List<Spot> some;
     // the soil, and what one stands on: that, or the tarmac over it
     public static float Bare(float x, float z, bool over = false) { Near(x, z, Edge, some ??= new List<Spot>()); return H(x, z, some, over); }
-    public static float H(float x, float z) => Bare(x, z) + Roads.Lift(x, z);
+    public static float H(float x, float z) => Bare(x, z) + Roads.Lift(x, z) + (Out(Grounds, x, z) <= 0 ? Slab : 0);
 
     // how thick the wood is: 0 a clearing, 1 forest
     public static float Wood(float x, float z)
@@ -146,7 +152,7 @@ public static class Land
         // the clear ways from the start to the shop and to the warehouse, and the plots of the places
         if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > -21 && t.at.y < 24) { t.here = false; return t; }
         Near(t.at.x, t.at.y, 2.6f, around ??= new List<Spot>());
-        if (around.Count > 0 || Roads.Off(t.at.x, t.at.y) < 2.3f || Roads.Paved(t.at.x, t.at.y) < 1.6f || Motorway.Led(t.at.x, t.at.y)) t.here = false;
+        if (around.Count > 0 || Way(t.at.x, t.at.y) || Roads.Off(t.at.x, t.at.y) < 2.3f || Roads.Paved(t.at.x, t.at.y) < 1.6f || Motorway.Led(t.at.x, t.at.y)) t.here = false;
         return t;
     }
 }

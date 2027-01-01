@@ -83,6 +83,8 @@ public static class Roads
         float k = Mathf.Clamp01((Ring + 24 - round) / 2);
         // (let down where one walks over by the lights)
         if (!painted && Mathf.Abs(round - Ring - Walk) < 2.6f && Lit(At(east, line, along))) return 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(round - Ring - Walk)) / 1.2f);
+        // (and let down where the vans come out of the warehouse's yard)
+        if (!east && line == 0 && Mathf.Abs(along - Land.WayOut) < 5.2f) return .08f + .92f * Mathf.Clamp01((Mathf.Abs(along - Land.WayOut) - 3.6f) / 1.4f);
         if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (painted ? 1 : 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
         return k;
     }
@@ -199,7 +201,7 @@ public static class Roads
     static float Away(Vector2 p, Vector2 at, Vector2 half) { float x = Mathf.Max(0, Mathf.Abs(p.x - at.x) - half.x), z = Mathf.Max(0, Mathf.Abs(p.y - at.y) - half.y); return Mathf.Sqrt(x * x + z * z); }
     public static float Level(Vector2 p)
     {
-        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Yards, Land.WareHalf) - 10) / 32);
+        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Grounds.at, Land.Grounds.half) - 10) / 32);
         if (shop >= 1 && ware <= 0) return Land.ShopHeight;
         float h = shop > 0 ? Mathf.Lerp(Low(p), Land.ShopHeight, shop) : Low(p);
         return ware > 0 ? Mathf.Lerp(h, Land.WareHeight, ware) : h;

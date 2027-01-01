@@ -372,11 +372,11 @@ public static partial class Build
     }
 
     // which of the cloud's four machines looks at a part: about as long for each, and the last has whatever is not named here
-    static string ShareOf(string part) => part is "road" or "rush" or "eggs" or "coins" or "ware" ? "1" : part is "speed" or "view" or "store" or "sit" ? "2" : part is "mway" or "shop" or "desk" or "van" ? "3" : "4";
+    static string ShareOf(string part) => part is "road" or "rush" or "eggs" or "coins" or "ware" ? "1" : part is "speed" or "yard" or "view" or "store" or "sit" ? "2" : part is "mway" or "shop" or "desk" or "van" ? "3" : "4";
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
-        ["online"] = Lines, ["van"] = Vanned, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
+        ["online"] = Lines, ["van"] = Vanned, ["yard"] = Yarded, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
         ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["boot"] = Booted, ["mway"] = Highway, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 

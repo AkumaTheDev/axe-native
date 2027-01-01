@@ -12,7 +12,7 @@ public partial class World : MonoBehaviour
     public static World Main;
     public Greens greens;
     public GameObject[] trees;
-    public GameObject shop, fort, lookout, ware, store;
+    public GameObject shop, fort, lookout, ware, store, yard;
     public Material ground;
     public ParticleSystem spores;
     public Transform who;
@@ -159,7 +159,7 @@ public partial class World : MonoBehaviour
 
     void Build(Land.Spot s)
     {
-        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Store ? store : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
+        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Yard ? yard : s.place == Land.Place.Store ? store : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Yard || s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
         site.spare = ids++;
@@ -242,7 +242,7 @@ public partial class World : MonoBehaviour
         {
             foreach (var p in plots)
             {
-                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store) { if (o <= margin) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
+                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store || p.place == Land.Place.Yard) { if (o <= margin || p.place == Land.Place.Yard && Land.Way(x, z)) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
             }
             return 0;
         }

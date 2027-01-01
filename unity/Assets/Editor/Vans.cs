@@ -86,8 +86,10 @@ public static partial class Build
         van.gameObject.SetActive(true);
         var mode = Physics.simulationMode;
         Physics.simulationMode = SimulationMode.Script;
-        Vector3 home = van.At; float yaw = van.Yaw;
-        World.Main.Fill(van.At, him.moves);
+        // (looked at in the open yard: where it stands by itself its back is to the warehouse's door)
+        Vector3 parked = van.At; float turned_ = van.Yaw, floor = Land.Grounds.height + Land.Slab;
+        Vector3 home = new Vector3(Land.Grounds.at.x - 5, parked.y, Land.Grounds.at.y + 4); float yaw = 0;
+        World.Main.Fill(home, him.moves);
         Weapon(false);
         van.Place(home, yaw);
         Vector3 W(float x, float y, float z) => van.frame.TransformPoint(new Vector3(x, y, z));
@@ -97,7 +99,7 @@ public static partial class Build
         Vector3 rest = van.At;
         Ticks(60);
         float low = float.MaxValue;
-        foreach (var w in van.wheels) low = Mathf.Min(low, w.position.y - van.Round - H(w.position.x, w.position.z));
+        foreach (var w in van.wheels) low = Mathf.Min(low, w.position.y - van.Round - floor);
         Debug.Log($"AXE van: at rest on {van.Standing} wheels, moves {(van.At - rest).magnitude * 1000:0.0} mm in a second, {low * 1000:0} mm over the ground, upright {van.transform.up.y:0.000}");
         Need((van.At - rest).magnitude < .003f && Mathf.Abs(low) < .06f && van.transform.up.y > .98f, "the van does not stand as it should");
         Stand(W(-4, 0, 6), yaw + 200);
@@ -136,7 +138,7 @@ public static partial class Build
         Need(van.leaves.All(l => l.shut), "a door of the van does not shut");
         who.Next_();
         Vector3 by = W(-1.9f, 0, 1.1f);
-        Stand(new Vector3(by.x, H(by.x, by.z), by.z), yaw + 60);
+        Stand(new Vector3(by.x, floor + .02f, by.z), yaw + 60);
         Physics.SyncTransforms();
         string hint = who.CarHint(out _);
         bool gets = who.GetIn();
@@ -186,7 +188,7 @@ public static partial class Build
         UnityEngine.Object.DestroyImmediate(strip);
 
         van.Driven = false; van.motor.Start(false);
-        van.Place(home, yaw); van.ShutAll();
+        van.Place(parked, turned_); van.ShutAll();
         who.car = first;
         Physics.simulationMode = mode;
         Stand(0, 0, 0);

@@ -1,11 +1,11 @@
 # The second half of ware.py: its light, worked out for every corner and evened out where faces meet; the files; pictures to look at it.
-NAME=globals().get('NAME','ware');FILE=globals().get('FILE',{});SCREENS=globals().get('SCREENS',(('board',1.7),('cams',1.9),('phone',1.7),('melt_sign',1.3)))
+NAME=globals().get('NAME','ware');FILE=globals().get('FILE',{});CUT=globals().get('CUT',('sign',));SCREENS=globals().get('SCREENS',(('board',1.7),('cams',1.9),('phone',1.7),('melt_sign',1.3)))
 path=lambda k:G+'Textures/'+FILE.get(k,NAME+'_'+k+('.png' if k in('sign','lamp','glass') else '.jpg'))
 t0=time.time();bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;MAT={}
 def mat(k):
     if k in MAT: return MAT[k]
     m=MAT[k]=bpy.data.materials.new(k);m.use_nodes=True;n=m.node_tree;im=n.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load(path(k));im.image.alpha_mode='CHANNEL_PACKED';b=n.nodes['Principled BSDF'];n.links.new(im.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.8
-    if k=='sign': n.links.new(im.outputs[1],b.inputs['Alpha'])
+    if k in CUT: n.links.new(im.outputs[1],b.inputs['Alpha'])
     return m
 V=[];Fs=[];UV=[];MI=[];own=[];keys=list(D);names=[]
 for (z,k),(v,f,t) in D.items():
@@ -19,7 +19,7 @@ loose=lambda z:z[0]=='i' and z[1].isdigit()
 # cloth, shoes and dressed figures are round: no edges between their faces, neither in the light nor in the shape
 SOFT=globals().get('SOFT',lambda z,k:False)
 # as light goes: panes let it through, the curtains are up while he is there
-glass=[k in('glass','sign') or z=='flat' or loose(z) or z.startswith('curtain') for z,k in keys]
+glass=[k=='glass' or k in CUT or z=='flat' or loose(z) or z.startswith('curtain') for z,k in keys]
 import bmesh
 def without(test,name):
     bm=bmesh.new();bm.from_mesh(me);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[f for f in bm.faces if test(own[f.index])],context='FACES');q=me.copy();bm.to_mesh(q);bm.free();x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);return x
@@ -80,9 +80,9 @@ if len(A)>1:
         n=m.node_tree;im=[x for x in n.nodes if x.type=='TEX_IMAGE'][0];c=n.nodes.new('ShaderNodeVertexColor');c.layer_name='Lit';s1=n.nodes.new('ShaderNodeVectorMath');s1.operation='MULTIPLY';n.links.new(c.outputs[0],s1.inputs[0]);n.links.new(c.outputs[0],s1.inputs[1]);s2=n.nodes.new('ShaderNodeVectorMath');s2.operation='MULTIPLY';n.links.new(s1.outputs[0],s2.inputs[0]);n.links.new(im.outputs[0],s2.inputs[1])
         e=n.nodes.new('ShaderNodeEmission');e.inputs[1].default_value=4;n.links.new(s2.outputs[0],e.inputs[0]);out=[x for x in n.nodes if x.type=='OUTPUT_MATERIAL'][0];sh=e.outputs[0]
         if k=='lamp': e.inputs[1].default_value=3;n.links.remove(e.inputs[0].links[0]);e.inputs[0].default_value=(1,1,.96,1)
-        if k in('sign','glass'):
+        if k=='glass' or k in CUT:
             mx=n.nodes.new('ShaderNodeMixShader');tr=n.nodes.new('ShaderNodeBsdfTransparent');n.links.new(tr.outputs[0],mx.inputs[1]);n.links.new(sh,mx.inputs[2]);sh=mx.outputs[0]
-            if k=='sign': n.links.new(im.outputs[1],mx.inputs[0])
+            if k in CUT: n.links.new(im.outputs[1],mx.inputs[0])
             else: mx.inputs[0].default_value=.12
         n.links.new(sh,out.inputs['Surface'])
     for y in list(sc.collection.objects):

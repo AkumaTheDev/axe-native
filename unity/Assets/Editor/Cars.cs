@@ -62,21 +62,13 @@ public static partial class Build
             if ((new Vector2(place.x, place.z) - new Vector2(cat.x, cat.z)).magnitude < 5) continue;
             p.car = Drivable(new Sheet(), At(place.x, place.z), Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
             p.cars = new[] { p.car };
-            if (VanHere) p.cars = new[] { p.car, Parked(VanSheet(), -46) };
+            if (VanHere) p.cars = new[] { p.car, Drivable(VanSheet(), At(Land.Yards.x - 3.2f, -14.9f), 0) };
             Vector3 from = place - way * 3.2f, to = place + way * 22;
             p.body.world.lane = new Vector4(from.x, from.z, to.x, to.z);
             Debug.Log($"AXE car: on the road, {place.magnitude:0} m from the start");
             return;
         }
         throw new Exception("no place for the car");
-    }
-
-    // another one at the side of the same road, further on
-    static Car Parked(Sheet s, float z)
-    {
-        float k = Roads.Slope(false, 0, z), n = 1 / Mathf.Sqrt(1 + k * k);
-        Vector3 way = new Vector3(k * n, 0, n), place = new Vector3(Roads.X(0, z), 0, z) + new Vector3(-way.z, 0, way.x) * 1.9f;
-        return Drivable(s, At(place.x, place.z), Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
     }
 
     // fire and smoke in the two pipes under its tail; the skin of the fire is the jetpack's

@@ -10,7 +10,6 @@ using Object = UnityEngine.Object;
 // measured for 00's movement (Site.cs hands them over).
 public static partial class Build
 {
-    const float Fine = .1f;
 
     static Bounds Whole(GameObject o)
     {
@@ -22,7 +21,7 @@ public static partial class Build
 
     // Every surface over each spot of a grid, sorted into sheets in which neighbours always belong together: a floor and the top of
     // the counter on it never touch. File: how many; then ceiling or not, count across x and z, the corner, the heights.
-    static TextAsset Layers(string name, Collider[] solid, float low)
+    static TextAsset Layers(string name, Collider[] solid, float low, float Fine = .1f)
     {
         Physics.SyncTransforms();
         var b = solid[0].bounds;
