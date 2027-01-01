@@ -146,7 +146,7 @@ public static class Land
         // the clear ways from the start to the shop and to the warehouse, and the plots of the places
         if (!t.here || r < 3.6f || Mathf.Abs(t.at.x - .4f) < 2.3f && t.at.y > -21 && t.at.y < 24) { t.here = false; return t; }
         Near(t.at.x, t.at.y, 2.6f, around ??= new List<Spot>());
-        if (around.Count > 0 || Roads.Off(t.at.x, t.at.y) < 2.3f || Roads.Paved(t.at.x, t.at.y) < 1.6f) t.here = false;
+        if (around.Count > 0 || Roads.Off(t.at.x, t.at.y) < 2.3f || Roads.Paved(t.at.x, t.at.y) < 1.6f || Motorway.Led(t.at.x, t.at.y)) t.here = false;
         return t;
     }
 }

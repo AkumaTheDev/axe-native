@@ -112,8 +112,8 @@ public static class Motorway
         if (a > Half + .2f && Slips(off, along, out int b, out int side, out _, out float s, out float e) && s > Roads.Half + Roads.Verge)
         {
             float half = HalfOf(s) + 1, y = HeightOf(s, FootOf(b, side).z, along), d = Mathf.Abs(e) - half;
-            // near the road above it lies as that road's own edge does
-            float w = Ease((s - Roads.Half - Roads.Verge) / 9);
+            // near the road above it lies as that road's own edge does, as far out as the bank at the bridge's end is wide
+            float w = Ease((s - 10.8f) / 10);
             if (d < 40) h = Mathf.Lerp(h, Cut(h, y, d, .7f), w);
         }
         return h;
@@ -127,5 +127,12 @@ public static class Motorway
         return o;
     }
     // is this where a road goes over it: from one end of the bridge to the other
+    // the banks at its ends, with the rails that lead to it: no tree stands there
+    public static bool Led(float x, float z)
+    {
+        if (Mathf.Abs(x - Middle) > Reach) return false;
+        int c = Roads.Line(true, x, z);
+        return Mathf.Abs(x - Cross(c).at.x) < End + 22 && Mathf.Abs(z - Roads.Z(c, x)) < 11.5f;
+    }
     public static bool Spans(float x, float z) => Mathf.Abs(x - Middle) < Reach && Mathf.Abs(x - Cross(Roads.Line(true, x, z)).at.x) < End;
 }

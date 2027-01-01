@@ -91,8 +91,9 @@ def bay(high=1.0):
         for z,a,b in((.36,.075,.075),(.72,.075,.075),(1.02,.10,.11)):
             s.box(M((0,y-g*.085,.222+z)),(3.0,a,b),'zinc',.012,2,1.0);s.box(M((.9,y-g*.085,.222+z)),(.34,a+.008,b+.008),'zinc',.012,2)
             for q in(-.11,-.04,.04,.11): s.bolt(M((.9+q,y-g*(.085+a/2+.004),.222+z))@Rot(90*g,'X'),.008,.010)
-    s.box(M((0,0,-.14)),(2.99,2*w-.9,.20),'concrete',0,1,.9)
-    for g in(-1,1): s.run([(g*3.42,-.05),(g*3.42,.085),(g*3.45,.105),(g*3.60,.11),(g*3.61,.10),(g*(w-.52),.135),(g*(w-.52),-.05)],-1.494,1.494,'concrete',.5)
+    # (the road on it is lower at its edges than in its middle: the slab keeps well under that)
+    s.box(M((0,0,-.19)),(2.99,2*w-.9,.14),'concrete',0,1,.9)
+    for g in(-1,1): s.run([(g*3.42,-.15),(g*3.42,.085),(g*3.45,.105),(g*3.60,.11),(g*3.61,.10),(g*(w-.52),.135),(g*(w-.52),-.15)],-1.494,1.494,'concrete',.5)
     for i in range(6):
         y=(i-2.5)*1.92;f=[(.48,-.22),(.48,-.27),(.10,-.36),(.10,-.66),(.26,-.76),(.26,-.90),(.245,-.915)];s.run([(y+a,z) for a,z in f]+[(y-a,z) for a,z in f[::-1]],-1.5,1.5,'concrete',.75,False,False)
     return s.done()
@@ -108,6 +109,9 @@ def seat():
     # where the bridge ends on the bank: the wall the beams lie on, with its wings
     # (x towards the other end of the bridge: it stands in the bank, a metre in from where the bridge begins)
     s=Shape('seat');w=DECK-.1;s.box(M((1.4,0,-2.2)),(1.0,2*w,2.5),'concrete',.02,2,.8)
+    # the footways end in a block of stone, the parapets in a pillar, from which the crash rail leads on
+    for g in(-1,1):
+        s.box(M((-.2,g*4.93,-.4)),(.44,2.98,1.07),'concrete',.03,3,.7);s.box(M((-.2,g*6.1,.56)),(.5,.56,1.26),'concrete',.035,3,.6);s.box(M((-.2,g*6.1,1.23)),(.6,.66,.12),'concrete',.03,3)
     for i in range(6): s.box(M((1.5,(i-2.5)*1.92,-.932)),(.42,.42,.045),'black',.006)
     return s.done()
 SPAN=17.6 # from leg to leg: three lanes, the strip, the shoulder and a metre of verge

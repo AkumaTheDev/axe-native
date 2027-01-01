@@ -123,7 +123,7 @@ public static partial class Build
         // the bridges: every bay begins where the last one ended, over their whole width; at either end the soil comes up to the road, and nothing of
         // the bridge stands over the road
         {
-            float open_ = 0, drop = 0, jut = 0;
+            float open_ = 0, drop = 0, jut = -9;
             foreach (int b in new[] { -1, near, 1, 2 })
             {
                 var at = Motorway.Cross(b).at;
@@ -143,12 +143,16 @@ public static partial class Build
                 tar.Lay(Mid(at.x), true);
                 var span = tar.GetComponentsInChildren<Transform>().First(o => o.name == "Bridge" && Mathf.Abs(o.position.z - at.y) < 1);
                 foreach (var f in span.GetComponentsInChildren<MeshFilter>())
-                    foreach (var v in f.sharedMesh.vertices)
-                    {
-                        Vector3 p = f.transform.TransformPoint(v);
-                        float k = Roads.Slope(true, b, p.x);
-                        if (Mathf.Abs(p.z - Roads.Z(b, p.x)) / Mathf.Sqrt(1 + k * k) < Roads.Half) jut = Mathf.Max(jut, p.y - Land.Bare(p.x, p.z, true) - Roads.Over);
-                    }
+                {
+                    var v = f.sharedMesh.vertices; var t = f.sharedMesh.triangles;
+                    for (int i = 0; i < t.Length; i += 3)
+                        for (int q = 0; q < 4; q++)
+                        {
+                            Vector3 p = f.transform.TransformPoint(q < 3 ? (v[t[i + q]] + v[t[i + (q + 1) % 3]]) / 2 : (v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3);
+                            float k = Roads.Slope(true, b, p.x);
+                            if (Mathf.Abs(p.x - at.x) < Motorway.End + 1 && Mathf.Abs(p.z - Roads.Z(b, p.x)) / Mathf.Sqrt(1 + k * k) < Roads.Half) jut = Mathf.Max(jut, p.y - Land.Bare(p.x, p.z, true) - Roads.Over);
+                        }
+                }
                 if (b != near && b != 1) continue;
                 string n_ = b == near ? "a" : "b";
                 foreach (int g in new[] { -1, 1 })
@@ -166,7 +170,7 @@ public static partial class Build
             Debug.Log($"AXE bridge: its bays part by {open_ * 1000:0.0} mm at most, the soil at its ends is {drop * 1000:0} mm off the road, {jut * 1000:0} mm of it stand over the tarmac");
             Need(open_ < .002f, $"the bays of a bridge part by {open_ * 1000:0} mm");
             Need(drop < .05f, $"at the end of a bridge the ground is {drop:0.00} m off the road");
-            Need(jut < .01f, $"something of a bridge stands {jut * 1000:0} mm over its road");
+            Need(jut < -.005f, $"something of a bridge stands {jut * 1000:0} mm over its road");
         }
 
         // over the bridge on foot, from bank to bank, never through it

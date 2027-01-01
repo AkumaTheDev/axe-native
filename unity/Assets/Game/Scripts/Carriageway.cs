@@ -290,6 +290,11 @@ public partial class Tarmac
             r.y = 0;
             var seat = Piece(o.transform, Kit.Seat, e, Quaternion.LookRotation(-r) * Quaternion.Euler(0, -90, 0), .4f, .12f, .006f);
             Solid(seat, new Vector3(1.4f, -2.2f, 0), new Vector3(1, 2.5f, 12.5f));
+            for (int h = -1; h <= 1; h += 2)
+            {
+                Solid(seat, new Vector3(-.2f, -.4f, h * 4.93f), new Vector3(.44f, 1.2f, 2.98f));
+                Solid(seat, new Vector3(-.2f, .6f, h * 6.1f), new Vector3(.5f, 1.3f, .56f));
+            }
         }
         return o;
     }
