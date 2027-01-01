@@ -140,9 +140,9 @@ public partial class Wear
         if (sitsAt > 0)
         {
             // riding along his hands lie on his thighs
-            Vector3 along = shin[i].position - thigh[i].position, up = Vector3.ProjectOnPlane(c * Vector3.up, along).normalized;
-            Vector3 lap = thigh[i].position + along * .62f + up * (.085f * Car.Big);
-            hands.Reach(i, lap - along.normalized * .05f, hands.Turned(i, (along.normalized - up * .12f).normalized, c * Vector3.right * -s), c * new Vector3(s * .8f, -.5f, -.4f), k);
+            Vector3 leg_ = shin[i].position - thigh[i].position, up = Vector3.ProjectOnPlane(c * Vector3.up, leg_).normalized;
+            Vector3 lap = thigh[i].position + leg_ * .62f + up * (.085f * Car.Big);
+            hands.Reach(i, lap - leg_.normalized * .05f, hands.Turned(i, (leg_.normalized - up * .12f).normalized, c * Vector3.right * -s), c * new Vector3(s * .8f, -.5f, -.4f), k);
             return;
         }
         // twenty to four, as low as his arms like it; past a twelfth of a turn the wheel slips through the hands
