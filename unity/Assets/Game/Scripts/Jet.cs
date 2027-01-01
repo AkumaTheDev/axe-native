@@ -14,6 +14,8 @@ public class Jet : MonoBehaviour
     public ParticleSystem smoke, sparks;
     public AudioClip loop;
     public const float Length = .62f;
+    // on somebody else's back: the shaking air is only made for the one on this phone
+    public bool guest;
 
     // the patch of shirt under it, as each bone's share
     struct Share { public Transform bone; public Matrix4x4 turn; public Vector3 sum; public float weight; }
@@ -125,8 +127,8 @@ public class Jet : MonoBehaviour
         }
         glow.enabled = burn > .01f;
         glow.intensity = burn * 1.5f * (1 + .3f * Gutter(t, 1));
-        Film.heat = burn > .01f ? new Vector4(transform.position.x, transform.position.y, transform.position.z, burn) : Vector4.zero;
-        Film.heatDown = -transform.up;
+        if (!guest) Film.heat = burn > .01f ? new Vector4(transform.position.x, transform.position.y, transform.position.z, burn) : Vector4.zero;
+        if (!guest) Film.heatDown = -transform.up;
         if (!Application.isPlaying) return;
         Bits(speed, dt);
         Roar(on, dt);

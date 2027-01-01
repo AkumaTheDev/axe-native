@@ -113,6 +113,7 @@ public partial class Car
     }
     void OnCollisionEnter(Collision c)
     {
+        if (ghost) return;
         float hard = c.relativeVelocity.magnitude;
         // a trunk that is too thin for what hits it, or that an axe has been at, goes down
         var tree = c.collider.GetComponentInParent<ChopTree>();

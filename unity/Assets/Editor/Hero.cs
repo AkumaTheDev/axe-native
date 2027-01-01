@@ -181,6 +181,7 @@ public static partial class Build
         Layer(p, 2);
         MakeTiger(pl);
         MakeCar(pl);
+        Crowd(pl, body);
     }
 
     // dead's jetpack, worn on the back of the chest

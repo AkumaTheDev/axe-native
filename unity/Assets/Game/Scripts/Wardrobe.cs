@@ -29,6 +29,8 @@ public class Wardrobe : MonoBehaviour
     public Material skin, bare;
     public Alive alive;
     readonly Material[] made = new Material[Slots];
+    // somebody else's: what he wears comes over the line, nothing is kept here
+    public bool guest;
 
     // the zones of every body, then his own clothes (blender/wardrobe.py)
     public const int Trunk = 1, UpperSleeve = 2, LowerSleeve = 3, Thigh = 5, Knee = 6, Shin = 7, Foot = 8, Shirt = 9, Shorts = 10, Shoes = 11, Hat = 12;
@@ -43,7 +45,17 @@ public class Wardrobe : MonoBehaviour
 
     void Start()
     {
+        if (guest) return;
         for (int i = 0; i < Slots; i++) worn[i] = Named((Slot)i, PlayerPrefs.GetString("wear." + (Slot)i, First((Slot)i).key)) ?? First((Slot)i);
+        Dress();
+    }
+
+    // all he has on in one word, and the same put on again
+    public string Says { get { var k = new string[Slots]; for (int i = 0; i < Slots; i++) k[i] = Worn((Slot)i).key; return string.Join(",", k); } }
+    public void Wear(string says)
+    {
+        var k = (says ?? "").Split(',');
+        for (int i = 0; i < Slots; i++) worn[i] = (i < k.Length ? Named((Slot)i, k[i]) : null) ?? First((Slot)i);
         Dress();
     }
 

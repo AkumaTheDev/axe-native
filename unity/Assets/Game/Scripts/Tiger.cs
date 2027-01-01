@@ -2,7 +2,7 @@ using UnityEngine;
 
 // The white tiger: stands about until somebody gets on, then goes where the stick says. Walks, trots, gallops and leaps (blender/tiger.py);
 // a paw that carries weight stays where it came down, on whatever ground is there.
-public class Tiger : MonoBehaviour
+public partial class Tiger : MonoBehaviour
 {
     public static Tiger Main;
     public Transform[] bones;
@@ -55,7 +55,7 @@ public class Tiger : MonoBehaviour
     public void Setup()
     {
         if (moves != null) return;
-        Main = this;
+        if (!ghost) Main = this;
         moves = new CatMoves(file.bytes, bones.Length);
         binds = skin.sharedMesh.bindposes;
         jaw = B("c_jaw_00"); head = B("c_head_00");
@@ -139,7 +139,7 @@ public class Tiger : MonoBehaviour
 
     void Update()
     {
-        if (Rider) return;
+        if (Rider || ghost) return;
         Go(Vector3.zero, 0, false, Time.deltaTime);
         if ((look -= Time.deltaTime) > 0 || waits || !Player.Main) return;
         look = 1;
@@ -379,7 +379,7 @@ public class Tiger : MonoBehaviour
         float to = Mathf.Clamp(turning * .24f, -26, 26);
         Bend += (to - Bend) * Ik.Ease(.1f, dt);
         float look = Mathf.Clamp(turning * .2f, -22, 22);
-        if (!Rider && Player.Main && act == null)
+        if (!Rider && !ridden && Player.Main && act == null)
         {
             Vector3 d = Player.Main.transform.position - At;
             float round = Mathf.DeltaAngle(Yaw, Quaternion.LookRotation(new Vector3(d.x, 0, d.z) + Vector3.forward * 1e-4f).eulerAngles.y);

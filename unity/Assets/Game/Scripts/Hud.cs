@@ -221,6 +221,7 @@ public partial class Hud : MonoBehaviour
         if (coins.Says) Found(f);
         if (eggs && eggs.Says) Hunt(f);
         if (!player.Down) Places(f);
+        Names(f);
         if (!player.Down) Tank(f);
         if (player.GunOut && !player.Down) Cross(f, player.body.sim);
         else if (player.body.spark && !player.Down && (player.boom.phase == Boomerang.Phase.Draws || player.boom.phase == Boomerang.Phase.Throws)) Cross(f, null);

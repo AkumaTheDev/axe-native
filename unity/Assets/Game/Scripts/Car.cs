@@ -53,7 +53,7 @@ public partial class Car : MonoBehaviour
     public void Setup()
     {
         if (tyres != null) return;
-        Main = this;
+        if (!ghost) Main = this;
         motor = new Motor();
         tyres = new Tyre[4];
         for (int i = 0; i < 4; i++)
@@ -94,7 +94,7 @@ public partial class Car : MonoBehaviour
     // go: 1 full gas .. -1 full brake, and backwards once it stands; steer: -1 left .. 1 right
     public void Drive(float go, float steer, bool hand) { wantGo = Mathf.Clamp(go, -1, 1); wantSteer = Mathf.Clamp(steer, -1, 1); wantHand = hand; }
 
-    void FixedUpdate() { Tick(Time.fixedDeltaTime); }
+    void FixedUpdate() { if (!ghost) Tick(Time.fixedDeltaTime); }
 
     // where nobody is near the ground is not solid: it holds still in the air of that until somebody comes back
     public bool waits = true;

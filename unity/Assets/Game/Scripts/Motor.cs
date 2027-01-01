@@ -32,6 +32,8 @@ public class Motor
 
     public void Start(bool on) { if (on == On) return; On = on; starts = on ? 1.15f : 0; gear = 1; if (!on) Pull = 0; }
     public bool Starting => On && starts > 0;
+    // somebody else's: as his phone says
+    public void Shown(bool on, float revs, bool back) { On = on; starts = 0; Revs = revs; gear = back ? 0 : Mathf.Max(1, gear); }
     public void Reverse(bool back) { gear = back ? 0 : Mathf.Max(1, gear); }
 
     // (free: with the clutch down it only turns the engine: he stands on the hand brake and plays with the gas)
