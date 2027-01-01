@@ -146,6 +146,13 @@ public partial class Tarmac
         return !east && line == 0 && Mathf.Abs(t + 44) < 2.2f ? -47 : t;
     }
 
+    // nothing else stands there
+    static bool Free(Transform on, Vector2 at)
+    {
+        foreach (Transform o in on) if ((new Vector2(o.position.x, o.position.z) - at).sqrMagnitude < .8f) return false;
+        return true;
+    }
+
     void Street(Transform on, bool east, int line, float t0)
     {
         if (!lamp) { lamp = Lamp(); bollard = Bollard(); camera_ = Camera_(); }
@@ -170,14 +177,14 @@ public partial class Tarmac
             float z = i * Bollards;
             // the way over the road stays open, and so does the lamp's place
             if (z < Roads.PaveFrom + .5f || z > Roads.PaveTo - .5f || Mathf.Abs(z - Roads.Crossing) < 1.5f || Mathf.Abs(Mathf.Abs(z - Roads.Crossing) - PostAt) < .8f || Mathf.Abs(z - LampAt(false, 0, 1)) < 1.2f) continue;
-            if (Spot(z, -1, .56f, out var at, out var in_)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
+            if (Spot(z, -1, .56f, out var at, out var in_) && Free(on, at)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
         }
         // and across the road, before the clothes store
         for (int i = Mathf.CeilToInt(t0 / Bollards); i * Bollards < t0 + Length; i++)
         {
             float z = i * Bollards;
             if (z < Roads.FarFrom + .5f || z > Roads.FarTo - .5f || Mathf.Abs(z - Roads.Crossing) < 1.5f || Mathf.Abs(Mathf.Abs(z - Roads.Crossing) - PostAt) < .8f || Mathf.Abs(z - LampAt(false, 0, 0)) < 1.2f || Mathf.Abs(z - LampAt(false, 0, 2)) < 1.2f) continue;
-            if (Spot(z, 1, .56f, out var at, out var in_)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
+            if (Spot(z, 1, .56f, out var at, out var in_) && Free(on, at)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
         }
     }
 

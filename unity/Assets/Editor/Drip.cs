@@ -115,7 +115,7 @@ public static partial class Build
         var site = World.Main.Store;
         Need(site, "there is no clothes store");
         if (!site) return;
-        Need(Roads.Edge(spot.at.x - spot.half.x, spot.at.y) > -.05f, "the store stands on the road's footway");
+        Need(spot.at.x - spot.half.x - Roads.FarEdge(spot.at.y) > 4, "there is no room for a pavement before the store");
         foreach (var other in new[] { Land.Place.Fort, Land.Place.Shop })
         {
             var f = Find(other, spot.at);

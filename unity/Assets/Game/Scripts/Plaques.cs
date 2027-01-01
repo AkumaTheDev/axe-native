@@ -72,6 +72,8 @@ public partial class Tarmac
             {
                 // behind the footway, along the road it names, its face to that road: so they stand in Britain
                 Vector2 at = Roads.Aside(mid, right * side, Roads.Foot + .35f);
+                // (on a wide pavement at its back, out of the way of those who walk there and of the bollards)
+                for (int i = 0; i < 8 && Roads.Paved(at.x, at.y) < -.4f; i++) at += right * (side * .3f);
                 var o = new GameObject("Street name", typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
                 o.transform.SetParent(on, false);
                 Vector2 look = -right * side;
