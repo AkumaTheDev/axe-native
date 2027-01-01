@@ -85,7 +85,7 @@ static partial class Build
             var tar = World.Main.tarmac; heard.Clear();
             on.Pushed(false, 7, -4, 12.34f);
             var lit = tar.SpotOf(false, 7, -4); lit.man = lit.before = lit.asked = -1e9;
-            byte[] said_ = heard.Last();
+            byte[] said_ = heard[heard.Count - 1];
             Told_(w => { for (int i = 2; i < said_.Length; i++) w.Byte(said_[i]); }, Online.Pushes);
             double wait = lit.man - Tarmac.Clock;
             Need(said_[1] == Online.Pushes && wait > -1 && wait < 26, $"told of a push, the lights of the crossroads change in {wait:0.0} s");
