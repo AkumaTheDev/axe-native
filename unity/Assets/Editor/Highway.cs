@@ -87,13 +87,21 @@ public static partial class Build
             var gantry = tar.GetComponentsInChildren<LODGroup>().Where(g => g.name == "Gantry").OrderBy(g => Mathf.Abs(g.transform.position.z - t)).First();
             var lanes = tar.GetComponentsInChildren<LODGroup>().Where(g => g.name == "Lane" && (g.transform.position - gantry.transform.position).magnitude < 20).ToArray();
             Need(Mathf.Abs(gantry.transform.position.z - t) < 2 && lanes.Length == 4, $"at the exit to the {n} there are {lanes.Length} signals over the lanes");
-            foreach (var l in lanes) Need(l.transform.forward.z * -d > .9f && (l.transform.position.z - gantry.transform.position.z) * -d > .8f, $"a signal hangs behind its gantry or looks the wrong way ({n})");
+            // (the road bends: before and behind are as it runs there)
+            Vector3 drive = On(t + d, 0, 0) - On(t, 0, 0); drive.y = 0; drive.Normalize();
+            foreach (var l in lanes)
+            {
+                float looks = Vector3.Dot(l.transform.forward, -drive), before = Vector3.Dot(l.transform.position - gantry.transform.position, -drive);
+                Need(looks > .98f && before > .8f, $"a signal hangs behind its gantry or looks the wrong way ({n}): {looks:0.00}, {before:0.00} m before it");
+            }
             float e = Motorway.Cross(0).at.y - d * (Motorway.Long - 40);
-            tar.Lay(On(e, 0, 0), true);
+            World.Main.Fill(On(e - d * 40, s * (Motorway.Half - 4), 0), him.moves);
+            tar.Lay(On(e - d * 40, 0, 0), true);
             Shot("74-exit-" + n, On(e - d * 70, s * (Motorway.Outer - 2), 3.4f), On(e, s * (Motorway.Outer + 3), 0), 54, 1600, 900);
             Shot("74-exit-high-" + n, On(e - d * 50, s * (Motorway.Outer - 8), 22), On(e + d * 20, s * (Motorway.Outer + 5), 0), 58, 1600, 900);
             float f = Motorway.FootOf(0, s).y;
-            tar.Lay(On(f, 0, 0), true);
+            World.Main.Fill(On(f - d * 30, s * (Motorway.Half - 4), 0), him.moves);
+            tar.Lay(On(f - d * 30, 0, 0), true);
             Shot("75-slip-top-" + n, On(f - d * 62, s * 40, 9), On(f - d * 8, s * 40, 0), 60, 1600, 900);
             Shot("75-bank-" + n, On(f - d * 50, s * (Motorway.Half - 6), 3), On(f, s * (Motorway.Half + 10), 4), 60, 1600, 900);
         }

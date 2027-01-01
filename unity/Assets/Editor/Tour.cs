@@ -101,9 +101,15 @@ public static partial class Build
                     foreach (int when in new[] { 4, 13, 22 })
                         foreach (bool slow in new[] { false, true })
                         {
-                            Vector3 foot = b.center + side * (at * wide) + way * (from * 2.7f);
-                            foot.y = door.y + .05f;
-                            if (Physics.CheckCapsule(foot + Vector3.up * .5f, foot + Vector3.up * 1.2f, .3f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+                            // (where something stands in the way, from a little nearer or farther)
+                            Vector3 foot = default; bool room = false;
+                            foreach (float back in new[] { 2.7f, 2.3f, 3.2f })
+                            {
+                                foot = b.center + side * (at * wide) + way * (from * back);
+                                foot.y = door.y + .05f;
+                                if (room = !Physics.CheckCapsule(foot + Vector3.up * .5f, foot + Vector3.up * 1.2f, .3f, Feet.World, QueryTriggerInteraction.Ignore)) break;
+                            }
+                            if (!room) continue;
                             beat = Tick;
                             Stand(foot, Quaternion.LookRotation(way * -from).eulerAngles.y);
                             if (slow) beat = 1f / 20;
