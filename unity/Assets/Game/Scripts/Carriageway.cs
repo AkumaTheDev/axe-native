@@ -130,7 +130,7 @@ public partial class Tarmac
     static BoxCollider Solid(GameObject o, Vector3 mid, Vector3 size) { var c = o.AddComponent<BoxCollider>(); c.center = mid; c.size = size; return c; }
 
     // many of one kind in a row are one thing to draw; what stops somebody is as long as they are together
-    void Row(Transform on, Kit what, List<(Vector3 a, Vector3 b)> at, Vector3 mid, Vector3 size, float near, float far, float end)
+    void Row(Transform on, Kit what, List<(Vector3 a, Vector3 b)> at, Vector3 mid, Vector3 size, float near, float far, float end, bool solid = true)
     {
         if (at.Count == 0) return;
         var o = new GameObject(what.ToString(), typeof(LODGroup), typeof(Spent));
@@ -159,7 +159,7 @@ public partial class Tarmac
         var g = o.GetComponent<LODGroup>();
         g.SetLODs(lods);
         g.RecalculateBounds();
-        for (int k = 0; k < at.Count;)
+        for (int k = 0; solid && k < at.Count;)
         {
             int n = k;
             while (n + 1 < at.Count && (at[n + 1].a - at[n].b).sqrMagnitude < .01f) n++;
@@ -283,10 +283,17 @@ public partial class Tarmac
         o.transform.position = new Vector3(c.at.x, c.level, c.at.y);
         if (kit == null || kit.Length < 78) return o;
         const int N = 10;
+        var row = new List<(Vector3, Vector3)>();
         for (int i = -N; i < N; i++)
         {
             Vector3 p = Deck(b, c.at.x + i * Bay_), q = Deck(b, c.at.x + (i + 1) * Bay_);
-            var bay = Piece(o.transform, Kit.Bay, (p + q) / 2, Quaternion.LookRotation(q - p) * Quaternion.Euler(0, -90, 0), .55f, .16f, .006f);
+            // (five bays are one thing to draw)
+            row.Add((p, q));
+            if (row.Count == 5) { Row(o.transform, Kit.Bay, row, default, default, .9f, .22f, .01f, false); row.Clear(); }
+            var bay = new GameObject("Bay");
+            bay.transform.SetParent(o.transform, false);
+            bay.transform.SetPositionAndRotation((p + q) / 2, Quaternion.LookRotation(q - p) * Quaternion.Euler(0, -90, 0));
+            bay.transform.localScale = Vector3.one * Big;
             for (int g = -1; g <= 1; g += 2)
             {
                 // the parapet, its edge beam, and the footway one walks on

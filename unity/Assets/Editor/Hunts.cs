@@ -26,6 +26,10 @@ public static partial class Build
         var near = new List<Land.Spot>();
         var wrong = new List<string>();
         int treed = 0;
+        // (the motorway came later than this list: those on it are laid no more once the server has the new one)
+        int old = nests.Length;
+        nests = nests.Where(p => Motorway.Off(p.x, p.y) > 2.5f).ToArray();
+        Debug.Log($"AXE nests: {old - nests.Length} of {old} lie on the motorway now");
         foreach (var p in nests)
         {
             string why = null;
