@@ -201,6 +201,13 @@ public static partial class Build
             Stand(from.x, from.z, side * 200);
             Weapon(false);
             Play(10);
+            // what stands in the way of it, told outright
+            void Why(string when)
+            {
+                Vector3 d = him.moves.At - b.at;
+                Debug.Log($"AXE button {side:0.0} {when}: {new Vector2(d.x, d.z).magnitude:0.00} m off it (put {Vector3.Distance(from, b.at):0.00}), {d.y:0.00} up, {Vector3.Dot(d, b.looks):0.00} before it, found {tar.Before_(him.moves.At, 1.5f) != null}, rides {who.Rides}, trip {who.trip}, seat {who.seat}, laden {who.Laden}, down {him.Down}, stage {him.moves.Stage}, in the air {him.flight.Airborne} {him.moves.Up:0.00}, ground {him.moves.Ground:0.00}, menu {who.hud && who.hud.Menu}, pushing {who.Pushing}, takes {b.of.Takes(Tarmac.Clock)}");
+            }
+            Why("after 10 steps");
             string says = who.PushHint(out var over);
             Need(says == "Push the button" && Vector3.Distance(over, b.at) < .5f, $"no word of the button: {says}");
             Need(who.PushButton(), "he does not go to the button");
