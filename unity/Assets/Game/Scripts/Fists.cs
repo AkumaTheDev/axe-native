@@ -27,6 +27,7 @@ public static class Fists
         if (speed.magnitude < 2) speed = out_ * 2;
         Vector3 tip = at + out_ * Reach;
         bool hit = Loose.Punch(elbow, tip, speed) | Glass.Strike(elbow, tip, .45f, speed);
+        if (!hit && player && player.Cuts(elbow, (tip - elbow).normalized, Vector3.Distance(elbow, tip), .05f, 15, false)) hit = true;
         if (!hit && (Physics.Linecast(elbow, tip, out var h, World, QueryTriggerInteraction.Ignore) || Physics.Linecast(from, tip, out h, World, QueryTriggerInteraction.Ignore)))
         {
             hit = true;

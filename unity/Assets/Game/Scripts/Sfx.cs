@@ -274,6 +274,8 @@ public static class Sfx
 
     // gun: its place in GunSpec.All
     public static void Shot(int gun) { Warm(); Play(guns[gun].fire[Random.Range(0, 3)], 1, .05f); }
+    // somebody else's, from where he stands
+    public static void Shot(int gun, Vector3 at) { Warm(); float d = Away(at); Play(guns[gun].fire[Random.Range(0, 3)], Fall(d, 9) * .9f, .05f, d / 343); }
     public static void Load(int gun) { Warm(); Play(guns[gun].load, 1, 0); }
     public static void Smack() { Warm(); Play(fist.fire[Random.Range(0, 2)], 1, .05f); }
     public static void Hit(Surface s, Vector3 at) { Warm(); Play(thuds[(int)s], Fall(Away(at), 5), .08f); }

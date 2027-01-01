@@ -460,6 +460,7 @@ public partial class Tiger : MonoBehaviour
     {
         Vector3 at = head.position + transform.forward * .5f;
         Person.Blast(at, 1.9f, 3.4f);
+        if (Rider) Rider.Cuts(head.position - transform.forward * .5f, transform.forward, 1.9f, .45f, 60);
         Loose.Blast(at, 1.2f);
         if (Rider) Rider.cam.Shake(.05f);
     }

@@ -27,7 +27,7 @@ public class Sender : MonoBehaviour
     {
         var b = p.body;
         t.at = (uint)(long)(now * 1000);
-        t.health = 100;
+        t.health = Mathf.RoundToInt(p.Health);
         Teller.Take(b, p, t);
         if (b.car && b.car == p.car) his = Told.Has.Car; else if (b.mount && b.mount == p.tiger) his = Told.Has.Tiger;
         t.has |= his;

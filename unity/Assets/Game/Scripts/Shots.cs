@@ -16,7 +16,7 @@ public class Shots : MonoBehaviour
     class Line { public LineRenderer r; public float t; }
     class Mark { public Transform t; public Renderer r; public float age, size; public Transform on; public Vector3 at; public Quaternion turn; }
     class Case { public Transform t; public Vector3 vel, axis; public float spin, floor, age; public bool lies; }
-    class Rocket { public Transform t; public Light light; public Vector3 from, to, dir, normal; public float time, age, laid; public bool lands; public Transform on; }
+    class Rocket { public Transform t; public Light light; public Vector3 from, to, dir, normal; public float time, age, laid; public bool lands; public Transform on; public int by; }
     readonly List<Line> lines = new List<Line>();
     readonly List<Mark> marks = new List<Mark>();
     readonly List<Case> cases = new List<Case>();
@@ -223,7 +223,8 @@ public class Shots : MonoBehaviour
     }
 
     // ---- the bazooka
-    public void Launch(Vector3 from, Vector3 to, bool lands, RaycastHit hit, Vector3 tail)
+    // by: the other player who fired it, 0 for him here
+    public void Launch(Vector3 from, Vector3 to, bool lands, RaycastHit hit, Vector3 tail, int by = 0)
     {
         Vector3 dir = (to - from).normalized;
         Flash(from, dir, 1.6f, 4, 9);
@@ -247,16 +248,17 @@ public class Shots : MonoBehaviour
         r.from = from; r.to = to; r.dir = dir; r.lands = lands; r.normal = lands ? hit.normal : -dir;
         r.on = lands && hit.collider ? hit.collider.transform : null;
         r.time = Mathf.Max(.02f, Vector3.Distance(from, to) / Speed);
+        r.by = by;
         r.age = r.laid = 0;
         r.t.localScale = Vector3.one * GunSpec.All[2].size;
         r.t.SetPositionAndRotation(from - dir * Middle, Quaternion.LookRotation(dir));
         r.t.gameObject.SetActive(true);
-        if (player) player.cam.Shake(.05f);
+        if (player && by == 0) player.cam.Shake(.05f);
     }
     // the warhead's mesh is where it sits in the tube: this far ahead of the gun's middle
     static float Middle => .76f * GunSpec.All[2].size;
 
-    public void Burst(Vector3 at, Vector3 normal, Transform on)
+    public void Burst(Vector3 at, Vector3 normal, Transform on, int by = 0)
     {
         Vector3 Out(float speed) => (Random.insideUnitSphere + normal * .6f).normalized * speed;
         Vector3 mid = at + normal * .25f;
@@ -289,6 +291,7 @@ public class Shots : MonoBehaviour
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float away = to.magnitude, close = 1 - away / Reach;
         player.cam.Shake(.2f * Mathf.Clamp01(1.3f - away / 22));
+        if (by != 0 && close > .1f) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(away, .1f), 150 * close);
         // only one that goes off close by takes him off his feet
         if (close > .38f) player.Knock((to / Mathf.Max(away, .1f) + Vector3.up * .5f) * (Throw * close));
     }
@@ -361,7 +364,7 @@ public class Shots : MonoBehaviour
             }
             if (r.age < r.time) continue;
             r.t.gameObject.SetActive(false);
-            Burst(r.to, r.normal, r.on);
+            Burst(r.to, r.normal, r.on, r.by);
         }
     }
     // for checks

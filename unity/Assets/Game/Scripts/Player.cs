@@ -81,15 +81,27 @@ public partial class Player : MonoBehaviour
     void Rise()
     {
         stoodUp = false;
+        Up_();
         body.Stand(out var at, out float yaw);
         transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
         body.moves.Place(at, yaw);
         body.flight.Read(body.moves);
     }
 
+    // his axe, fist or boomerang on another player
+    public bool Cuts(Vector3 from, Vector3 way, float far, float thick, float harm, bool blood = true)
+    {
+        if (!Online.Main) return false;
+        var o = Online.Main.Met(from, way, far, thick, out var at, out _);
+        if (o == null) return false;
+        Online.Main.Strike(o, at, way, harm, blood);
+        return true;
+    }
+
     void Update() { long since = Shares.Clock; Live(); Shares.Add("player", since); }
     void Live()
     {
+        Mend(Time.deltaTime);
         if (stoodUp) Rise();
         cooldown -= Time.deltaTime;
         bool down = body.Down;
@@ -272,7 +284,7 @@ public partial class Player : MonoBehaviour
         Vector3 now = body.arms.AxeHead;
         if (s.stage == Swing.Stage.Strike && Time.deltaTime > 0) Glass.Strike(transform.position + Vector3.up * .75f + Vector3.ProjectOnPlane(headWas - transform.position, Vector3.up) * .3f, now, 1, (now - headWas) / Time.deltaTime, .16f);
         headWas = now;
-        if (hit && !target) Person.Cut(transform.position, transform.forward);
+        if (hit && !target) { Person.Cut(transform.position, transform.forward); Cuts(transform.position + Vector3.up * .75f, transform.forward, 1.5f, .25f, 55); }
         if (!hit || !target) return;
         s.bit = true;
         body.moves.Bite();

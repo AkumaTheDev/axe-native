@@ -11,7 +11,7 @@ public class Marker : MonoBehaviour
     public Shots shots;
     public ParticleSystem balls;
     const float Speed = 55, BallSize = .036f, BurstReset = .35f;
-    struct Flight { public float due, gone; public Vector3 from; public RaycastHit hit; public bool lands; public Vector3 dir; }
+    struct Flight { public float due, gone; public Vector3 from; public RaycastHit hit; public bool lands, theirs; public Vector3 dir; }
     readonly List<Flight> flights = new List<Flight>();
     float spare, lastShot = -9;
     int burst;
@@ -20,10 +20,10 @@ public class Marker : MonoBehaviour
     public bool Landed { get; private set; }
     bool struck;
 
-    public void Run(bool fire, bool aim, bool reload, float speed)
+    public void Run(bool fire, bool aim, bool reload, float speed, float dt = -1)
     {
         var g = body.sim;
-        spare = Mathf.Min(spare + Time.deltaTime, .1f);
+        spare = Mathf.Min(spare + (dt < 0 ? Time.deltaTime : dt), .1f);
         pressed |= reload;
         for (; spare >= 1f / 60; spare -= 1f / 60)
         {
@@ -68,6 +68,18 @@ public class Marker : MonoBehaviour
         if (kind == GunSpec.Kind.Rocket)
             foreach (var m in Glass.Panes(muzzle, path.normalized, path.magnitude + .03f)) { to = m.at; path = to - muzzle; pane = true; break; }
         Vector3 dir = path.normalized;
+        // another player in its way is what it meets
+        Online.Other met = null; Vector3 there = to; bool skull = false;
+        if (Online.Main && kind != GunSpec.Kind.Paint)
+        {
+            // (where the crosshair is on him, the shot from the barrel goes there too)
+            if (Online.Main.Met(from, way, Vector3.Distance(from, to) + .3f, 0, out var seen, out _) != null) dir = (seen + way * .05f - muzzle).normalized;
+            met = Online.Main.Met(muzzle, dir, path.magnitude + .3f, .02f, out there, out skull);
+            if (met != null && Glass.Ray(muzzle, dir, Vector3.Distance(muzzle, there) - .05f, out _)) met = null;
+            if (met != null) { to = there; path = to - muzzle; lands = kind == GunSpec.Kind.Rocket; hit = new RaycastHit { point = to, normal = -dir }; pane = false; }
+            else dir = path.normalized;
+        }
+        if (Online.Main) Online.Main.Shot(body.which, muzzle, to, lands);
         Sfx.Shot(body.which);
         switch (g.spec.kind)
         {
@@ -80,7 +92,9 @@ public class Marker : MonoBehaviour
                 Glass.Round(muzzle, dir, path.magnitude);
                 shots.Round(muzzle, to, lands, hit);
                 shots.Shell(body.arms.Port, body.arms.Side, body.arms.Ahead, body.flight.across);
-                struck |= lands;
+                struck |= lands || met != null;
+                // as with everybody else: eighteen a round, less from 35 m on, more to the head
+                if (met != null) Online.Main.Strike(met, there, dir, 18 * Mathf.Lerp(1, .65f, (path.magnitude - 35) / 85) * (skull ? 2.4f : 1));
                 break;
             default:
                 shots.Launch(muzzle, to, lands && !pane, hit, body.arms.Tail);
@@ -121,6 +135,15 @@ public class Marker : MonoBehaviour
             Vector3 at = f.from + f.dir * f.gone;
             f.gone += step;
             flights[i] = f;
+            // paint on another player
+            if (!f.theirs && Online.Main && Online.Main.Met(at, f.dir, step, .03f, out var there, out _) is Online.Other o)
+            {
+                Online.Main.Strike(o, there, f.dir, 5, false);
+                flights.RemoveAt(i);
+                Landed = true;
+                Pop(there);
+                continue;
+            }
             bool skin = Flesh.Ray(at, f.dir, step, out var on);
             var panes = Glass.Panes(at, f.dir, skin ? on.far : step);
             if (panes.Count > 0)
@@ -161,6 +184,21 @@ public class Marker : MonoBehaviour
         balls.SetParticles(air, n);
     }
     public void Clear() => Landed = false;
+    // another player's shot, as it is seen and heard here
+    public void Seen(int gun, Vector3 from, Vector3 to, bool ends, int by)
+    {
+        Vector3 path = to - from, dir = path.normalized;
+        var kind = GunSpec.All[gun].kind;
+        Sfx.Shot(gun, from);
+        bool lands = Glass.Ray(to - dir * .3f, dir, .6f, out var hit) && !Person.Of(hit.collider);
+        if (kind == GunSpec.Kind.Paint)
+        {
+            balls.Emit(new ParticleSystem.EmitParams { position = from, velocity = dir * Speed, startLifetime = Mathf.Max(.016f, path.magnitude / Speed), startSize = BallSize }, 1);
+            flights.Add(new Flight { due = path.magnitude, from = from, hit = hit, lands = lands, dir = dir, theirs = true });
+        }
+        else if (kind == GunSpec.Kind.Bullet) shots.Round(from, to, lands, hit);
+        else { if (!lands) hit = new RaycastHit { point = to, normal = -dir }; shots.Launch(from, to, ends, hit, from - dir * .9f, by); }
+    }
     // for checks: one ball from here that way
     public void Test(Vector3 from, Vector3 way, float range)
     {

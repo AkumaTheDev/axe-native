@@ -1,151 +1,108 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
-// Checks of his bare fists (00's five punches, his guard, what they meet) and of which landings he keeps his feet in.
-public static partial class Build
+// Players shooting at each other: a hit is a hit and a miss a miss, what is sent is what the other one takes, and who has nothing left goes down.
+static partial class Build
 {
-    static void Bare(bool on)
+    static void Fights()
     {
+        var on = UnityEngine.Object.FindFirstObjectByType<Online>();
+        Online.Main = on; Player.Main = who;
+        bool car__ = who.car && who.car.gameObject.activeSelf; if (who.car) who.car.gameObject.SetActive(false);
+        var heard = new List<byte[]>();
+        on.also = w => { var b = new byte[w.n]; Buffer.BlockCopy(w.b, 0, b, 0, w.n); heard.Add(b); };
+        // the other one stands nine metres before him, as he himself stands
         Weapon(false);
-        him.bare = on;
-        him.axe.GetComponent<Renderer>().enabled = !on;
-    }
+        Stand(0, 0, 0); Play(30);
+        var t = new Told(); Teller.Take(him, who, t);
+        Vector3 off = new Vector3(0, 0, 9); off.y = H(0, 9) - H(0, 0);
+        var o = on.Join(9, "Axe 9", "");
+        o.g = UnityEngine.Object.Instantiate(on.guestLike); o.g.gameObject.SetActive(true); o.g.Setup(him);
+        t.place += off; o.g.now.Between(t, t, 0, 1); o.g.Stand(.02f, null);
 
-    // one 60th of a second with the button down or not
-    static void Box(bool press, float stick = 0)
-    {
-        him.moves.Ask(new Vector2(0, stick), face, 0, false, true, false, false, 0);
-        him.moves.Fists(press);
-        World.Main.Fill(him.moves.At, him.moves);
-        Vector3 was = him.moves.At;
-        him.moves.Step(beat);
-        who.Keep(him.moves, was);
-        him.flight.Read(him.moves);
-        him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
+        // lines past him and through him
+        Vector3 chest = o.g.Bone(2).position, head = o.g.Head + Vector3.up * .12f, knee = o.g.Bone(7).position, from = chest - Vector3.forward * 9;
+        void At(string what, Vector3 to, bool hits, bool top)
+        {
+            var met = on.Met(from, (to - from).normalized, 40, 0, out var at, out bool skull);
+            Need(met == o == hits && (!hits || skull == top && Vector3.Distance(at, to) < .5f), $"a shot at {what}: {(met == null ? "misses" : "hits")}{(skull ? " the head" : "")}, {Vector3.Distance(at, to):0.00} m from it");
+        }
+        At("his chest", chest, true, false); At("his head", head, true, true); At("his knee", knee, true, false);
+        At("the air beside him", chest + Vector3.right * .55f, false, false); At("the air over him", head + Vector3.up * .5f, false, false); At("the air before his feet", o.g.Bone(8).position + Vector3.right * .6f, false, false);
+        Need(on.Met(from, Vector3.forward, 5, 0, out _, out _) == null, "a shot hits him from further off than it goes");
+        // the tightest: a limb end on, and one the line runs along
+        Need(Online.Passes(Vector3.zero, Vector3.forward, 10, new Vector3(0, 0, 4), new Vector3(0, 0, 6), .1f, out float d) && Mathf.Abs(d - 3.9f) < .12f, $"a limb end on is met at {d:0.00}");
+
+        // the rifle itself, as his thumb fires it
+        him.Take(1); him.axe.GetComponent<Renderer>().enabled = false;
+        void Aims(Vector3 to) { for (int i = 0; i < 3; i++) { Vector3 w = (to - who.cam.Pivot).normalized; who.cam.See(Mathf.Atan2(w.x, w.z) * Mathf.Rad2Deg, -Mathf.Asin(w.y) * Mathf.Rad2Deg, true, 0); him.look = who.cam.Look; } }
+        Aims(chest); Play(40, each: i => him.sim.Tick(false, true, false, 0, out _));
+        Aims(chest);
+        float off_ = Vector3.Angle(who.cam.Look, chest - who.cam.Pivot);
+        Need(off_ < 1, $"the look is {off_:0.0} degrees off him");
+        int shots_ = 0, hits_ = 0; float harm = 0; byte[] last = null;
+        void Fires(int frames, Func<int, bool> trigger)
+        {
+            heard.Clear(); shots_ = hits_ = 0; harm = 0;
+            for (int i = 0; i < frames; i++) { Time_(); who.marker.Run(trigger(i), true, false, 0, Fixed * 1.001f); who.marker.Fly(Fixed); }
+            foreach (var b in heard) { if (b[1] == Online.Shoots) shots_++; if (b[1] == Online.Hurts) { hits_++; harm += b[4]; last = b; } }
+        }
+        void Time_() { who.shots.Tick(Fixed); }
+        him.sim.mag = 30;
+        Fires(60, i => true);
+        Debug.Log($"AXE fight: the rifle fires {shots_} rounds at him, {hits_} hit, {harm:0} of harm");
+        Need(shots_ >= 3 && hits_ >= shots_ * .6f, $"of {shots_} rounds aimed at him {hits_} hit");
+        Shot("99-fight", him.transform.position + new Vector3(1.6f, 1.5f, -2.2f), chest, 42, 1280, 592);
+        Aims(chest + Vector3.right * 2); him.sim.mag = 30;
+        Fires(60, i => true);
+        Need(shots_ >= 3 && hits_ == 0, $"of {shots_} rounds two metres beside him {hits_} hit");
+        // a tree trunk, a wall: something solid between them saves him
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube); wall.transform.position = chest - Vector3.forward * 2; wall.transform.localScale = new Vector3(4, 4, .2f);
         Physics.SyncTransforms();
-        him.Pose(beat);
-        alive.Swing(beat);
-    }
+        Aims(chest); him.sim.mag = 30;
+        Fires(60, i => true);
+        Need(shots_ >= 3 && hits_ == 0, $"{hits_} of {shots_} rounds go through a wall");
+        UnityEngine.Object.DestroyImmediate(wall); Physics.SyncTransforms();
+        // paint does little, and never blood
+        him.Take(0); him.sim.Draw(); Play(30, each: i => him.sim.Tick(false, true, false, 0, out _)); Aims(chest); him.sim.mag = 60;
+        Fires(90, i => i < 50);
+        Need(hits_ >= 2 && last != null && last[4] == 5 && last[5] == 0, $"{hits_} of {shots_} balls of paint hit him");
 
-    static void Fights(Vector3 door)
-    {
-        // jumps and hops with the jetpack, by how far he drops at the end of them
-        float Drop(int burn, float stick)
-        {
-            Stand(0, 0, 0);
-            Play(20);
-            Play(4, stick, false, true);
-            Play(10, stick);
-            if (burn > 0) Play(burn, stick, false, true);
-            float top = -99, from = him.moves.At.y, fell = 0;
-            for (int i = 0; i < 900 && fell == 0; i++) { top = Mathf.Max(top, him.moves.At.y - from); if (!him.flight.Airborne) break; Play(1, stick); fell = him.flight.fell; }
-            Need(!him.flight.Airborne, "he never comes down");
-            Debug.Log($"AXE came down {fell:0.0} m after {burn} steps of thrust, {top:0.0} m up at most");
-            return fell;
-        }
-        foreach (int burn in new[] { 0, 30, 60, 90 }) foreach (float stick in new[] { 0f, 1f }) Need(Drop(burn, stick) < Player.HighFall, "he falls over landing from a jump or a hop with the jetpack");
-        Need(Drop(240, 0) > Player.HighFall, "a fall from high up does not take him off his feet");
-
-        // the five punches of the chain, one tap each
-        Bare(true);
-        Stand(0, 0, 0);
-        for (int i = 0; i < 40; i++) Box(false);
-        Shot("70-bare", 1.5f, .9f, 1.7f, .75f, 38, 640, 592);
-        string sides = "", names = "";
-        float inHead = 0, reach = 0, bent = 0, open = 0, straight = 1;
-        int first = him.moves.Punches;
-        string[] name = { "jab", "cross", "hook-left", "hook-right", "uppercut" };
-        for (int n = 0; n < 5; n++)
-        {
-            int count = him.moves.Punches;
-            float far = 0;
-            bool shot = false;
-            for (int i = 0; i < 60; i++)
-            {
-                Box(i < 4);
-                for (int s = 0; s < 2; s++)
-                {
-                    inHead = Mathf.Max(inHead, him.arms.InHead(him.arms.Hands.Palm(s), .02f, out _));
-                    if (him.moves.FistLive && s == him.moves.PunchSide) far = Mathf.Max(far, Vector3.Dot(him.arms.Hands.Palm(s) - him.transform.position, him.transform.forward));
-                }
-                if (!shot && him.moves.PunchStage == 3)
-                {
-                    shot = true;
-                    int s = him.moves.PunchSide;
-                    bent = Mathf.Max(bent, him.arms.Hands.Bend(s)); open = Mathf.Max(open, him.arms.Hands.Open(s));
-                    if (n < 2) straight = Mathf.Min(straight, him.arms.Hands.Stretch(s));
-                    Close($"76-{n}-{name[n]}-fist", him.arms.Hands.Palm(s), 1.1f, .25f, .7f, 26);
-                    sides += him.moves.PunchSide == 0 ? "L" : "R"; Shot($"71-{n}-{name[n]}", 1.5f, .9f, 1.5f, .8f, 38, 640, 592); Shot($"71-{n}-{name[n]}-side", 2.2f, .8f, .3f, .8f, 38, 640, 592);
-                }
-                if (shot && him.moves.PunchStage == 0) break;
-            }
-            if (him.moves.Punches != count) names += name[n][0];
-            reach = Mathf.Max(reach, far);
-            Need(far > (n < 2 ? .28f : n < 4 ? .24f : .2f), $"the {name[n]} does not reach out ({far:0.00} m)");
-        }
-        for (int i = 0; i < 12; i++) Box(false);
-        Shot("72-guard", .9f, 1, 1.9f, .85f, 34, 640, 592);
-        Close("76-guard-fist", him.arms.Hands.Palm(0), .9f, .2f, 1.1f, 26);
-        Shot("72-guard-side", 2.1f, .8f, .1f, .8f, 34, 640, 592);
-        int thrown = him.moves.Punches - first;
-        Debug.Log($"AXE punches {thrown} ({names}), hands {sides}, furthest {reach:0.00} m, a hand {inHead * 1000:0.0} mm in his head, guard {him.moves.Guard:0.0}, wrist bent {bent:0} degrees, fingers {open * 1000:0} mm out, straight punches {straight * 100:0}% stretched");
-        Need(bent < 20 && open < .012f, "his hand is no fist");
-        Need(straight > .8f, "his jab and cross are not straight");
-        Need(thrown == 5 && sides == "LRLRR", "five taps are not 00's five punches");
-        Need(inHead < .012f, "his fists go into his face");
-        Need(him.moves.Guard > .9f, "his guard is not up after a punch");
-        for (int i = 0; i < 240; i++) Box(false);
-        Need(him.moves.Guard < .05f, "his guard never comes down");
-        // running with nothing in his hands
-        for (int i = 0; i < 40; i++) Box(false, 1);
-        Shot("73-run-bare", 1.7f, .8f, 1.2f, .7f, 40, 640, 592);
-
-        // at a table: a punch knocks things off
-        var mode = Physics.simulationMode;
-        Physics.simulationMode = SimulationMode.Script;
-        Stand(door + new Vector3(.2f, 0, 4), 0);
-        Physics.SyncTransforms();
-        var loose = World.Main.Shop.GetComponentInChildren<global::Loose>();
-        int moved = 0, landed = 0;
-        foreach (var g in loose.all.GroupBy(p => p.tray).Where(g => g.All(p => p.thing.body.isKinematic)))
-        {
-            var tray = g.First(p => p.under == 0).thing.transform;
-            bool stood = false;
-            for (int k = 0; k < 16 && !stood; k++)
-            {
-                Vector3 way = Quaternion.Euler(0, k * 22.5f, 0) * Vector3.back, at = tray.position + way * .55f;
-                if (!Physics.Raycast(at + Vector3.up * .6f, Vector3.down, out var f, 3, Feet.World) || f.point.y > tray.position.y - .5f) continue;
-                at.y = f.point.y;
-                if (Physics.CheckCapsule(at + Vector3.up * .4f, at + Vector3.up * 1.1f, .24f, Feet.World)) continue;
-                Stand(at + Vector3.up * .02f, Quaternion.LookRotation(-way).eulerAngles.y);
-                for (int i = 0; i < 20; i++) Box(false);
-                stood = true;
-            }
-            if (!stood) continue;
-            var start = g.ToDictionary(p => p, p => p.thing.transform.position);
-            for (int i = 0; i < 100; i++)
-            {
-                Box(i % 20 < 4);
-                if (Fists.Land(him, null, beat)) { landed++; if (landed == 1) Shot("74-punch", him.transform.position + him.transform.rotation * new Vector3(1.1f, 1.5f, .1f), tray.position, 50, 960, 592); }
-                Physics.Simulate(beat);
-                loose.Show();
-            }
-            moved = g.Count(p => Vector3.Distance(p.thing.transform.position, start[p]) > .05f);
-            Shot("75-punched", him.transform.position + him.transform.rotation * new Vector3(1.1f, 1.5f, .1f), tray.position, 50, 960, 592);
-            Debug.Log($"AXE punched at a tray: {landed} of 5 landed, {moved} of {start.Count} moved, furthest {g.Max(p => Vector3.Distance(p.thing.transform.position, start[p])):0.00} m");
-            break;
-        }
-        Need(landed > 1 && moved > 1, "his punches do not land on what stands on a table");
-        Physics.simulationMode = mode;
-
-        // and the axe again: the guard comes down
-        for (int i = 0; i < 4; i++) Box(true);
-        for (int i = 0; i < 10; i++) Box(false);
-        Bare(false);
-        Play(20);
-        Need(him.moves.Guard < .05f, "his guard stays up with the axe in his hand");
-        Stand(door + new Vector3(.2f, 0, -4), 0);
-        Play(20);
+        // and the other way round: what he is told that others did to him
+        Weapon(false); Stand(0, 0, 0); Play(20);
+        o.g.Stand(.02f, null);
+        var w_ = new Wire(64);
+        void Told_(Action<Wire> rest, int kind) { w_.Clear(); w_.Byte(2); w_.Short(9); w_.Byte(kind); rest(w_); var b = new byte[w_.n]; Buffer.BlockCopy(w_.b, 0, b, 0, w_.n); on.Hear(new Line.Said { b = b }); }
+        void Hurts_(int whom, int much) => Told_(w => { w.Short(whom); w.Byte(much); w.Byte(1); w.Near(Vector3.up * .2f); w.Part(0, 1); w.Part(0, 1); w.Part(-1, 1); }, Online.Hurts);
+        Need(who.Health == Player.Whole, $"he starts with {who.Health}");
+        Hurts_(on.Me + 77, 18);
+        Need(who.Health == Player.Whole, "what hits another one hurts him");
+        for (int i = 1; i <= 5; i++) { Hurts_(on.Me, 18); Need(Mathf.Abs(who.Health - (100 - 18 * i)) < .01f && !him.Down, $"after {i} rounds he has {who.Health} left"); }
+        foreach (var (gun, name) in new[] { (0, "paint"), (1, "a round"), (2, "a rocket") })
+            Told_(w => { w.Byte(gun); w.Byte(1); w.Place(o.g.Bone(19).position); w.Place(him.transform.position + new Vector3(3, 0, 1)); }, Online.Shoots);
+        Need(who.shots.Flying == 1, "another one's rocket is not seen");
+        for (int i = 0; i < 90; i++) { who.shots.Tick(Fixed); who.marker.Fly(Fixed); }
+        heard.Clear();
+        Hurts_(on.Me, 18);
+        Need(him.Down && who.Health <= 0, $"with {who.Health} left he stays on his feet");
+        Need(heard.Exists(b => b[1] == Online.Falls && b[2] == 9) && on.News == "Axe 9 took down you", "nobody is told who took him down: " + on.News);
+        Hurts_(on.Me, 18);
+        bool up = false;
+        for (int i = 0; i < 700 && !up; i++) { Physics.Simulate(Fixed); up = him.Step(i > 60); him.Pose(Fixed); }
+        who.Up_();
+        Need(up && who.Health == Player.Whole, $"up again he has {who.Health}");
+        Hurts_(on.Me, 50);
+        Need(who.Health == Player.Whole, "he is hurt again before he can look round");
+        who.Mend(3.1f); Hurts_(on.Me, 50);
+        Need(Mathf.Abs(who.Health - 50) < .01f, $"three seconds later he can still not be hurt: {who.Health}");
+        who.Mend(3); Need(Mathf.Abs(who.Health - 50) < .01f, "he mends at once");
+        for (int i = 0; i < 80; i++) who.Mend(.1f);
+        Need(who.Health == Player.Whole, $"after a quiet while he has only {who.Health}");
+        on.also = null;
+        UnityEngine.Object.DestroyImmediate(o.g.gameObject);
+        on.others.Clear(); Online.Main = null; Player.Main = null;
+        if (who.car) who.car.gameObject.SetActive(car__);
+        Weapon(false); Stand(0, 0, 0); Play(20);
     }
 }

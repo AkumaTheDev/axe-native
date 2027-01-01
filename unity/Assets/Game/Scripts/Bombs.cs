@@ -12,7 +12,7 @@ public class Bombs : MonoBehaviour
     public Material plasma;
     public Mesh ball;
     public ParticleSystem sparks;
-    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck, theirs; public float age, left, clear; }
+    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck, theirs; public int by; public float age, left, clear; }
     class Wave { public Transform t; public Renderer r; public Light light; public float age; }
     readonly List<Bomb> alive = new List<Bomb>();
     readonly List<Wave> waves = new List<Wave>();
@@ -85,9 +85,9 @@ public class Bombs : MonoBehaviour
     }
     // somebody else's: it flies here as it does there
     const float Inside = .07f;
-    public void Comes(Vector3 at, Vector3 vel, bool car = false)
+    public void Comes(Vector3 at, Vector3 vel, int by, bool car = false)
     {
-        var b = new Bomb { vel = vel, theirs = true, clear = car ? Inside : 0 };
+        var b = new Bomb { vel = vel, theirs = true, by = by, clear = car ? Inside : 0 };
         b.t = Ball("Bomb", out b.r, out b.light, 1.6f);
         b.t.position = at;
         alive.Add(b);
@@ -146,7 +146,7 @@ public class Bombs : MonoBehaviour
             b.light.intensity = g * 1.4f;
             if (b.stuck ? b.left > 0 : b.age < MaxFlight) continue;
             alive.RemoveAt(i);
-            Burst(b.t.position);
+            Burst(b.t.position, b.by);
             Kill(b.t);
         }
         for (int i = waves.Count - 1; i >= 0; i--)
@@ -161,7 +161,8 @@ public class Bombs : MonoBehaviour
         }
     }
 
-    public void Burst(Vector3 at)
+    // by: the other player who threw it, 0 for him here
+    public void Burst(Vector3 at, int by = 0)
     {
         var w = new Wave();
         w.t = Ball("Wave", out w.r, out w.light, 9);
@@ -191,6 +192,7 @@ public class Bombs : MonoBehaviour
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float d = to.magnitude, near = 1 - d / Reach;
         player.cam.Shake(.12f * Mathf.Clamp01(1.4f - d / 12));
+        if (near > 0 && by != 0) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(d, .1f), 130 * near);
         if (near > 0) player.Knock((to / Mathf.Max(d, .1f) + Vector3.up * .5f) * (Shove * near));
     }
 }

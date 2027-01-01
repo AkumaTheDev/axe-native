@@ -6,7 +6,7 @@ using UnityEngine;
 // Everybody else in the forest. Keeps the line to the server open, brings in who comes and lets go who leaves, and in every picture puts the
 // others, their cars and their tigers where their own phones say, before this phone's player is posed.
 [DefaultExecutionOrder(-12)]
-public class Online : MonoBehaviour
+public partial class Online : MonoBehaviour
 {
     public static Online Main;
     public const string Host = "play.schizod.io";
@@ -136,17 +136,18 @@ public class Online : MonoBehaviour
     {
         wire.Read(b, 1, b.Length - 1);
         int who = wire.UShort(), kind = wire.Byte();
+        if (kind is Shoots or Hurts or Falls) { Fought(who, kind); return; }
         if (kind == Bomb)
         {
             Vector3 at = wire.Place(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
-            if (!wire.Broken && others.ContainsKey(who) && (at - player.transform.position).magnitude < 200) player.bombs.Comes(at, vel);
+            if (!wire.Broken && others.ContainsKey(who) && (at - player.transform.position).magnitude < 200) player.bombs.Comes(at, vel, who);
         }
         if (kind == Slung)
         {
             int of = wire.UShort();
             Vector3 at = wire.Near(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
             Car from = of == Me ? player.car : others.TryGetValue(of, out var h) ? h.car : null;
-            if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going, true);
+            if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going, who, true);
         }
         if (kind is Door or Window)
         {

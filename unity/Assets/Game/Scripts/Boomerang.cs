@@ -204,6 +204,14 @@ public class Boomerang : MonoBehaviour
         if (far < 1e-5f) return false;
         Vector3 way = step / far, speed = way * (out_ ? vel.magnitude : Back);
         Glass.Strike(was, was + step + way * Round, 1, speed);
+        // another player
+        if (Online.Main && Online.Main.Met(was - way * Round, way, far + 2 * Round, Round, out var there, out _) is Online.Other o && struck.Add(o.g))
+        {
+            Hits++;
+            Online.Main.Strike(o, there, way, 45);
+            Strikes(there);
+            if (out_) { flying.position = there - way * Round; Home(); return true; }
+        }
         // people and the tiger by their own skin
         if (Flesh.Ray(was - way * Round, way, far + 2 * Round, out var f) && struck.Add(f.skin))
         {
