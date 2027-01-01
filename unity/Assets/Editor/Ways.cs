@@ -88,6 +88,7 @@ public static partial class Build
 
         Rings();
         Streets();
+        Lit_();
         // along the left lane and clockwise round the roundabout, off again on the other side
         car_.Driven = true; car_.motor.Start(true);
         float jolt = 0, off = -99, far = 0, fast = 0;

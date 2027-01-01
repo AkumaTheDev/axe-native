@@ -91,7 +91,8 @@ public partial class Tarmac : MonoBehaviour
     bool Has(long key) => laid.ContainsKey(key) || jobs.Count > 0 && Comes(key);
 
     // ---- one mesh of everything that lies there. uv: metres to the right of the middle, metres along; second: what is painted on it (0 a
-    // broken line, 1 a longer one that warns, 2 a ring, 3 kerb, 4 a cat's eye, 5 slabs), metres to the give-way line, half the tarmac here (its sign: which side drives up to that line), kerbed
+    // broken line, 1 a longer one that warns, 1.4 bare, by the
+    // lights, 2 a ring, 3 kerb, 4 a cat's eye, 5 a mark), metres to the give-way line, half the tarmac here (its sign: which side drives up to that line), kerbed
     class Heap
     {
         public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
@@ -143,7 +144,8 @@ public partial class Tarmac : MonoBehaviour
         c.sharedMaterial = hard;
         c.sharedMesh = m;
         if (kind < 2) { Signs(o.transform, kind == 1, line, part * Length); Street(o.transform, kind == 1, line, part * Length); }
-        if (kind == 2) Arrows(o.transform, line, part);
+        if (kind == 2) { Arrows(o.transform, line, part); Plaques(o.transform, line, part); }
+        if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Crossing_(o.transform);
         return o;
     }
     public static bool Is(Collider c) => hard && c.sharedMaterial == hard;
@@ -174,7 +176,7 @@ public partial class Tarmac : MonoBehaviour
                 float off = Over[j] * half;
                 Vector2 p = mid + right * off;
                 float round = Vector2.Distance(p, ring);
-                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(bend > .011f || r < Roads.Ring + 48 ? 1 : 0, round - Roads.Ring, towards * half, kerb));
+                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(Controlled(east, line, t) ? 1.4f : bend > .011f || r < Roads.Ring + 48 ? 1 : 0, round - Roads.Ring, towards * half, kerb));
                 if (j == 0) first[i] = q;
             }
             // its broken edge goes under the grass

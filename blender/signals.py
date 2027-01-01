@@ -1,7 +1,7 @@
 # British traffic signals, after the Traffic Signs Manual chapter 6 (Open Government Licence): the three-light head with its backing board and white
 # border (diagram 3000), the red and green man (4002.1), the push button box (4003) and the grey post with its cap, door and collar.
 # Metres, life size. Each faces -y here; the post stands on the origin, the heads and the box are told from the post's middle at their own height.
-#   blender.sh -b --python signals.py -- <out folder> [bake size] [picture]
+#   blender.sh -b --python signals.py -- <out folder> [bake size] [1: also put it into the game]
 # Everything has its own piece of one picture, baked with Cycles: grime in the corners, dust on what lies level, the spangle of the zinc.
 import bpy,bmesh,math,sys,os,time
 from mathutils import Vector,Matrix
@@ -12,6 +12,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene
 PI=math.pi;M=Matrix.Translation;Rot=lambda d,a:Matrix.Rotation(math.radians(d),4,a)
 # ---- what things are made of. Each gives a colour, a roughness and a height; the lamps' own number goes into the corners' colour
 mats={}
+CLEAN={'red','amber','green','redman','greenman','face','wait'}
 def mat(name,build):
     m=bpy.data.materials.new(name);m.use_nodes=True;t=m.node_tree;t.nodes.clear();N=lambda k,**v:(lambda n:([setattr(n,a,b) for a,b in v.items()],n)[1])(t.nodes.new('ShaderNode'+k))
     L=lambda a,b:t.links.new(a,b)
@@ -19,10 +20,10 @@ def mat(name,build):
     # dust where it faces the sky, grime where little light comes
     geo=N('NewGeometry');sep=N('SeparateXYZ');L(geo.outputs['Normal'],sep.inputs[0]);ao=N('AmbientOcclusion',samples=12);ao.inputs['Distance'].default_value=.09
     no=N('TexNoise');no.inputs['Scale'].default_value=38;no.inputs['Detail'].default_value=6;tc=N('TexCoord');L(tc.outputs['Object'],no.inputs['Vector'])
-    up=N('MapRange');up.inputs[1].default_value=.35;up.inputs[2].default_value=1;up.inputs[4].default_value=.5;L(sep.outputs['Z'],up.inputs[0])
+    up=N('MapRange');up.inputs[1].default_value=.35;up.inputs[2].default_value=1;up.inputs[4].default_value=0 if name in CLEAN else .5;L(sep.outputs['Z'],up.inputs[0])
     du=N('Math',operation='MULTIPLY');L(up.outputs[0],du.inputs[0]);L(no.outputs[0],du.inputs[1])
     dust=N('MixRGB');dust.inputs[2].default_value=(.21,.195,.165,1);L(du.outputs[0],dust.inputs[0]);L(col,dust.inputs[1])
-    dk=N('MapRange');dk.inputs[3].default_value=.34;dk.inputs[4].default_value=1;dk.inputs[1].default_value=.15;dk.inputs[2].default_value=.95;L(ao.outputs['AO'],dk.inputs[0])
+    dk=N('MapRange');dk.inputs[3].default_value=1 if name in CLEAN else .34;dk.inputs[4].default_value=1;dk.inputs[1].default_value=.15;dk.inputs[2].default_value=.95;L(ao.outputs['AO'],dk.inputs[0])
     mul=N('MixRGB',blend_type='MULTIPLY');mul.inputs[0].default_value=1;L(dust.outputs[0],mul.inputs[1]);L(dk.outputs[0],mul.inputs[2])
     bs=N('BsdfPrincipled');bv=N('Bevel',samples=6);bv.inputs['Radius'].default_value=.0016;bp=N('Bump');bp.inputs['Strength'].default_value=.55;bp.inputs['Distance'].default_value=.0012;L(bump,bp.inputs['Height']);L(bv.outputs[0],bp.inputs['Normal'])
     L(mul.outputs[0],bs.inputs['Base Color']);L(rough,bs.inputs['Roughness']);L(bp.outputs[0],bs.inputs['Normal']);out=N('OutputMaterial');L(bs.outputs[0],out.inputs[0])
@@ -67,7 +68,7 @@ mat('white',plain((.74,.75,.74),.38,500,.3));mat('red',lens((1,.045,.02)));mat('
 mat('redman',image('man_red.png',.14,'r'));mat('greenman',image('man_green.png',.14,'g'));mat('face',image('push_face.png',.28));mat('wait',image('push_face.png',.2));mat('lamp',plain((.5,.5,.5),.3))
 # ---- the shapes
 class Shape:
-    def __init__(s,name): s.name=name;s.b=bmesh.new();s.uv=s.b.loops.layers.uv.new('own');s.id=s.b.faces.layers.int.new('lamp');s.mats=[]
+    def __init__(s,name): s.name=name;s.b=bmesh.new();s.uv=s.b.loops.layers.uv.new('own');s.id=s.b.faces.layers.int.new('which');s.mats=[]
     def m(s,n):
         if n not in s.mats: s.mats.append(n)
         return s.mats.index(n)
@@ -139,7 +140,7 @@ def aspect(s,X,lensname,lamp,hood=True,flat=False):
     # one light: the housing, its door with the seam round it, the collar, the lens, the visor, hinges and catches. Its middle is X, the door's face y=0
     s.box(X@M((0,.062,0)),(.292,.112,ASP-.003),'poly',.016,4);s.box(X@M((0,.003,0)),(.284,.022,ASP-.012),'poly',.007,3)
     F=X@Rot(90,'X');s.turn(F,[(.118,.004),(.118,.016),(.1155,.0185),(.109,.0185),(.1065,.016),(.1065,.0)],'poly',40)
-    s.disc(X@M((0,-.005,0)),.1068,.004 if flat else .015,lensname,lamp)
+    s.disc(X@M((0,-.0098,0)),.1068,.004 if flat else .015,lensname,lamp)
     if hood: s.hood(X@M((0,-.010,0)),.1135,'hood')
     for g in(-1,1):
         for z in(-.095,.095): s.turn(X@M((-.146,.004,z+g*.011)),[(0,-.009),(.0062,-.009),(.0062,.009),(0,.009)],'poly',10)
@@ -225,4 +226,22 @@ def bake(name,kind,samples):
     im.filepath_raw=OUT+f'/signals_{name}.png';im.file_format='PNG';im.save();say('baked',name);return im
 I=[bake('diff','c',24),bake('nor','n',12),bake('rough','r',2)]
 for o in O: o.hide_render=False;o.data.uv_layers['own'].active_render=False;o.data.uv_layers['UVMap'].active_render=True
-bpy.ops.wm.save_as_mainfile(filepath=OUT+'/signals.blend');say('done')
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'/signals.blend')
+# ---- into the game: each as it is, thinner from some metres off, and a few faces far away; the same picture on all
+if PIC:
+    G='/root/projects/axe-native/unity/Assets/Game/';all_=[]
+    for o in O:
+        o.data.uv_layers.remove(o.data.uv_layers['own']);a=o.data.attributes.get('which');o.data.attributes.remove(a) if a else None;n=o.name;o.name=n+'_0'
+        for k,share in((1,.20),(2,.05)):
+            q=o.copy();q.data=o.data.copy();q.name=f'{n}_{k}';sc.collection.objects.link(q);m=q.modifiers.new('d','DECIMATE');m.ratio=share;m.use_collapse_triangulate=True
+            bpy.ops.object.select_all(action='DESELECT');q.select_set(True);bpy.context.view_layer.objects.active=q;bpy.ops.object.modifier_apply(modifier='d');all_.append(q)
+        all_.append(o)
+    one=bpy.data.materials.new('signals')
+    for o in all_: o.data.materials.clear();o.data.materials.append(one);o.data.polygons.foreach_set('material_index',[0]*len(o.data.polygons));say('into the game',o.name,len(o.data.polygons))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in all_: o.hide_render=False;o.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=G+'Models/signals.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',bake_space_transform=True,object_types={'MESH'},bake_anim=False,mesh_smooth_type='OFF',colors_type='LINEAR',path_mode='STRIP')
+    sc.render.image_settings.file_format='JPEG';sc.render.image_settings.quality=93
+    import subprocess
+    for k,small in(('diff',SIZE),('nor',SIZE//2),('rough',SIZE//4)): subprocess.run(['ffmpeg','-v','error','-y','-i',OUT+f'/signals_{k}.png','-vf',f'scale={small}:{small}:flags=area','-q:v','2','-pix_fmt','yuvj444p',G+f'Textures/signals_{k}.jpg'],check=True)
+say('done')

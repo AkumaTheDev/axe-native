@@ -84,7 +84,7 @@ public class Import : AssetPostprocessor
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
         t.anisoLevel = way ? 8 : 4;
-        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") || assetPath.EndsWith("/drip_props.jpg") || assetPath.EndsWith("/drip_tees.jpg") ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/signals_diff.jpg") || assetPath.EndsWith("/streets_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") || assetPath.EndsWith("/drip_props.jpg") || assetPath.EndsWith("/drip_tees.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light && !data;
         t.mipMapsPreserveCoverage = cut;

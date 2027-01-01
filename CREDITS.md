@@ -13,3 +13,5 @@ Models made by others and used in this game, changed (made smaller, cut apart, r
 | [Tiger rebuilt](https://sketchfab.com/3d-models/tiger-rebuilt-6b5d14b2de984ffcb00ee00e404ad208) (its walk, pounce and roar) | kenchoo | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Running Tiger](https://sketchfab.com/3d-models/running-tiger-fc2c7fd74dd04e39935803b884c77258) (its gallop) | Amil (francescolima74) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Modular Fort 01, Modular Wooden Pier, and the ground, rocks, ferns, grass, bark and sky | [Poly Haven](https://polyhaven.com) | CC0 |
+
+The letters of the street name plates are Transport Heavy, and the traffic lights and road markings follow the Traffic Signs Manual: Crown copyright, used under the Open Government Licence ([v1.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/1/) for the letters, [v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) for the manual).

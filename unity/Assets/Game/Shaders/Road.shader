@@ -69,6 +69,8 @@ Shader "Axe/Road"
                 float Tar = abs(i.uv.w);
                 half kerb = saturate(kind - 2), eye = saturate(kind - 3);
                 kerb = kerb - eye;
+                half mark_ = step(4.5, kind);
+                eye *= 1 - mark_;
                 #ifdef SLABS
                 // slabs 1.1 m long, their long joints across the way one walks (the scan has them upright: 6 beside each other, 3 in a row)
                 float2 t = i.at.zx * .303;
@@ -113,7 +115,7 @@ Shader "Axe/Road"
                 float u = i.uv.x, v = i.uv.y, eu = max(fwidth(u), 1e-4), ev = max(fwidth(v), 1e-4), a = abs(u);
                 half ring = step(1.5, kind) * step(kind, 2.5), road = step(kind, 1.5);
                 // where the tyres go it is darker and smoother, and oil drips between them
-                half lane = abs(a - Tar * .5), track = exp(-(lane - .98) * (lane - .98) * 9) * road, oil = exp(-lane * lane * 7) * road;
+                half lane = abs(a - Tar * .5), track = exp(-(lane - .98) * (lane - .98) * 9) * (road + mark_), oil = exp(-lane * lane * 7) * road;
                 half go = track + ring * (exp(-(a - 11) * (a - 11) * .5) + exp(-(a - 14) * (a - 14) * .5)) * .8;
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
@@ -123,12 +125,12 @@ Shader "Axe/Road"
                 c = lerp(c, half3(.072, .056, .036) * (.5 + stand), edge);
                 rough = lerp(rough, 1, edge);
                 // ---- paint
-                half white = 0, yellow = 0;
+                half white = mark_, yellow = 0, bare = step(1.2, kind) * road;
                 float mark = i.what.x > .5 ? 5.2 : 2.6, gap = i.what.x > .5 ? 2.6 : 5.2;
-                half open = saturate((i.uv.z - .9) * 4);
+                half open = saturate((i.uv.z - .9) * 4) * (1 - bare);
                 white += road * Stripe(u, .13, eu) * Dash(v, mark, gap, ev) * open;
                 white += road * (1 - i.what.y) * Stripe(a - Tar + .32, .14, eu) * open;
-                yellow += road * i.what.y * saturate(i.uv.z * .2 - 4) * (Stripe(a - Tar + .26, .10, eu) + Stripe(a - Tar + .52, .10, eu));
+                yellow += road * (1 - bare) * i.what.y * saturate(i.uv.z * .2 - 4) * (Stripe(a - Tar + .26, .10, eu) + Stripe(a - Tar + .52, .10, eu));
                 // give way: two broken lines across the half that drives up
                 float ez = max(fwidth(i.uv.z), 1e-4);
                 half his = road * saturate(u * sign(i.uv.w) / eu + .5);
