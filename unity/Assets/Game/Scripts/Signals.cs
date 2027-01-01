@@ -10,7 +10,7 @@ public partial class Tarmac
     public Mesh[] signals;
     public Material signal, names;
     // the way over the road: half its width, the line where cars stop, and the posts, counted from its middle
-    public const float HalfWay = 1.35f, StopAt = 4.35f, PostAt = 1.9f, Zig = 2.6f, ZigGap = .2f;
+    public const float HalfWay = 1.35f, StopAt = 4.35f, PostAt = 2.0f, Zig = 2.6f, ZigGap = .2f;
     public const int Zigs = 4;
     // where the zig-zag lines begin and end; between them there are no other lines
     public static bool Controlled(bool east, int line, float t) => !east && line == 0 && Mathf.Abs(t - Roads.Crossing) < StopAt + .3f + Zigs * (Zig + ZigGap) + .3f;
