@@ -78,7 +78,7 @@ public static class Land
         bool own = b == 0 && Mathf.Abs(a) < 2 || a == 0 && b == -1;
         if (!own && s.place != Place.None)
             for (int i = 0; i < 25 && s.place != Place.None; i++)
-                if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 12) s.place = Place.None;
+                if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 12 || Motorway.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 34) s.place = Place.None;
         s.height = Wild(s.at.x, s.at.y);
         return spots.GetOrAdd(k, s);
     }
@@ -104,7 +104,7 @@ public static class Land
     }
 
     // the ground under a place is level, but a fort and a lookout keep a little of its roll
-    public static float H(float x, float z, List<Spot> near)
+    public static float H(float x, float z, List<Spot> near, bool over = false)
     {
         float h = Wild(x, z), hold = 0;
         for (int i = 0; i < near.Count; i++)
@@ -116,11 +116,11 @@ public static class Land
             h = Mathf.Lerp(h, s.height, k * level);
             hold = Mathf.Max(hold, k);
         }
-        return Roads.H(x, z, h, hold);
+        return Roads.H(x, z, h, hold, over);
     }
     [System.ThreadStatic] static List<Spot> some;
     // the soil, and what one stands on: that, or the tarmac over it
-    public static float Bare(float x, float z) { Near(x, z, Edge, some ??= new List<Spot>()); return H(x, z, some); }
+    public static float Bare(float x, float z, bool over = false) { Near(x, z, Edge, some ??= new List<Spot>()); return H(x, z, some, over); }
     public static float H(float x, float z) => Bare(x, z) + Roads.Lift(x, z);
 
     // how thick the wood is: 0 a clearing, 1 forest

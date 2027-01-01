@@ -1,0 +1,112 @@
+using System.Collections.Concurrent;
+using UnityEngine;
+
+// The M1: it runs north and south a hundred metres east of the shop, after the cross-section of CD 127 and a third larger, as the other roads
+// are: on either side three lanes, a hard strip and a hard shoulder, between them the central reserve with its concrete barrier. It lies in a
+// cutting, and the roads that go east cross it on bridges. At every fourth of them slip roads lead down to it. Tarmac is laid in Carriageway.cs.
+public static class Motorway
+{
+    public const float Lane = 4.87f, Strip = .93f, Shoulder = 4.4f, Inner = 2.65f, Lanes = Inner + Strip, Outer = Lanes + 3 * Lane, Half = Outer + Shoulder, Verge = 2.4f;
+    // how far under the road that crosses it, how steep its banks are, and how far off anything of it may be
+    public const float Under = 7.4f, Bank = .5f, Reach = 105, Middle = 156, Fall = .018f;
+    // the slip roads: half as wide, where they meet the other road, how long they are
+    public const float Slip = 3.2f, Foot = 46, Long = 275;
+    const int Every = 4;
+
+    static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
+    public static float X(float z) => Middle + 11 * Mathf.Sin(z / 260 + .7f) + 5 * Mathf.Sin(z / 118 + 2.1f);
+    public static float Slope(float z) => 11 / 260f * Mathf.Cos(z / 260 + .7f) + 5 / 118f * Mathf.Cos(z / 118 + 2.1f);
+    public static Vector2 At(float z, float off) { float k = Slope(z), n = 1 / Mathf.Sqrt(1 + k * k); return new Vector2(X(z) + off * n, z - off * n * k); }
+    // how far right of its middle as one drives north, and where along it
+    public static bool On(float x, float z, out float off, out float along)
+    {
+        off = along = 0;
+        if (Mathf.Abs(x - Middle) > Reach) return false;
+        float t = z, k = 0, n = 1;
+        for (int i = 0; i < 2; i++) { k = Slope(t); n = 1 / Mathf.Sqrt(1 + k * k); t += ((x - X(t)) * k + (z - t)) * n * n; }
+        k = Slope(t); n = 1 / Mathf.Sqrt(1 + k * k);
+        off = ((x - X(t)) - (z - t) * k) * n;
+        along = t;
+        return true;
+    }
+
+    // ---- where the roads that go east cross it
+    public struct Over { public Vector2 at; public float level; }
+    static readonly ConcurrentDictionary<int, Over> overs = new ConcurrentDictionary<int, Over>();
+    public static Over Cross(int b)
+    {
+        if (overs.TryGetValue(b, out var o)) return o;
+        float z = Roads.Z(b, Middle), x = 0;
+        for (int i = 0; i < 24; i++) { x = X(z); z = Roads.Z(b, x); }
+        o.at = new Vector2(x, z);
+        o.level = Roads.Level(o.at);
+        return overs.GetOrAdd(b, o);
+    }
+    public static bool Junction(int b) => b % Every == 0;
+    // how high it runs: under each bridge deep enough, and evenly from one to the next
+    public static float Level(float z)
+    {
+        int b = Roads.Line(true, Middle, z);
+        if (Cross(b).at.y > z) b--;
+        var lo = Cross(b); var hi = Cross(b + 1);
+        return Mathf.Lerp(lo.level, hi.level, Ease((z - lo.at.y - 40) / (hi.at.y - lo.at.y - 80))) - Under;
+    }
+
+    // ---- a slip road: side 1 east of it, -1 west; way 1 north of the bridge, -1 south of it. s: metres from the middle of the road above
+    static readonly ConcurrentDictionary<long, Vector3> feet = new ConcurrentDictionary<long, Vector3>();
+    // where it meets that road: x, z, height
+    public static Vector3 FootOf(int b, int side)
+    {
+        long key = Land.Key(b, side);
+        if (feet.TryGetValue(key, out var f)) return f;
+        float z = Cross(b).at.y, x = 0;
+        for (int i = 0; i < 24; i++) { x = At(z, side * Foot).x; float own = Roads.Z(b, x); z += own - At(z, side * Foot).y; }
+        return feet.GetOrAdd(key, new Vector3(x, z, Roads.Level(new Vector2(x, Roads.Z(b, x)))));
+    }
+    public static float OffOf(float s) => Mathf.Lerp(Foot, Outer + Slip, Ease((s - 15) / (Long - 15)));
+    // it opens in a curve to the road above
+    public static float HalfOf(float s) { float e = Mathf.Clamp01((s - Roads.Half) / 7); return Slip + 7 * (1 - Mathf.Sqrt(Mathf.Max(0, 1 - (1 - e) * (1 - e)))); }
+    public static float HeightOf(float s, float foot, float z) => Mathf.Lerp(Level(z) - (Half - Inner) * Fall, foot, Ease((OffOf(s) - 26) / (Foot - 26)));
+    // the slip this place is nearest to: how far from its middle, and where along it
+    public static bool Slips(float off, float along, out int b, out int side, out int way, out float s, out float e)
+    {
+        b = Roads.Line(true, Middle, along); side = off < 0 ? -1 : 1; way = 1; s = e = 0;
+        // (between two junctions the nearer one)
+        b = Mathf.RoundToInt(b / (float)Every) * Every;
+        if (Mathf.Abs(along - Cross(b).at.y) > Long + 30) return false;
+        s = along - FootOf(b, side).y;
+        // (its foot is told by its own z; along the motorway that is a little further on)
+        if (s < 0) { way = -1; s = -s; }
+        if (s > Long) return false;
+        e = Mathf.Abs(off) - OffOf(s);
+        return true;
+    }
+
+    // ---- the ground: h is how high it would be without it
+    static float Cut(float h, float level, float beyond, float steep) => beyond <= 0 ? level : Mathf.Clamp(h, level - beyond * steep, level + beyond * steep);
+    public static float H(float x, float z, float h)
+    {
+        if (!On(x, z, out float off, out float along)) return h;
+        float a = Mathf.Abs(off), level = Level(along), road = h;
+        if (a < Half + Verge + 60) h = Cut(h, level - Mathf.Clamp(a - Inner, 0, Half - Inner) * Fall, a - Half - Verge, Bank);
+        if (a > Half + .2f && Slips(off, along, out int b, out int side, out _, out float s, out float e) && s > Roads.Half + Roads.Verge)
+        {
+            float half = HalfOf(s) + 1, y = HeightOf(s, FootOf(b, side).z, along), d = Mathf.Abs(e) - half;
+            // near the road above it lies as that road's own edge does
+            float w = Ease((s - Roads.Half - Roads.Verge) / 9);
+            if (d < 40) h = Mathf.Lerp(road, Cut(h, y, d, .7f), w);
+        }
+        return h;
+    }
+    // how far outside its tarmac this is
+    public static float Off(float x, float z)
+    {
+        if (!On(x, z, out float off, out float along)) return 99;
+        float o = Mathf.Abs(off) - Half;
+        if (o > 0 && Slips(off, along, out _, out _, out _, out float s, out float e)) o = Mathf.Min(o, Mathf.Abs(e) - HalfOf(s));
+        return o;
+    }
+    // is this where a road goes over it: from one end of the bridge to the other
+    public const float Span = 42;
+    public static bool Spans(float x, float z) => On(x, z, out float off, out _) && Mathf.Abs(off) < Span;
+}

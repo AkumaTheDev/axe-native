@@ -122,8 +122,8 @@ public static class Roads
     // how far outside the tarmac this is; below nothing on it, 99 where no road is near
     public static float Off(float x, float z)
     {
-        float r = Round(x, z, out _);
-        return r < Isle ? Isle - r : Mathf.Max(Isle - r, Mouth(x, z));
+        float r = Round(x, z, out _), m = Motorway.Off(x, z);
+        return Mathf.Min(m, r < Isle ? Isle - r : Mathf.Max(Isle - r, Mouth(x, z)));
     }
 
     // where a road runs into a ring, or into another road, the corner between them is rounded: this far before it their edges leave their own line
@@ -178,7 +178,7 @@ public static class Roads
 
     // how high a road runs: with that, but level with the shop and the warehouse where it passes them, or its banks would reach in at their doors
     static float Away(Vector2 p, Vector2 at, Vector2 half) { float x = Mathf.Max(0, Mathf.Abs(p.x - at.x) - half.x), z = Mathf.Max(0, Mathf.Abs(p.y - at.y) - half.y); return Mathf.Sqrt(x * x + z * z); }
-    static float Level(Vector2 p)
+    public static float Level(Vector2 p)
     {
         float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Yards, Land.WareHalf) - 10) / 32);
         if (shop >= 1 && ware <= 0) return Land.ShopHeight;
@@ -188,7 +188,13 @@ public static class Roads
 
     // the ground where a road runs: cut into the hill or banked up, a little higher in the middle so that the rain runs off
     // (hold: how much of this is a place's own level plot, which the road's banks leave alone)
-    public static float H(float x, float z, float wild, float hold)
+    // (over: as it would be without the motorway, for the bridges that lead over that)
+    public static float H(float x, float z, float wild, float hold, bool over = false)
+    {
+        float h = H_(x, z, wild, hold);
+        return over ? h : Motorway.H(x, z, h);
+    }
+    static float H_(float x, float z, float wild, float hold)
     {
         const float Reach = Half + Verge + Ease + 3;
         float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, kerb = 1, beside = r < Ring + 22 ? Mouth(x, z) : 99;
@@ -221,7 +227,7 @@ public static class Roads
     {
         float r = Round(x, z, out _), best = r > 90 ? 99 : r <= Isle ? Isle - r - Foot : r < Ring ? -Mathf.Min(r - Isle, Ring - r) : (r < Ring + 22 ? Mouth(x, z) : r - Ring) - Foot;
         if (r < Ring) return best;
-        best = Mathf.Min(best, Paved(x, z));
+        best = Mathf.Min(best, Mathf.Min(Paved(x, z), Motorway.Off(x, z) - .3f));
         for (int k = 0; k < 2; k++) if (On(k == 1, x, z, 30, out var p)) best = Mathf.Min(best, Mathf.Abs(p.off) - Wide(r = Beside(p)) - (Kerbed(p.east, p.line, p.along, r) > .02f ? Foot : .25f));
         return best;
     }
