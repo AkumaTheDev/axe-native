@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+// Riding along: he walks to each passenger door of somebody else's car, gets in, sits while it drives off, and gets out again.
+static partial class Build
+{
+    static void Along()
+    {
+        var on = UnityEngine.Object.FindFirstObjectByType<Online>();
+        if (!on.carLike) return;
+        Online.Main = on; Player.Main = who;
+        var mode = Physics.simulationMode;
+        Physics.simulationMode = SimulationMode.Script;
+        if (who.car) who.car.gameObject.SetActive(false);
+        bool cat_ = who.tiger.gameObject.activeSelf; who.tiger.gameObject.SetActive(false);
+        Weapon(false);
+        var lane = on.player.body.world.lane;
+        Vector3 from = new Vector3(lane.x, 0, lane.y), way = (new Vector3(lane.z, 0, lane.w) - from).normalized, at = from + way * 3.2f;
+        World.Main.Fill(at, him.moves);
+        var o = on.Join(9, "Axe 9", "");
+        o.car = UnityEngine.Object.Instantiate(on.carLike); o.car.gameObject.SetActive(true); o.car.Ghost();
+        // it stands on the road as a real one would
+        Physics.SyncTransforms();
+        o.car.Place(at, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg); o.car.body.isKinematic = true;
+        var t = new Told { on = o.car.transform.position, onTurn = o.car.transform.rotation, has = Told.Has.Car, revs = 800 };
+        void Step()
+        {
+            t.on += t.onSpeed * Fixed;
+            o.car.Follow(t, true, Fixed);
+            if (who.Aboard) { who.Wheel(0, 0, false, Fixed); him.look = o.car.transform.forward; }
+            else
+            {
+                World.Main.Fill(him.moves.At, him.moves);
+                him.moves.Ask(Vector2.zero, o.car.Yaw, 0, false, false, false, false, 0);
+                who.Board(him.moves, Fixed);
+                if (!who.Aboard)
+                {
+                    Vector3 was = him.moves.At;
+                    him.moves.Step(Fixed); who.Keep(him.moves, was); him.flight.Read(him.moves);
+                    him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
+                }
+            }
+            Physics.Simulate(Fixed); Physics.SyncTransforms();
+            o.car.Show(Fixed); him.Pose(Fixed); alive.Swing(Fixed);
+        }
+        void See(string name, float x, float y, float z, float ax, float ay, float az, float fov, int w = 800, int h = 600) =>
+            Shot(name, o.car.transform.TransformPoint(new Vector3(x, y, z) * Car.Big), o.car.transform.TransformPoint(new Vector3(ax, ay, az) * Car.Big), fov, w, h);
+        for (int place = 1; place < 4; place++)
+        {
+            float side = place % 2 == 1 ? 1 : -1, z = place < 2 ? 0 : -1;
+            var part = Player.DoorOf(place);
+            Vector3 stand = o.car.frame.TransformPoint(new Vector3(side * 2.3f, 0, z - .4f));
+            Stand(new Vector3(stand.x, H(stand.x, stand.z), stand.z), o.car.Yaw - side * 90);
+            Physics.SyncTransforms();
+            Need(who.CarHint(out _) == "Get in with Axe 9", $"no word of seat {place}: {who.CarHint(out _)}");
+            who.Sit(9, o.car, place);
+            int n = 0; float jump = 0, grip = 9; var last = Player.Trip.None; Vector3 hip = him.Pose_.Hips;
+            for (; n < 60 * 9 && who.trip != Player.Trip.Sits && who.trip != Player.Trip.None; n++)
+            {
+                Step();
+                jump = Mathf.Max(jump, Vector3.Distance(hip, him.Pose_.Hips)); hip = him.Pose_.Hips;
+                if (who.trip == Player.Trip.Pulls && him.Pose_.grabs is Vector3) grip = Mathf.Min(grip, him.Pose_.HandOff);
+                if (who.trip != last) { last = who.trip; Debug.Log($"AXE along: seat {place}, {last} after {n * Fixed:0.00} s"); }
+                if (who.trip is Player.Trip.In && n % 20 == 0) See($"96-seat{place}-in-{n:000}", side * 3, 1.25f, z - 1.6f, side * .6f, .35f, z, 46, 640, 480);
+            }
+            Need(who.trip == Player.Trip.Sits && him.car == o.car && him.place == place, $"he never gets on to seat {place}: {who.trip}");
+            Need(jump < .09f && grip < .05f, $"to seat {place} he jumps {jump * 1000:0} mm in a picture, his hand is {grip * 1000:0} mm off the handle");
+            if (who.trip != Player.Trip.Sits) { him.Board(null); continue; }
+            for (int i = 0; i < 40; i++) Step();
+            Need(!o.car.Open(part), $"the door of seat {place} stays open");
+            See($"96-seat{place}-side", side * 3.1f, .95f, z + .1f, side * .3f, .4f, z, 34);
+            See($"96-seat{place}-front", side * .5f, .9f, 3, side * .36f, .42f, z, 26);
+            See($"96-seat{place}-inside", -side * .30f, .66f, z + .42f, side * .36f, .30f, z + .1f, 80);
+            // it drives off with him: he stays on his seat to the millimetre
+            Vector3 sits = o.car.transform.InverseTransformPoint(him.Pose_.Hips); float off = 0;
+            t.onSpeed = o.car.transform.forward * 20;
+            for (int i = 0; i < 30; i++) { Step(); off = Mathf.Max(off, Vector3.Distance(sits, o.car.transform.InverseTransformPoint(him.Pose_.Hips))); }
+            t.on -= t.onSpeed * .5f; t.onSpeed = Vector3.zero; Step();
+            Need(off < .01f && Vector3.Distance(him.CarryGoing, Vector3.zero) < .01f, $"driving, seat {place} slides {off * 1000:0} mm under him");
+            Need(who.GetOut(), "he cannot get out of seat " + place);
+            for (n = 0; n < 60 * 8 && who.trip != Player.Trip.None; n++) Step();
+            Need(who.trip == Player.Trip.None && !him.car && who.place == 0, $"he never gets out of seat {place}");
+            Need(Physics.OverlapCapsule(him.moves.At + Vector3.up * .5f, him.moves.At + Vector3.up * 1.2f, .2f, 1 << Car.Layer).Length == 0, $"out of seat {place} he stands in the car");
+            for (int i = 0; i < 60; i++) Step();
+        }
+        UnityEngine.Object.DestroyImmediate(o.car.gameObject);
+        on.others.Clear(); Online.Main = null; Player.Main = null;
+        who.tiger.gameObject.SetActive(cat_);
+        Physics.simulationMode = mode;
+        Stand(0, 0, 0);
+    }
+}

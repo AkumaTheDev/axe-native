@@ -546,7 +546,7 @@ public partial class World : MonoBehaviour
         if (moves == null) return;
         Vector3 at = who.position;
         // in a car the world is made round where he will be in a moment; never so far on that the ground under him is not in the middle nine
-        Car car = Player.Main ? Player.Main.car : null;
+        Car car = Player.Main ? Player.Main.body.car : null;
         Vector3 on = car && car.Driven ? Vector3.ClampMagnitude(Vector3.ProjectOnPlane(car.Going, Vector3.up) * .8f, Size * .92f) : Vector3.zero;
         long since = Shares.Clock;
         Tend(at, on, Time.frameCount % 3 == 0);

@@ -30,7 +30,7 @@ public partial class Car : MonoBehaviour
     public Motor motor { get; private set; }
     public Tyre[] tyres { get; private set; }
     public float Speed { get; private set; }
-    public Vector3 Going => body ? body.linearVelocity : Vector3.zero;
+    public Vector3 Going => ghost ? going : body ? body.linearVelocity : Vector3.zero;
     public float Steer { get; private set; }
     public float Gas { get; private set; }
     public float Brake { get; private set; }

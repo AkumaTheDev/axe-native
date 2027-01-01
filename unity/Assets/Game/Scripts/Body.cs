@@ -31,7 +31,9 @@ public class Body : MonoBehaviour
     public Car car { get; private set; }
     [System.NonSerialized] public float on, grip;
     public Wear wear_ => wear;
-    public void Board(Car c) { car = c; on = grip = 0; jet.Away(c); if (!c) wear.Off_(); }
+    // which seat of it (Driving.cs)
+    public int place { get; private set; }
+    public void Board(Car c, int at = 0) { car = c; place = at; on = grip = 0; jet.Away(c); if (!c) wear.Off_(); }
     // carried by something: how fast it goes, and where to
     public bool Carried => mount || car;
     public float CarrySpeed => mount ? mount.Speed : car ? Mathf.Abs(car.Speed) : 0;
@@ -164,7 +166,7 @@ public class Body : MonoBehaviour
             }
             else if (car)
             {
-                wear.InCar(car, arms.Hands, on, 1 - Ik.Smooth(on * 9), look, grip, dt);
+                wear.InCar(car, place, arms.Hands, on, 1 - Ik.Smooth(on * 9), look, grip, dt);
                 feet.Hide();
             }
             else Afoot(dt);

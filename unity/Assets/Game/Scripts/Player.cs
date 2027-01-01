@@ -105,6 +105,7 @@ public partial class Player : MonoBehaviour
             transform.position = Vector3.Lerp(transform.position, p, 1 - Mathf.Pow(.75f, Time.deltaTime * 60));
             return;
         }
+        if (place > 0 && trip != Trip.None && !rides) Spill();
         if (Aboard) { Driving(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;

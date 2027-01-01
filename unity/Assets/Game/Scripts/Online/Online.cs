@@ -17,6 +17,9 @@ public class Online : MonoBehaviour
     public Car carLike;
     public Tiger tigerLike;
 
+    // what happens once (the second byte of an event)
+    public const int Door = 3;
+
     [Serializable] public class Place { public int on; public string kind; public int place; }
     [Serializable] class One { public int id; public string name, look; public Place sits; }
     [Serializable] class Sitting { public int id, on; public string kind; public int place; }
@@ -104,10 +107,13 @@ public class Online : MonoBehaviour
             if (w.come != null && w.come.id != 0) Join(w.come.id, w.come.name, w.come.look);
             if (w.look != null && w.look.id != 0 && others.TryGetValue(w.look.id, out var l)) { l.look = w.look.look; l.dressed = false; }
             if (w.sits != null && w.sits.id != 0 && others.TryGetValue(w.sits.id, out var q)) q.sits = new Place { on = w.sits.on, kind = w.sits.kind, place = w.sits.place };
+            if (w.sat != null && w.sat.on != 0) player.Given(w.sat, true);
+            if (w.full != null && w.full.on != 0) player.Given(w.full, false);
             if (w.up != 0 && others.TryGetValue(w.up, out var u)) u.sits = null;
             if (w.gone != 0 && others.TryGetValue(w.gone, out var g)) { Clear(g); others.Remove(w.gone); }
             return;
         }
+        if (s.b.Length > 4 && s.b[0] == 2) { Once(s.b); return; }
         if (s.b.Length < 2 || s.b[0] != 1) return;
         wire.Read(s.b, 2, s.b.Length - 2);
         for (int i = 0; i < s.b[1]; i++)
@@ -116,6 +122,25 @@ public class Online : MonoBehaviour
             if (wire.Broken || at + n > s.b.Length) return;
             if (others.TryGetValue(id, out var o)) Moment(o, s.b, at, n, s.at);
             wire.Read(s.b, at + n, s.b.Length - at - n);
+        }
+    }
+    // is somebody on this seat already
+    public bool Taken(int on, string kind, int place)
+    {
+        foreach (var o in others.Values) if (o.sits != null && o.sits.on == on && o.sits.kind == kind && o.sits.place == place) return true;
+        return false;
+    }
+    // [2][who u16][kind][...]
+    void Once(byte[] b)
+    {
+        wire.Read(b, 1, b.Length - 1);
+        int who = wire.UShort(), kind = wire.Byte();
+        if (kind == Door)
+        {
+            int of = wire.UShort(), part = wire.Byte(), open = wire.Byte();
+            if (wire.Broken || part < 1 || part > 3) return;
+            // only who sits by it may open it, and the owner's own car alone is moved: everybody else sees that on his
+            if (of == Me && player.car && others.TryGetValue(who, out var o) && o.sits != null && o.sits.on == Me && o.sits.kind == "car" && (int)Player.DoorOf(o.sits.place) == part) player.car.Move((Car.Part)part, open);
         }
     }
     readonly Wire one = new Wire(1);

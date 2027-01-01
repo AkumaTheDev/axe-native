@@ -6,9 +6,13 @@ public partial class Car
 {
     // belongs to somebody else: no Tick, never Car.Main
     [System.NonSerialized] public bool ghost;
+    Vector3 going;
+    // when a passenger on this phone last had his hand on a door: for a moment the owner's word about it is old
+    public readonly float[] mine = new float[6];
     public void Ghost()
     {
         ghost = true;
+        for (int i = 0; i < mine.Length; i++) mine[i] = -9;
         Setup();
         body.isKinematic = true;
         body.interpolation = RigidbodyInterpolation.None;
@@ -20,7 +24,7 @@ public partial class Car
         t.on = transform.position; t.onTurn = transform.rotation; t.onSpeed = Going;
         t.steer = Steer / 40; t.revs = motor.Revs; t.gas = Gas; t.brake = Brake; t.wheels = 0; t.lights = 0;
         t.open = 0;
-        for (int i = 0; i < leaves.Length; i++) if (leaves[i].open > .3f) t.open |= 1 << i;
+        for (int i = 0; i < leaves.Length; i++) if (leaves[i].want > .5f) t.open |= 1 << i;
     }
 
     public void Follow(Told t, bool driven, float dt)
@@ -28,6 +32,7 @@ public partial class Car
         // as a moving solid thing: who stands before it is pushed, and bullets and bombs find it
         transform.SetPositionAndRotation(t.on, t.onTurn);
         Driven = driven;
+        going = t.onSpeed;
         Vector3 own = Quaternion.Inverse(t.onTurn) * t.onSpeed;
         Speed = own.z;
         Steer = t.steer * 40; Gas = t.gas; Brake = t.brake;
@@ -41,7 +46,7 @@ public partial class Car
             float to = Physics.Raycast(top, -transform.up, out var h, Up + Down + Round, Road, QueryTriggerInteraction.Ignore) ? Up + Round - h.distance : -Down;
             w.squat += (Mathf.Clamp(to, -Down, Up) - w.squat) * Ik.Ease(.04f, dt);
         }
-        for (int i = 0; i < leaves.Length; i++) { bool open = (t.open >> i & 1) != 0; if (open != leaves[i].want > .5f) Move((Part)i, open ? 1 : 0); }
+        for (int i = 0; i < leaves.Length; i++) { if (Time.time - mine[i] < .9f) continue; bool open = (t.open >> i & 1) != 0; if (open != leaves[i].want > .5f) Move((Part)i, open ? 1 : 0); }
     }
 }
 
