@@ -48,7 +48,7 @@ public partial class Wear
     Guest before;
     static readonly string[] First = { "seat", "ahead", "behind", "footL", "footR" }, Second = { "seat2", "ahead2", "behind2", "footL2", "footR2" };
     // half as wide as the front one's waist with a palm on it, how far up his trunk the hands lie, and how far round to his front
-    const float Waist = .15f, Girdle = .35f, Round = 0;
+    const float Waist = .15f, Girdle = .35f, Round = -.06f;
     readonly Vector3[] wrists = new Vector3[2];
     readonly Quaternion[] turns = new Quaternion[2];
     void Sit(Tiger t, Hands hands, Vector3 look, float dt)

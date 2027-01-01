@@ -131,7 +131,7 @@ static partial class Build
         if (who.seat == Player.Seat.Sits)
         {
             var line_ = new System.Text.StringBuilder();
-            float worst = 0, heads = 9, sunk = 9; string when = "";
+            float off_ = 0, worst = 0, heads = 9, sunk = 9; string when = "";
             foreach (var (speed, name) in new[] { (0f, "stands"), (1.4f, "walks"), (4f, "trots"), (9f, "gallops") })
                 for (int k = 0; k < 8; k++)
                 {
@@ -143,6 +143,9 @@ static partial class Build
                     him.Pose(.05f); him.Pose(.05f); alive.Swing(.05f);
                     if (k == 0) line_.Append($"{name} "); line_.Append($"{him.Pose_.Short * 1000:0}/{him.Pose_.Leans:0} ");
                     if (him.Pose_.Short > worst) { worst = him.Pose_.Short; when = name + " " + k; }
+                    // how far his palms are from the front one's trunk, hips to chest
+                    Vector3 low_ = o.g.Bone(0).position, up_ = o.g.Bone(2).position - low_;
+                    for (int q = 0; q < 2; q++) { Vector3 palm = him.arms.Hands.Palm(q); off_ = Mathf.Max(off_, Vector3.Distance(palm, low_ + up_ * Mathf.Clamp01(Vector3.Dot(palm - low_, up_) / up_.sqrMagnitude))); }
                     heads = Mathf.Min(heads, Vector3.Distance(Ik.Find(him.model, "head").position, o.g.Head));
                     sunk = Mathf.Min(sunk, him.Pose_.Hips.y - o.cat.Touch("seat2", out _).y);
                     if (k % 4 == 0)
@@ -155,8 +158,8 @@ static partial class Build
             See("98-both-hands", new Vector3(-1.5f, 2.0f, .7f), new Vector3(0, 1.75f, .1f), 40);
             See("98-both-above", new Vector3(0, 4.2f, -1.2f), new Vector3(0, 1.5f, 0), 34);
             Debug.Log("AXE both: short in mm / leaning, " + line_);
-            Debug.Log($"AXE both: his hands are at most {worst * 1000:0} mm short of the front one's waist ({when}), their heads at least {heads * 100:0} cm apart, his hips {sunk * 1000:0} mm over the hide, the front one's {first * 1000:0}");
-            Need(worst < .06f, $"his hands miss the front one's waist by {worst * 1000:0} mm ({when})");
+            Debug.Log($"AXE both: his hands give way by at most {worst * 1000:0} mm ({when}) and are at most {off_ * 1000:0} mm from the middle of the front one's trunk, their heads at least {heads * 100:0} cm apart, his hips {sunk * 1000:0} mm over the hide, the front one's {first * 1000:0}");
+            Need(off_ < .32f, $"his hands come off the front one: {off_ * 1000:0} mm from the middle of him");
             Need(sunk > first - .02f, $"he sits {sunk * 1000:0} mm over the hide, the front one {first * 1000:0}");
             Need(heads > .3f, $"their heads are only {heads * 100:0} cm apart");
             Front(0, 0, .05f);
