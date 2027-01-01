@@ -282,6 +282,7 @@ public partial class Hud : MonoBehaviour
     {
         var b = player.boxes;
         if (b.Since < 4) Corner(f, "Delivered", "+$" + b.Paid, "$ " + b.Cash, Marks.Ink);
+        else if (b.Hauling(out var title, out var number, out var under, out _)) Corner(f, title, number, under, Marks.Ink);
         else if (player.Laden && b.On) Corner(f, "Delivery", Mathf.RoundToInt(b.Away) + " m", "$ " + b.Pay, Marks.Ink);
         else return false;
         return true;
@@ -311,16 +312,22 @@ public partial class Hud : MonoBehaviour
             m.Label(does, 0, 2, Marks.Ink, 0);
             Shows(bx * f.w * f.css, by * f.h * f.css - 25 * k, k);
         }
-        if (b.On && b.Away > 4)
+        bool hauls = b.Hauling(out _, out _, out _, out var goal);
+        if (!hauls) goal = b.Spot + Vector3.up * 1.9f;
+        float away = new Vector2(goal.x - player.transform.position.x, goal.z - player.transform.position.z).magnitude;
+        if ((hauls || b.On) && away > 4) Way(goal, Mathf.RoundToInt(away) + " m");
+        // somebody else's van with boxes in it
+        if (Online.Main && Online.Main.Prey(out var prey, out int worth)) Way(prey, "$ " + worth);
+        void Way(Vector3 to, string says)
         {
-            bool ahead = On(b.Spot + Vector3.up * 1.9f, out float x, out float y);
+            bool ahead = On(to, out float x, out float y);
             if (!ahead) { x = 1 - x; y = 1; }
             float side = 46 * f.ui / f.w, high = 46 * f.ui / f.h;
             if (!ahead && x > side && x < 1 - side) x = x < .5f ? side : 1 - side;
             x = Mathf.Clamp(x, side, 1 - side); y = Mathf.Clamp(y, high, .5f);
             m.Pane(x * f.w * f.css, y * f.h * f.css, 1, 1, k);
             m.Line(0, -7, 7, 0, 1.8f, Marks.Ink); m.Line(7, 0, 0, 7, 1.8f, Marks.Ink); m.Line(0, 7, -7, 0, 1.8f, Marks.Ink); m.Line(-7, 0, 0, -7, 1.8f, Marks.Ink);
-            m.Text(Mathf.RoundToInt(b.Away) + " m", 0, 24, 11, Marks.Ink, Marks.Face.MonoStrong, 0, 0);
+            m.Text(says, 0, 24, 11, Marks.Ink, Marks.Face.MonoStrong, 0, 0);
         }
         m.Flat();
     }

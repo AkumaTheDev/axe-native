@@ -46,6 +46,8 @@ public partial class Online : MonoBehaviour
         // his car and his tiger where they stand about (Parked.cs)
         public readonly Stood[] spots = Enumerable.Range(0, Kinds).Select(_ => new Stood()).ToArray();
         public Stood parked => spots[kind];
+        // the boxes in each of his (Cargo.cs)
+        public readonly int[] cargo = new int[Kinds];
         public readonly Stood lies = new Stood();
         public Told Now => g.now;
         public bool Rides => g && g.Shown && (g.now.has & Told.Has.Rides) != 0;
@@ -108,6 +110,7 @@ public partial class Online : MonoBehaviour
     {
         if (line != null) while (line.came.TryDequeue(out var s)) Hear(s);
         Stand_(Line.Clock);
+        Loads_(Line.Clock);
         Show(Line.Clock, Time.deltaTime);
     }
 
@@ -151,6 +154,7 @@ public partial class Online : MonoBehaviour
         int who = wire.UShort(), kind = wire.Byte();
         if (kind == Parks) { Parked_(who, Line.Clock); return; }
         if (kind == Swaps) { Changed(who, Line.Clock); return; }
+        if (kind is Cargo or Keeps) { Loaded(who, kind, Line.Clock); return; }
         if (kind is Shoots or Hurts or Falls or Pushes) { Fought(who, kind); return; }
         if (kind == Bomb)
         {

@@ -33,7 +33,6 @@ public partial class Delivery : MonoBehaviour
     int order;
     CapsuleCollider mover;
     Transform light_;
-    Mesh shape;
     readonly Collider[] touch = new Collider[24];
     readonly RaycastHit[] met = new RaycastHit[24];
     static readonly List<float> none = new List<float>();
@@ -323,6 +322,7 @@ public partial class Delivery : MonoBehaviour
     {
         Since += dt;
         Rides_(dt);
+        Haul(dt);
         Vector3 me = player.transform.position;
         Site shop = player.world.Shop;
         Site ware = player.world.Ware;
@@ -365,7 +365,7 @@ public partial class Delivery : MonoBehaviour
         }
         for (int k = 0; k < slots.Length; k++) if (!Here(k)) { stocked[k < Six ? 0 : 1] = false; slots[k] = null; }
         // all that was taken is gone again: nothing to bring
-        if (On && !all.Exists(c => c.moved && !c.done)) On = false;
+        if (On && !all.Exists(c => c.moved && !c.done && !(c.home && Hauls(c.home)))) On = false;
         Offer = Held == null && !player.Down && !player.Rides && !M.Holds ? Find() : null;
         Shine();
     }
@@ -378,7 +378,7 @@ public partial class Delivery : MonoBehaviour
         order++;
         if (Application.isPlaying) { PlayerPrefs.SetInt("orders", order); PlayerPrefs.SetInt("cash", Cash); PlayerPrefs.Save(); }
         On = false;
-        if (all.Exists(o => o.moved && !o.done)) Order();
+        if (all.Exists(o => o.moved && !o.done && !(o.home && Hauls(o.home)))) Order();
     }
 
     // where the next one goes: level open ground among the trees, a walk from the shop, never the same place twice running
@@ -412,39 +412,44 @@ public partial class Delivery : MonoBehaviour
     }
 
     // ---- the light over the place: a ring lying on the ground and a tall soft column
+    Transform Ring(Vector3 at, float near)
+    {
+        var o = new GameObject("Drop", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 }.transform;
+        o.position = at;
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+        const int N = 64;
+        void Band(float r0, float y0, float a0, float r1, float y1, float a1, bool lies, float dims)
+        {
+            int s = v.Count;
+            for (int i = 0; i <= N; i++)
+            {
+                float a = i * 6.2831853f / N, x = Mathf.Cos(a), z = Mathf.Sin(a);
+                float G(float r) => lies ? Land.H(at.x + x * r, at.z + z * r) - at.y : 0;
+                v.Add(new Vector3(x * r0, y0 + G(r0), z * r0)); v.Add(new Vector3(x * r1, y1 + G(r1), z * r1));
+                n.Add(new Vector3(x, 0, z)); n.Add(new Vector3(x, 0, z));
+                c.Add(new Color(dims, 1, 1, a0)); c.Add(new Color(dims, 1, 1, a1));
+                if (i < N) { int q = s + i * 2; t.AddRange(new[] { q, q + 1, q + 2, q + 1, q + 3, q + 2 }); }
+            }
+        }
+        Band(near - .16f, .05f, 0, near - .05f, .05f, 1, true, 0);
+        Band(near - .05f, .05f, 1, near + .02f, .05f, 0, true, 0);
+        Band(near - .05f, 0, .34f, near - .05f, 1.6f, .10f, true, 1);
+        Band(near - .05f, 1.6f, .10f, near - .05f, 22, 0, false, 1);
+        var shape = new Mesh { name = "Drop" };
+        shape.SetVertices(v); shape.SetNormals(n); shape.SetColors(c); shape.SetTriangles(t, 0);
+        shape.RecalculateBounds();
+        o.GetComponent<MeshFilter>().sharedMesh = shape;
+        var r = o.GetComponent<MeshRenderer>();
+        r.sharedMaterial = glow;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        return o;
+    }
     void Shine()
     {
         if (On && !light_)
         {
-            light_ = new GameObject("Drop", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 2 }.transform;
-            light_.position = Spot;
-            var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
-            const int N = 64;
-            void Band(float r0, float y0, float a0, float r1, float y1, float a1, bool lies, float dims)
-            {
-                int s = v.Count;
-                for (int i = 0; i <= N; i++)
-                {
-                    float a = i * 6.2831853f / N, x = Mathf.Cos(a), z = Mathf.Sin(a);
-                    float G(float r) => lies ? Land.H(Spot.x + x * r, Spot.z + z * r) - Spot.y : 0;
-                    v.Add(new Vector3(x * r0, y0 + G(r0), z * r0)); v.Add(new Vector3(x * r1, y1 + G(r1), z * r1));
-                    n.Add(new Vector3(x, 0, z)); n.Add(new Vector3(x, 0, z));
-                    c.Add(new Color(dims, 1, 1, a0)); c.Add(new Color(dims, 1, 1, a1));
-                    if (i < N) { int q = s + i * 2; t.AddRange(new[] { q, q + 1, q + 2, q + 1, q + 3, q + 2 }); }
-                }
-            }
-            Band(Near - .16f, .05f, 0, Near - .05f, .05f, 1, true, 0);
-            Band(Near - .05f, .05f, 1, Near + .02f, .05f, 0, true, 0);
-            Band(Near - .05f, 0, .34f, Near - .05f, 1.6f, .10f, true, 1);
-            Band(Near - .05f, 1.6f, .10f, Near - .05f, 22, 0, false, 1);
-            shape = new Mesh { name = "Drop" };
-            shape.SetVertices(v); shape.SetNormals(n); shape.SetColors(c); shape.SetTriangles(t, 0);
-            shape.RecalculateBounds();
-            light_.GetComponent<MeshFilter>().sharedMesh = shape;
-            var r = light_.GetComponent<MeshRenderer>();
-            r.sharedMaterial = glow;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
+            light_ = Ring(Spot, Near);
         }
         if (light_ && light_.gameObject.activeSelf != On) light_.gameObject.SetActive(On);
     }

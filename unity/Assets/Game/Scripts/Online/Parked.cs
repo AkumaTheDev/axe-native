@@ -79,6 +79,7 @@ public partial class Online
         if (!car) return;
         if (car.gameObject.activeSelf != on) car.gameObject.SetActive(on);
         if (!on) return;
+        if (Delivery.Hauls(car) && car.stowed.Count != o.cargo[kind]) player.boxes.Stow(car, o.cargo[kind]);
         if (!tells) { Still(s); still.open = s.open; still.lights = s.lights; if (car.At == s.at && (s.at - player.transform.position).sqrMagnitude > 3600) return; }
         car.Follow(tells ? o.Now : still, tells && rides, dt);
     }
@@ -157,12 +158,16 @@ public partial class Online
         int kind = his.sheet.kind;
         Car c = player.cars.Length > kind ? player.cars[kind] : player.car;
         if (!c || !Empty_(o, his) || Shared) return false;
-        Vector3 at = his.At, was = c.At; Quaternion turn = his.transform.rotation, had = c.transform.rotation;
-        parks.Clear(); parks.Byte(2); parks.Byte(Swaps); parks.Short(o.id); parks.Place(was); parks.Turn(had); parks.Place(at); parks.Turn(turn); parks.Byte(kind);
+        Vector3 at = his.At, was = c.At; Quaternion turn = his.transform.rotation, turned = c.transform.rotation;
+        parks.Clear(); parks.Byte(2); parks.Byte(Swaps); parks.Short(o.id); parks.Place(was); parks.Turn(turned); parks.Place(at); parks.Turn(turn); parks.Byte(kind);
+        bool van = Delivery.Hauls(c);
+        int had = van ? player.boxes.Load(c) : 0;
+        parks.Byte(had);
         Event(parks);
         c.Trade(his);
         player.car = c;
-        o.spots[kind].Set(was, had); o.spots[kind].until = Line.Clock + 1.5;
+        o.spots[kind].Set(was, turned); o.spots[kind].until = Line.Clock + 1.5;
+        if (van) Took(o, c, had);
         Physics.SyncTransforms();
         return true;
     }
@@ -171,15 +176,18 @@ public partial class Online
         int of = wire.UShort();
         Vector3 to = wire.Place(); Quaternion toTurn = wire.Turn(); Vector3 at = wire.Place(); Quaternion turn = wire.Turn(); int kind = wire.Byte() & 15;
         if (wire.Broken || !others.TryGetValue(who, out var o)) return;
+        // (a game from before the van run does not say what was in it)
+        int boxes = wire.n < wire.end ? wire.Byte() : 0;
         if (of == Me)
         {
             // (he is in it himself, or about to: then it stays his, and the other one is told so by what comes next)
             var c = player.cars.Length > kind ? player.cars[kind] : player.car;
-            if (!c || !player.Spares(c) || c == player.used && Shared || (c.At - at).sqrMagnitude > 9) return;
+            if (!c || !player.Spares(c) || c == player.used && Shared || (c.At - at).sqrMagnitude > 9) { if (Delivery.Hauls(c)) Keep(who, kind); return; }
             c.Settle(to, toTurn);
+            if (Delivery.Hauls(c)) Lost(o, c, boxes);
             parksAt = 0;
         }
-        else if (others.TryGetValue(of, out var h)) { h.spots[kind].Set(to, toTurn); h.spots[kind].until = now + 1.5; }
+        else if (others.TryGetValue(of, out var h)) { h.spots[kind].Set(to, toTurn); h.spots[kind].until = now + 1.5; o.cargo[kind] = h.cargo[kind]; h.cargo[kind] = Mathf.Min(boxes, MostBoxes); }
         o.spots[kind].Set(at, turn); o.spots[kind].until = now + 1.5;
         Physics.SyncTransforms();
     }
