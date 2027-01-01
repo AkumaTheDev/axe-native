@@ -1,0 +1,37 @@
+clump_0 1214
+clump_1 1101
+dead_tree_trunk_0 5000 42
+dry_0 899 23
+dry_1 900
+dry_2 899 17
+fern_02_0 784 12.5
+fern_02_1 1400 17
+fern_02_2 1400 31
+fern_02_3 816 6.5 17
+fir_a 1640
+fir_b 1568
+grass_0 500 4.5
+grass_1 532 4.5
+grass_2 612 4.5 12.5 17
+rock_moss_set_01_0 3499
+rock_moss_set_01_3 3500
+rock_moss_set_01_4 3500
+rock_moss_set_02_0 2199
+rock_moss_set_02_1 2200
+rock_moss_set_02_3 2200
+rock_moss_set_02_4 2200
+shroom_0 3588 3 42 42
+shroom_1 5520 3 9 42
+shroom_2 3996 4.5 6.5 23
+shroom_3 3600 23
+shroom_4 3398 9 23
+tree0_far 880
+tree1_far 860
+tree2_far 840
+tree3_far 820
+weed_a_far 3766
+weed_a_near 13308
+weed_b_far 3336 23 42
+weed_b_near 12690 23
+weed_c_far 3630 31 42
+weed_c_near 13578
