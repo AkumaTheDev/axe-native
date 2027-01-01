@@ -22,6 +22,8 @@ public partial class Car
         public float Degrees => open * most;
     }
     public Leaf[] leaves;
+    // the boot lid, solid while it is shut
+    public BoxCollider[] lids;
     public Renderer[] shell;
     MaterialPropertyBlock block;
     readonly float[] lamp = new float[8];
@@ -37,7 +39,8 @@ public partial class Car
         return best;
     }
     public void ShutAll() { for (int i = 0; i < leaves.Length; i++) if (!leaves[i].shut) Move((Part)i, 0); }
-    void Doors() { foreach (var l in leaves) { l.open = l.want = l.speed = 0; l.shut = true; } }
+    void Doors() { foreach (var l in leaves) { l.open = l.want = l.speed = 0; l.shut = true; } Lids(); }
+    void Lids() { bool shut = leaves[(int)Part.Boot].open < .02f; foreach (var b in lids) if (b.enabled != shut) b.enabled = shut; }
 
     // opens or shuts it by itself, as far as this
     public void Move(Part p, float to) { var l = leaves[(int)p]; l.want = Mathf.Clamp01(to); if (l.shut && to > 0) { l.shut = false; Sound(Heard.Catch, l.t.position); } }
@@ -58,6 +61,7 @@ public partial class Car
             }
             l.t.localRotation = Quaternion.AngleAxis(l.Degrees, l.axis);
         }
+        Lids();
     }
     void Latch(Leaf l)
     {
@@ -91,7 +95,7 @@ public partial class Car
         if (!motor.Changing && motor.Revs <= heard || Brake > .15f || !motor.On) glides = false;
         return heard = glides ? Mathf.MoveTowards(heard, motor.Revs, dt * (1800 + 5000 * Gas)) : motor.Revs;
     }
-    void Sound(Heard what, Vector3 at, float loud = 1) { if (Application.isPlaying) Sfx.Car((int)what, at, loud); }
+    public void Sound(Heard what, Vector3 at, float loud = 1) { if (Application.isPlaying) Sfx.Car((int)what, at, loud); }
     void Heard_(float dt)
     {
         if (!Application.isPlaying || dt <= 0) return;

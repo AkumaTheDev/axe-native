@@ -1,0 +1,114 @@
+using UnityEngine;
+
+// The boxes in the boot of the car: nine lie in it, three rows of three under the shelf. Close behind it he slides the box in, from further
+// off he throws it in, and with empty hands he takes the last one out again. What lies in it rides along.
+public partial class Delivery
+{
+    // in the car's own metres: the boot's floor, where the rows lie (the one behind the seats first), and its lip
+    public const int Berths = 9;
+    const float Floor = .24f, Lip = -2.24f, Close = 1.25f, Throws = 3.4f;
+    static readonly float[] rows = { -1.45f, -1.72f, -1.99f };
+    public static Vector3 Berth(int k) => new Vector3(new[] { 0f, -.29f, .29f }[k % 3], Floor + Half / Car.Big + .004f, rows[k / 3]);
+
+    Car Behind(out float off, out Vector3 own)
+    {
+        off = 99; own = Vector3.zero;
+        var car = player.car;
+        if (!car || !car.gameObject.activeInHierarchy || car.Driven || Mathf.Abs(car.Speed) > .3f || car.frame.up.y < .8f) return null;
+        own = car.frame.InverseTransformPoint(M.At);
+        off = (Lip - own.z) * Car.Big;
+        if (off < .1f || off > Throws || Mathf.Abs(own.x) * Car.Big > .75f + off * .25f) return null;
+        // he looks at it
+        return Vector3.Dot(Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward, car.frame.forward) > .7f ? car : null;
+    }
+    int Empty(Car car)
+    {
+        for (int k = 0; k < Berths; k++) if (!all.Exists(c => c.home == car && c.berth == k)) return k;
+        return -1;
+    }
+    Crate Last(Car car)
+    {
+        Crate best = null;
+        foreach (var c in all) if (c.home == car && !c.comes && c.flies >= 1 && (best == null || c.berth > best.berth)) best = c;
+        return best;
+    }
+    // what the button does at the boot, and doing it
+    public string Boots(bool now)
+    {
+        var car = Behind(out float off, out var own);
+        if (!car) return null;
+        var lid = car.Of(Car.Part.Boot);
+        if (Held != null)
+        {
+            if (M.Carrying != Moves.Carry.Hold || setting > 0) return null;
+            // his hands are full: it opens by itself
+            if (lid.want < .5f) { if (off > Close + .6f) return null; if (now) car.Move(Car.Part.Boot, 1); return "Open the boot"; }
+            int k = Empty(car);
+            if (k < 0) return null;
+            if (now && lid.open > .7f)
+            {
+                var c = Held;
+                M.Release();
+                Held = null;
+                player.body.load = null;
+                lift = lifting = setting = 0;
+                aside = c.away = Vector3.zero;
+                c.home = car; c.berth = k; c.flies = 0; c.comes = false;
+                c.long_ = off < Close ? .62f : .5f + off * .12f;
+                c.arc = off < Close ? .04f : .16f + off * .1f;
+                c.from = car.frame.InverseTransformPoint(c.t.position);
+                c.turned = Quaternion.Inverse(car.frame.rotation) * c.t.rotation;
+                c.body.isKinematic = true;
+                c.body.detectCollisions = false;
+                c.body.interpolation = RigidbodyInterpolation.None;
+            }
+            return off < Close ? "Put in the boot" : "Throw in the boot";
+        }
+        // beside its middle he is at the lid
+        if (lid.open < .7f || lid.want < .5f || off > Close || Mathf.Abs(own.x) > .42f || player.Laden) return null;
+        var last = Last(car);
+        if (last == null || all.Exists(c => c.home && c.comes)) return null;
+        if (now) { last.comes = true; last.flies = 0; last.long_ = .5f; last.from = Berth(last.berth); last.t.SetParent(player.world.transform, true); }
+        return "Take a box out";
+    }
+
+    // each frame: what is on its way in or out, and what lies there
+    void Rides_(float dt)
+    {
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            var c = all[i];
+            if (ReferenceEquals(c.home, null)) continue;
+            if (!c.home) { c.home = null; if (!c.t) all.RemoveAt(i); continue; }
+            if (c.flies >= 1) continue;
+            c.flies = Mathf.Min(1, c.flies + dt / c.long_);
+            var f = c.home.frame;
+            Vector3 berth = Berth(c.berth), door = new Vector3(berth.x, berth.y + .035f, Lip - .03f);
+            Quaternion flat = Quaternion.Inverse(c.lie);
+            if (c.comes)
+            {
+                // drawn out to the lip, where his hands take it
+                Vector3 edge = new Vector3(Mathf.Lerp(berth.x, 0, .6f), berth.y + .01f, Lip + .10f);
+                c.t.SetPositionAndRotation(f.TransformPoint(Vector3.Lerp(berth, edge, Ik.Smooth(c.flies))), f.rotation * flat);
+                if (c.flies < 1) continue;
+                c.home = null; c.comes = false; c.moved = true;
+                Free(c, Vector3.zero, Vector3.zero);
+                c.clear = true;
+                Physics.IgnoreCollision(c.box, Mover, false);
+                Physics.SyncTransforms();
+                if (Held == null) Grabs(c);
+                continue;
+            }
+            // through the opening, then along the floor to its place
+            const float In = .62f;
+            Vector3 p;
+            if (c.flies < In) { float s = c.flies / In; p = Vector3.Lerp(c.from, door, s) + Vector3.up * (c.arc / Car.Big * 4 * s * (1 - s)); }
+            else { float s = (c.flies - In) / (1 - In); s = 1 - (1 - s) * (1 - s); p = Vector3.Lerp(door, berth, s); }
+            c.t.SetPositionAndRotation(f.TransformPoint(p), f.rotation * Quaternion.Slerp(c.turned, flat, Mathf.Clamp01(c.flies / In)));
+            if (c.flies < 1) continue;
+            c.t.SetParent(f, true);
+            c.moved = true;
+            c.home.Sound(Car.Heard.Bump, c.t.position);
+        }
+    }
+}

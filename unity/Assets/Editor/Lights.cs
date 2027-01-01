@@ -86,6 +86,7 @@ public static partial class Build
         Shot("56-lights-whole", west.position + west.forward * 4.6f - west.right * 3.4f + Vector3.up * 1.6f, west.position + Vector3.up * 1.75f, 50, 900, 1200);
 
         Pushed_(tar, spot);
+        Snapped(tar);
 
         // the names
         var plates = tar.GetComponentsInChildren<BoxCollider>().Where(b => b.name == "Street name").ToArray();
@@ -246,5 +247,41 @@ public static partial class Build
         Player.Main = null;
         Online.Main = on;
         him.finger = null;
+    }
+
+    // the speed camera by the shop: who keeps to the limit is left alone, who does not is flashed twice
+    static void Snapped(Tarmac tar)
+    {
+        var g = tar.GetComponentsInChildren<Gatso>().OrderBy(x => (x.transform.position - him.transform.position).sqrMagnitude).FirstOrDefault();
+        Need(g, "no speed camera by the shop");
+        if (!g) return;
+        var mode = Physics.simulationMode;
+        Physics.simulationMode = SimulationMode.Script;
+        car_.Setup();
+        Vector3 home = car_.At; float yaw = car_.Yaw;
+        var body = car_.GetComponent<Rigidbody>();
+        car_.Place(home, yaw);
+        Vector3 right = Vector3.Cross(Vector3.up, g.way);
+        foreach (var (mph, lane, back, want) in new[] { (30f, 3.2f, false, 0), (34f, 3.2f, false, 0), (45f, 3.2f, false, 2), (80f, 3.2f, false, 2), (60f, 3.2f, true, 0), (60f, g.wide + 2.5f, false, 0) })
+        {
+            int had = g.Flashes;
+            float speed = mph / 2.23694f * Car.Big;
+            Vector3 go = back ? -g.way : g.way, at = g.transform.position + right * lane - go * 20 + Vector3.up * .6f;
+            bool shot = false;
+            for (float t = 0; t < 40 / speed + 1.2f; t += Tick)
+            {
+                Vector3 p = at + go * (speed * t);
+                car_.transform.SetPositionAndRotation(p, Quaternion.LookRotation(go));
+                body.position = p; body.linearVelocity = go * speed;
+                g.Look(car_);
+                if (mph == 45 && !shot && g.Flashes > had) { shot = true; eye.transform.position = g.transform.position + g.way * 17 + right * 1.5f + Vector3.up * 1.7f; Shot("57-camera-flash", g.transform.position + g.way * 17 + right * 1.5f + Vector3.up * 1.7f, g.transform.position + right * 1.6f + Vector3.up * 1.6f, 50, 1400, 800); }
+                g.Show(Tick);
+            }
+            Debug.Log($"AXE camera: {mph:0} mph {(back ? "the other way" : lane > g.wide ? "on the other side" : "past it")}: {g.Flashes - had} flashes");
+            Need(g.Flashes - had == want, $"at {mph:0} mph the speed camera flashes {g.Flashes - had} times, not {want}");
+        }
+        body.linearVelocity = Vector3.zero;
+        car_.Place(home, yaw);
+        Physics.simulationMode = mode;
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine;
 // with their kerbs and cat's eyes, the rings of the roundabouts, and the signs beside them.
 public partial class Tarmac : MonoBehaviour
 {
-    public Material road, sign;
+    public Material road, sign, snap;
     public static Tarmac Main;
     public const float Seen = 150, Length = 24;
     const int Along = 20;

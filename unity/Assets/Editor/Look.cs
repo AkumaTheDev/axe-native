@@ -342,7 +342,7 @@ public static partial class Build
             few = app && !parts.Contains(part.Key);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             // the parked car stands in the lane that the tiger and he run along: it is there only where it is wanted
-            if (who.car) who.car.gameObject.SetActive(part.Key is "first" or "fine" or "button" or "car" or "sit" or "road");
+            if (who.car) who.car.gameObject.SetActive(part.Key is "first" or "fine" or "button" or "car" or "sit" or "road" or "boot");
             // one that breaks off does not keep the others from being looked at; there is no app then either
             try { part.Value(); } catch (Exception e) { Debug.LogException(e); Need(false, $"part {part.Key} broke off: {e.Message}"); Physics.simulationMode = calm; Player.Main = null; }
             Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s");
@@ -356,7 +356,7 @@ public static partial class Build
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
         ["online"] = Lines, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
-        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
+        ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["boot"] = Booted, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 
     static void First()
