@@ -20,12 +20,12 @@ public partial class Tarmac : MonoBehaviour
     void OnDestroy() { foreach (var o in laid.Values) Gone(o); foreach (var j in jobs) if (j.mesh) { j.bake.Wait(); Gone(j.mesh); } }
     static void Gone(Object o) { if (!o) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
-    static long Key(int kind, int line, int part) => (long)(kind & 3) << 60 | (long)(line & 0xFFFFFF) << 32 | (uint)part;
+    static long Key(int kind, int line, int part) => (long)(kind & 7) << 60 | (long)(line & 0xFFFFFF) << 32 | (uint)part;
 
     // a length as it is worked out beside the game: first what it looks like, then what is solid of it. A roundabout took a tenth of a second
     class Job { public long key; public int kind, line, part; public Task<Heap> heap; public Mesh mesh; public Task bake; }
     readonly List<Job> jobs = new List<Job>();
-    static Heap Plan(int kind, int line, int part) => kind == 3 ? Slabs() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
+    static Heap Plan(int kind, int line, int part) => kind == 4 ? Carriageways(part) : kind == 3 ? Slabs() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
     void Send(int kind, int line, int part) => jobs.Add(new Job { key = Key(kind, line, part), kind = kind, line = line, part = part, heap = Task.Run(() => Plan(kind, line, part)) });
     bool Comes(long key) { foreach (var j in jobs) if (j.key == key) return true; return false; }
     // the next step of what is ready
@@ -58,7 +58,7 @@ public partial class Tarmac : MonoBehaviour
         else { if (Next()) return true; if (jobs.Count > 1) return false; }
         gone.Clear();
         foreach (var p in laid) if (!p.Value || (p.Value.transform.position - at).sqrMagnitude > (Seen + 60) * (Seen + 60)) gone.Add(p.Key);
-        foreach (long k in gone) { if (laid[k]) { Gone(laid[k].GetComponent<MeshFilter>().sharedMesh); Gone(laid[k]); } laid.Remove(k); }
+        foreach (long k in gone) { if (laid[k]) { if (laid[k].TryGetComponent(out MeshFilter f)) Gone(f.sharedMesh); Gone(laid[k]); } laid.Remove(k); }
         // the nearest first
         while (true)
         {
@@ -81,6 +81,21 @@ public partial class Tarmac : MonoBehaviour
             {
                 int a = Roads.Line(false, at.x, at.z), b = Roads.Line(true, at.x, at.z);
                 if (!Has(Key(2, a, b))) { best = 0; kind = 2; line = a; part = b; }
+            }
+            // the motorway, and the bridges over it
+            if (Mathf.Abs(at.x - Motorway.X(at.z)) < Seen)
+            {
+                int k0 = Mathf.FloorToInt((at.z - Seen) / Length), k1 = Mathf.FloorToInt((at.z + Seen) / Length);
+                for (int k = k0; k <= k1; k++)
+                {
+                    float c = (k + .5f) * Length, d = Mathf.Max(0, Vector2.Distance(new Vector2(at.x, at.z), new Vector2(Motorway.X(c), c)) - Motorway.Half);
+                    if (d < best && !Has(Key(4, 0, k))) { best = d; kind = 4; line = 0; part = k; }
+                }
+            }
+            {
+                int b = Roads.Line(true, at.x, at.z);
+                var over = Motorway.Cross(b).at;
+                if (!Has(Key(5, 0, b)) && Vector2.Distance(new Vector2(at.x, at.z), over) < Mathf.Min(best, Seen)) { laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
             }
             if (!Has(Key(3, 0, 0)) && Vector2.Distance(new Vector2(at.x, at.z), Roads.PaveMid) < best) { best = 0; kind = 3; line = part = 0; }
             if (kind < 0) return false;
@@ -106,7 +121,7 @@ public partial class Tarmac : MonoBehaviour
         public int Add(Vector3 p, Vector3 up, Vector2 u, Vector4 w) { v.Add(p); n.Add(up); uv.Add(u); what.Add(w); return v.Count - 1; }
         public void Quad(int a, int b, int c, int d) { t.Add(a); t.Add(b); t.Add(c); t.Add(c); t.Add(b); t.Add(d); }
     }
-    static Vector3 Up(float x, float z) { const float e = .7f; return new Vector3(Land.Bare(x - e, z) - Land.Bare(x + e, z), 2 * e, Land.Bare(x, z - e) - Land.Bare(x, z + e)).normalized; }
+    static Vector3 Up(float x, float z) { const float e = .7f; return new Vector3(Bed(x - e, z) - Bed(x + e, z), 2 * e, Bed(x, z - e) - Bed(x, z + e)).normalized; }
 
     // (the long lists are used over and over)
     static readonly ConcurrentBag<Heap> heaps = new ConcurrentBag<Heap>();
@@ -144,6 +159,7 @@ public partial class Tarmac : MonoBehaviour
         c.sharedMaterial = hard;
         c.sharedMesh = m;
         if (kind < 2) { Signs(o.transform, kind == 1, line, part * Length); Street(o.transform, kind == 1, line, part * Length); }
+        if (kind == 4) Furnish(o.transform, part);
         if (kind == 2) { if (Roads.Lit(line, part)) Junction(o.transform, line, part); else Arrows(o.transform, line, part); Plaques(o.transform, line, part); }
         if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Crossing_(o.transform);
         return o;
@@ -177,14 +193,14 @@ public partial class Tarmac : MonoBehaviour
                 float off = Over[j] * half;
                 Vector2 p = mid + right * off;
                 float round = Before(p, ring);
-                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(Controlled(east, line, t) ? 1.4f : bend > .011f || r < Roads.Ring + 48 ? lit ? 1.1f : 1 : 0, round, towards * half, kerb));
+                int q = h.Add(new Vector3(p.x, Bed(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(Controlled(east, line, t) ? 1.4f : bend > .011f || r < Roads.Ring + 48 ? lit ? 1.1f : 1 : 0, round, towards * half, kerb));
                 if (j == 0) first[i] = q;
             }
             // its broken edge goes under the grass
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector2 p = mid + right * (s * (half + .45f));
-                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) - .05f, p.y), Vector3.up, new Vector2(s * (half + .45f), t), new Vector4(0, 99, towards * half, kerb));
+                h.Add(new Vector3(p.x, Bed(p.x, p.y) - .05f, p.y), Vector3.up, new Vector2(s * (half + .45f), t), new Vector4(0, 99, towards * half, kerb));
             }
         }
         for (int i = 0; i < Along; i++)
@@ -220,7 +236,7 @@ public partial class Tarmac : MonoBehaviour
             if (Roads.Round(mid.x, mid.y, out _) > Roads.Ring + 6) Eye(h, mid, way);
         }
         Vector2 c = At(t0 + Length / 2);
-        return Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
+        return Done(h, "road", new Vector3(c.x, Bed(c.x, c.y), c.y));
     }
     static Vector2 At_(bool east, int line, float t) { float m = Roads.Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
     // how far before the line this is where a road ends: to give way at a roundabout, to stop at the lights
@@ -231,7 +247,7 @@ public partial class Tarmac : MonoBehaviour
     static int Stone(Heap h, Vector2 edge, Vector2 outward, float kerb, float along, int last, bool turn, bool slabs = false)
     {
         const float Thick = .17f;
-        float y = Land.Bare(edge.x, edge.y), high = Roads.Kerb * kerb;
+        float y = Bed(edge.x, edge.y), high = Roads.Kerb * kerb;
         Vector3 o = new Vector3(outward.x, 0, outward.y), foot = new Vector3(edge.x, y, edge.y);
         var what = new Vector4(3, 99, 0, kerb);
         int q = h.Add(foot - Vector3.up * .06f, -o, new Vector2(0, along), what);
@@ -250,7 +266,7 @@ public partial class Tarmac : MonoBehaviour
 
     static void Eye(Heap h, Vector2 at, Vector2 way)
     {
-        Vector3 f = new Vector3(way.x, 0, way.y), r = new Vector3(way.y, 0, -way.x), p = new Vector3(at.x, Land.Bare(at.x, at.y) + Roads.Over, at.y);
+        Vector3 f = new Vector3(way.x, 0, way.y), r = new Vector3(way.y, 0, -way.x), p = new Vector3(at.x, Bed(at.x, at.y) + Roads.Over, at.y);
         const float w = .075f, l = .085f, up = .02f;
         for (int s = -1; s <= 1; s += 2)
         {
@@ -335,7 +351,7 @@ public partial class Tarmac : MonoBehaviour
                 {
                     Vector2 v = row[i + k, j];
                     Roads.On(its, v.x, v.y, 80, out var q);
-                    h.Add(new Vector3(v.x, Land.Bare(v.x, v.y) + Roads.Over + .009f, v.y), Up(v.x, v.y), new Vector2(q.off, q.along), new Vector4(Roads.Lit(ring) ? 1.1f : 1, Before(v, ring), towards, 1));
+                    h.Add(new Vector3(v.x, Bed(v.x, v.y) + Roads.Over + .009f, v.y), Up(v.x, v.y), new Vector2(q.off, q.along), new Vector4(Roads.Lit(ring) ? 1.1f : 1, Before(v, ring), towards, 1));
                 }
             for (int j = 0; j < Deep - 1; j++) h.Quad(a + Deep + j + 1, a + j + 1, a + Deep + j, a + j);
         }
@@ -357,7 +373,7 @@ public partial class Tarmac : MonoBehaviour
             {
                 Vector2 p = mid + out_ * at[j];
                 bool under = j == at.Length - 1;
-                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(lit ? 40 : at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
+                h.Add(new Vector3(p.x, Bed(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(lit ? 40 : at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
             }
         }
         for (int i = 0; i < Round; i++)
@@ -375,7 +391,7 @@ public partial class Tarmac : MonoBehaviour
         Corner(h, mid, true, b, 1, 1, false, a, -1, 1);
         Corner(h, mid, false, a, -1, -1, true, b, -1, 1);
         Corner(h, mid, true, b, -1, -1, false, a, 1, -1);
-        return Done(h, lit ? "crossroads" : "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
+        return Done(h, lit ? "crossroads" : "roundabout", new Vector3(mid.x, Bed(mid.x, mid.y), mid.y));
     }
     void Arrows(Transform on, int a, int b)
     {
@@ -398,7 +414,7 @@ public partial class Tarmac : MonoBehaviour
     {
         var o = new GameObject("Sign", typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
         o.transform.SetParent(on, false);
-        o.transform.SetPositionAndRotation(new Vector3(at.x, Land.Bare(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
+        o.transform.SetPositionAndRotation(new Vector3(at.x, Bed(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
         int key = cell * 64 + (int)(foot * 10) % 64;
         if (!plates.TryGetValue(key, out var m) || !m) plates[key] = m = Plate(wide, high, foot, cell, shape, posts);
         o.GetComponent<MeshFilter>().sharedMesh = m;

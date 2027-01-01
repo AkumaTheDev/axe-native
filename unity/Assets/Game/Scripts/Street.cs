@@ -108,7 +108,7 @@ public partial class Tarmac
     {
         var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
         o.transform.SetParent(on, false);
-        o.transform.SetPositionAndRotation(new Vector3(at.x, Land.Bare(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
+        o.transform.SetPositionAndRotation(new Vector3(at.x, Bed(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
         o.GetComponent<MeshFilter>().sharedMesh = mesh;
         o.GetComponent<MeshRenderer>().sharedMaterial = sign;
         var c = o.GetComponent<BoxCollider>();
@@ -194,7 +194,7 @@ public partial class Tarmac
             for (int e = 0; e < 4; e++)
             {
                 Vector2 p = c + side * (e % 2 == 0 ? -.45f : .45f) + go * (e < 2 ? -.05f : .05f);
-                v.Add(on.InverseTransformPoint(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over + .012f, p.y))); n.Add(Vector3.up); uv.Add(Of(Tint.White));
+                v.Add(on.InverseTransformPoint(new Vector3(p.x, Bed(p.x, p.y) + Roads.Over + .012f, p.y))); n.Add(Vector3.up); uv.Add(Of(Tint.White));
             }
             i.AddRange(new[] { q, q + 1, q + 2, q + 2, q + 1, q + 3 });
         }

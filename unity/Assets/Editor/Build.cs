@@ -214,6 +214,7 @@ public static partial class Build
                 break;
             case "signs": m = new Material(Shader.Find("Standard")) { mainTexture = Must("signs_diff") }; m.SetFloat("_Glossiness", .25f); break;
             case "streets": m = new Material(Shader.Find("Standard")) { mainTexture = Must("streets_diff") }; m.SetFloat("_Glossiness", .35f); break;
+            case "works": m = New("Works"); m.mainTexture = Must("concrete_diff"); m.SetTexture("_BumpMap", Must("concrete_nor")); m.SetTexture("_RoughTex", Must("concrete_rough")); break;
             case "signals": m = New("Signal"); m.mainTexture = Must("signals_diff"); m.SetTexture("_BumpMap", Must("signals_nor")); m.SetTexture("_RoughTex", Must("signals_rough")); break;
             case "skid": m = New("Skid"); m.mainTexture = Must("road_data"); break;
             case "clod": m = new Material(Shader.Find("Standard")) { color = new Color(.13f, .095f, .06f) }; m.SetFloat("_Glossiness", .12f); break;

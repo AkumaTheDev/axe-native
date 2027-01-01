@@ -70,7 +70,12 @@ Shader "Axe/Road"
                 half kerb = saturate(kind - 2), eye = saturate(kind - 3);
                 kerb = kerb - eye;
                 half mark_ = step(4.5, kind);
+                // (the glass of a stud: white, red or amber)
+                half3 glow = i.what.y < .5 ? half3(.9, .92, .85) : i.what.y < 1.5 ? half3(1, .05, .03) : half3(1, .45, .03);
                 eye *= 1 - mark_;
+                // 6 the motorway, 7 its slip roads
+                half mway = step(5.5, kind) * step(kind, 6.5), slip = step(6.5, kind);
+                mark_ *= 1 - mway - slip;
                 #ifdef SLABS
                 // slabs 1.1 m long, their long joints across the way one walks (the scan has them upright: 6 beside each other, 3 in a row)
                 float2 t = i.at.zx * .303;
@@ -117,6 +122,11 @@ Shader "Axe/Road"
                 // where the tyres go it is darker and smoother, and oil drips between them
                 half lane = abs(a - Tar * .5), track = exp(-(lane - .98) * (lane - .98) * 9) * (road + mark_), oil = exp(-lane * lane * 7) * road;
                 half go = track + ring * (exp(-(a - 11) * (a - 11) * .5) + exp(-(a - 14) * (a - 14) * .5)) * .8;
+                // three lanes: two tracks in each, hardly any on the shoulder
+                float ml = (a - 3.58) / 4.87, mf = abs(frac(ml) - .5) * 4.87;
+                half on_ = step(0, ml) * step(ml, 3);
+                go += mway * on_ * exp(-(mf - 1.05) * (mf - 1.05) * 7) * .9 + slip * exp(-(a - 1.05) * (a - 1.05) * 6) * .8;
+                oil += mway * on_ * exp(-mf * mf * 6) * .8;
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
                 bump *= 1 - .35 * go;
@@ -135,6 +145,9 @@ Shader "Axe/Road"
                 float ez = max(fwidth(i.uv.z), 1e-4);
                 half his = road * step(kind, 1.05) * saturate(u * sign(i.uv.w) / eu + .5);
                 white += his * Dash(u, .78, .39, eu) * (Stripe(i.uv.z - .30, .26, ez) + Stripe(i.uv.z - .82, .26, ez));
+                // edge lines 200 wide on the motorway, lane lines two metres long and seven apart, all a third larger
+                white += mway * (Stripe(a - 18.19, .26, eu) + Stripe(a - 3.58, .26, eu) + (Stripe(a - 8.45, .15, eu) + Stripe(a - 13.32, .15, eu)) * Dash(v, 2.67, 9.33, ev));
+                white += slip * (Stripe(u - Tar + .45, .20, eu) + Stripe(u + Tar - .45, .20, eu) * i.what.y);
                 half worn = saturate((far.x - .30) * 1.6 + .55 - go * .22 + (.5 - stand) * .9);
                 half2 paint = saturate(half2(white, yellow)) * lerp(.35, .97, worn);
                 c = lerp(c, half3(.60, .60, .57) * (.82 + .3 * stand), paint.x);
@@ -172,7 +185,7 @@ Shader "Axe/Road"
                 half3 o = c * (i.round * hollow + sun * nl) + sun * (nl * .04 * spot) + sky * (shine * hollow);
                 // the glass throws the light back to where it is seen from
                 half2 bead = half2(abs(abs(u - .5) - .24), v - .55);
-                o += eye * smoothstep(.16, .08, length(bead * half2(1, .8))) * half3(.9, .92, .85) * (.35 + saturate(dot(n, look)));
+                o += eye * smoothstep(.16, .08, length(bead * half2(1, .8))) * glow * (.35 + saturate(dot(n, look)));
                 UNITY_APPLY_FOG(i.fogCoord, o);
                 return half4(o, 1);
             }

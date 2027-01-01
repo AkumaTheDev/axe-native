@@ -78,6 +78,7 @@ def bay(high=1.0):
             s.box(M((0,y-g*.085,.222+z)),(3.0,a,b),'zinc',.012,2,1.0);s.box(M((.9,y-g*.085,.222+z)),(.34,a+.008,b+.008),'zinc',.012,2)
             for q in(-.11,-.04,.04,.11): s.bolt(M((.9+q,y-g*(.085+a/2+.004),.222+z))@Rot(90*g,'X'),.008,.010)
     s.box(M((0,0,-.14)),(2.99,2*w-.9,.20),'concrete',0,1,.9)
+    for g in(-1,1): s.run([(g*3.42,-.05),(g*3.42,.085),(g*3.45,.105),(g*3.60,.11),(g*3.61,.10),(g*(w-.52),.135),(g*(w-.52),-.05)],-1.494,1.494,'concrete',.5)
     for i in range(6):
         y=(i-2.5)*1.92;f=[(.48,-.22),(.48,-.27),(.10,-.36),(.10,-.66),(.26,-.76),(.26,-.90),(.245,-.915)];s.run([(y+a,z) for a,z in f]+[(y-a,z) for a,z in f[::-1]],-1.5,1.5,'concrete',.75,False,False)
     return s.done()
@@ -166,4 +167,24 @@ def shade(o,samples=48,far=1.2):
             a=known[key];ca.data[i].color=(a,a,a,1)
     say('shade',o.name,len(known))
 for o in O: shade(o)
-bpy.ops.wm.save_as_mainfile(filepath=OUT+'/motorway.blend');say('done')
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'/motorway.blend')
+# ---- into the game: what each face is made of goes beside the shade, so that all of it is one surface; thinner ones for further off
+if WHAT=='game':
+    one=bpy.data.materials.new('works');all_=[]
+    thin=dict(barrier=(.30,.07),bay=(.22,.05),pier=(.18,.05),seat=(.16,.05),gantry=(.30,.10),lane=(.25,.05),marker=(.3,.1),phone=(.3,.08))
+    for o in O:
+        me=o.data;ca=me.color_attributes['shade'].data;names=[m.name for m in me.materials]
+        for p in me.polygons:
+            k=(MATS.index(names[p.material_index])+.5)/8
+            for i in p.loop_indices: ca[i].color=(ca[i].color[0],k,0,1)
+        me.materials.clear();me.materials.append(one);me.polygons.foreach_set('material_index',[0]*len(me.polygons));n=o.name;o.name=n+'_0';all_.append(o)
+        for k,share in enumerate(thin[n],1):
+            q=o.copy();q.data=me.copy();q.name=f'{n}_{k}';sc.collection.objects.link(q);m=q.modifiers.new('d','DECIMATE');m.ratio=share;m.use_collapse_triangulate=True
+            bpy.ops.object.select_all(action='DESELECT');q.select_set(True);bpy.context.view_layer.objects.active=q;bpy.ops.object.modifier_apply(modifier='d');all_.append(q);say(q.name,len(q.data.polygons))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in all_: o.select_set(True)
+    G=HERE+'/../unity/Assets/Game/'
+    bpy.ops.export_scene.fbx(filepath=G+'Models/motorway.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',bake_space_transform=True,object_types={'MESH'},bake_anim=False,mesh_smooth_type='OFF',colors_type='LINEAR',path_mode='STRIP')
+    import subprocess
+    for a,b in(('diff','diff'),('nor_gl','nor'),('rough','rough')): subprocess.run(['ffmpeg','-v','error','-y','-i',SRC+f'concrete_wall_008_{a}.jpg','-vf','scale=1024:1024:flags=area','-q:v','2',G+f'Textures/concrete_{b}.jpg'],check=True)
+say('done')

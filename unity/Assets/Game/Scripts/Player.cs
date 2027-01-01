@@ -166,6 +166,7 @@ public partial class Player : MonoBehaviour
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
         if (car) car.Feel(m);
+        if (Tarmac.Main) Tarmac.Main.Bridges(m);
         Vector3 was = m.At;
         m.Step(dt);
         Keep(m, was);

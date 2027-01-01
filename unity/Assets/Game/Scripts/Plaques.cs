@@ -75,7 +75,7 @@ public partial class Tarmac
                 var o = new GameObject("Street name", typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
                 o.transform.SetParent(on, false);
                 Vector2 look = -way - right * (side * .25f);
-                o.transform.SetPositionAndRotation(new Vector3(at.x, Land.Bare(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(look.x, 0, look.y)));
+                o.transform.SetPositionAndRotation(new Vector3(at.x, Bed(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(look.x, 0, look.y)));
                 o.GetComponent<MeshFilter>().sharedMesh = Plaque(which);
                 o.GetComponent<MeshRenderer>().sharedMaterial = names;
                 var c = o.GetComponent<BoxCollider>();

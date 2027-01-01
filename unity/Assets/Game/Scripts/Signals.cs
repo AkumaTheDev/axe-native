@@ -35,7 +35,7 @@ public partial class Tarmac
     {
         var o = new GameObject("Traffic light", typeof(CapsuleCollider), typeof(LODGroup));
         o.transform.SetParent(on, false);
-        o.transform.SetPositionAndRotation(new Vector3(at.x, Land.Bare(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
+        o.transform.SetPositionAndRotation(new Vector3(at.x, Bed(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(faces.x, 0, faces.y)));
         var c = o.GetComponent<CapsuleCollider>();
         c.radius = .07f; c.height = 3.6f; c.center = Vector3.up * 1.8f;
         var lods = new LOD[3];
@@ -109,7 +109,7 @@ public partial class Tarmac
         {
             float t = c + (i / (float)Long_ * 2 - 1) * 1.2f, k = Roads.Slope(east, line, t);
             Vector2 m = At_(east, line, t), right = (east ? new Vector2(k, -1) : new Vector2(1, -k)) / Mathf.Sqrt(1 + k * k), edge = m + right * (side * Roads.Wide(Roads.Round(m.x, m.y, out _)));
-            float y = Land.Bare(edge.x, edge.y) + Roads.Kerb * Roads.Kerbed(east, line, t, Roads.Round(m.x, m.y, out _)) + .006f;
+            float y = Bed(edge.x, edge.y) + Roads.Kerb * Roads.Kerbed(east, line, t, Roads.Round(m.x, m.y, out _)) + .006f;
             foreach (float d in deep) { Vector2 p = edge + right * (side * d); h.Add(new Vector3(p.x, y, p.y), Vector3.up, new Vector2(p.x, p.y), new Vector4(5, 99, 1, 1)); }
         }
         for (int i = 0; i < Long_; i++)
@@ -152,7 +152,7 @@ public partial class Tarmac
                 for (int e = -1; e <= 1; e += 2)
                 {
                     Vector2 p = P(u + e * du, t + e * dt);
-                    h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over + .011f, p.y), Up(p.x, p.y), new Vector2(u + e * du, t + e * dt), new Vector4(5, 99, Wide(t), 1));
+                    h.Add(new Vector3(p.x, Bed(p.x, p.y) + Roads.Over + .011f, p.y), Up(p.x, p.y), new Vector2(u + e * du, t + e * dt), new Vector4(5, 99, Wide(t), 1));
                 }
                 if (last >= 0) { Vector3 a = h.v[last], b = h.v[last + 1], d = h.v[q]; if (Vector3.Cross(b - a, d - a).y > 0) h.Quad(last, last + 1, q, q + 1); else h.Quad(last + 1, last, q + 1, q); }
                 last = q;
@@ -186,6 +186,6 @@ public partial class Tarmac
             }
         }
         Vector2 m_ = At_(east, line_, c);
-        return Done(h, "paint", new Vector3(m_.x, Land.Bare(m_.x, m_.y), m_.y));
+        return Done(h, "paint", new Vector3(m_.x, Bed(m_.x, m_.y), m_.y));
     }
 }

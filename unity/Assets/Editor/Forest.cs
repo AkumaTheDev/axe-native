@@ -121,7 +121,7 @@ public static partial class Build
         w.trees = trees;
         w.ground = Mat("ground");
         w.tarmac = world.gameObject.AddComponent<Tarmac>();
-        w.tarmac.road = Mat("road"); w.tarmac.pave = Mat("pave"); w.tarmac.sign = Mat("signs"); w.tarmac.snap = Mat("snap"); w.tarmac.signal = Mat("signals"); w.tarmac.names = Mat("streets"); w.tarmac.signals = Lights();
+        w.tarmac.road = Mat("road"); w.tarmac.pave = Mat("pave"); w.tarmac.sign = Mat("signs"); w.tarmac.snap = Mat("snap"); w.tarmac.signal = Mat("signals"); w.tarmac.names = Mat("streets"); w.tarmac.signals = Lights(); w.tarmac.works = Mat("works"); w.tarmac.kit = Works_();
         w.lookout = Lookout();
         w.fort = Fort();
         w.shop = Shop();
