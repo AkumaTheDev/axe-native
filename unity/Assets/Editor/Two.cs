@@ -55,7 +55,9 @@ public static partial class Build
         foreach (var f in solid.GetComponentsInChildren<MeshFilter>()) { f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh; Object.DestroyImmediate(f.GetComponent<Renderer>()); }
         var plain = solid.GetComponentsInChildren<Collider>().First(c => c.name.Contains("block"));
 
-        // the two leaves of its door, each hung at its outer edge; they open inwards
+        // the two leaves of its door, each hung a hand's breadth in from its outer edge, so that it stands clear of its post when it is open; they open
+        // inwards, and what is solid of them ends over the floor (their frames reach 8 cm into it)
+        const float In_ = .045f, Over_ = .012f;
         var door = root.gameObject.AddComponent<Door>();
         door.near = 2.9f;
         door.leaf = new Transform[2]; door.open = new float[2];
@@ -67,11 +69,12 @@ public static partial class Build
             foreach (var r in mine) b.Encapsulate(r.bounds);
             var h = door.leaf[i] = new GameObject("Door").transform;
             h.SetParent(root, false);
-            h.localPosition = new Vector3(b.center.x, 0, i == 0 ? b.max.z : b.min.z);
+            h.localPosition = new Vector3(b.center.x, 0, i == 0 ? b.max.z - In_ : b.min.z + In_);
             door.open[i] = i == 0 ? -90 : 90;
             foreach (var r in mine) r.transform.SetParent(h, true);
             var c = h.gameObject.AddComponent<BoxCollider>();
-            c.center = h.InverseTransformPoint(b.center); c.size = new Vector3(.06f, b.size.y, b.size.z);
+            var firm = b; firm.SetMinMax(new Vector3(b.min.x, Mathf.Max(b.min.y, Over_), b.min.z), b.max);
+            c.center = h.InverseTransformPoint(firm.center); c.size = new Vector3(.06f, firm.size.y, firm.size.z);
             Debug.Log($"AXE two: leaf {n} {b.size.x:0.00} x {b.size.y:0.00} x {b.size.z:0.00} at {h.localPosition}");
             if (b.size.z > 1.1f || b.size.y < 1.7f || b.min.y > .1f) throw new Exception("a door of the second shop is not as big as it should be");
         }
@@ -170,6 +173,12 @@ public static partial class Build
 
         // in at the doors; they swing clear of all that stands there, and stop a round when they are shut
         var door = site.GetComponent<Door>();
+        // (shut they hold him; in the game they open by themselves when he comes near, here nothing does so)
+        door.Set(0); Physics.SyncTransforms();
+        Stand(W(-12, .02f, -5.5f), 90);
+        Play(300, .8f);
+        Need(Mine().x < -7.6f, $"he walks through the shut doors of the second shop: {Mine()}");
+        door.Set(1); Physics.SyncTransforms();
         Stand(W(-12, .02f, -5.5f), 90);
         for (int i = 0; i < 420 && Mine().x < -4.5f; i++) Play(1, .8f);
         Debug.Log($"AXE two: in at the doors he ends {Mine()}");

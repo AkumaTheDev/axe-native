@@ -86,6 +86,12 @@ public static class Roads
         // (and let down where the vans come out of the warehouse's yard)
         if (!east && line == 0 && Mathf.Abs(along - Land.WayOut) < 5.2f) return .08f + .92f * Mathf.Clamp01((Mathf.Abs(along - Land.WayOut) - 3.6f) / 1.4f);
         if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (painted ? 1 : 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
+        // (and as far along both its roads as the paving of the second shop goes: where the kerb ended before that, a strip of sunken soil lay open beside the slabs)
+        if (east ? line == 2 : line == -1)
+        {
+            float from = (east ? Land.TwoAt.x : Land.TwoAt.y) - 10, to = east ? Land.TwoAt.x + Land.TwoHalf.x : Land.TwoAt.y + Land.TwoHalf.y;
+            k = Mathf.Max(k, Mathf.Clamp01((along - from) / 2) * Mathf.Clamp01((to + 2.8f - along) / 2));
+        }
         return k;
     }
 

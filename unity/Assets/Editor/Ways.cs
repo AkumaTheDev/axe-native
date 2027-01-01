@@ -180,7 +180,7 @@ public static partial class Build
             Roll(60);
             had = t.Thrown;
             Roll(38, 1, .7f);
-            Debug.Log($"AXE road: spinning wheels throw {t.Thrown - had} clods");
+            Debug.Log($"AXE road: spinning wheels throw {t.Thrown - had} clods at {soilAt}, the car at {car_.At}, {car_.Speed:0.0} m/s, its ground {Land.H(car_.At.x, car_.At.z):0.00}; wheels: " + string.Join(", ", car_.tyres.Select(y => $"{(y.Grounded ? y.hit.collider.name + (Tarmac.Is(y.hit.collider) ? " tarmac" : Named.Ground(y.hit.collider) ? " soil" : " neither") : "in the air")} load {y.load:0} spin {y.spin:0.0} slides {y.Slides:0.00}")));
             Need(t.Thrown - had > 10, "spinning wheels throw no soil");
             CarShot("52-dirt", -3.3f, .5f, -4.2f, 0, 0, -1.4f, 50, 1600, 900);
             Roll(50, .5f);

@@ -111,19 +111,23 @@ static partial class Build
         for (int i = 0; i < 70; i++) { him.Step(false); Physics.Simulate(Fixed); him.Pose(Fixed); }
         Need(High() < .5f, $"down his head is {High():0.00} m over the ground");
         Shot("99-down", him.doll.Pelvis.position + new Vector3(1.5f, 1.2f, 1.3f), him.doll.Pelvis.position, 42, 960, 592);
-        string went = "";
+        string went = "", lies_ = "";
         for (int limb = 0; limb < Online.Limbs.Length; limb++)
         {
             var part = him.doll.parts[Online.Limbs[limb]].body;
             Vector3 was = part.linearVelocity;
-            him.Struck(limb, part.worldCenterOfMass + Vector3.up * .05f, Vector3.back);
+            // (from the side, whichever way it lies: along its own length its joint holds it, and nothing could throw it)
+            Vector3 along_ = part.rotation * Vector3.up, from_ = Vector3.Cross(along_, Vector3.up);
+            from_ = from_.sqrMagnitude < .05f ? Vector3.back : from_.normalized;
+            lies_ += $" {Mathf.Abs(Vector3.Dot(along_, Vector3.back)):0.00}";
+            him.Struck(limb, part.worldCenterOfMass + Vector3.up * .05f, from_);
             Need((part.linearVelocity - was).magnitude > .3f, $"a round in his {Online.Limbs[limb]} moves it by {(part.linearVelocity - was).magnitude:0.0} m/s");
             Vector3 lay_ = part.position; float gone = 0;
             for (int i = 0; i < 20; i++) { him.Step(false); Physics.Simulate(Fixed); him.Pose(Fixed); gone = Mathf.Max(gone, Vector3.Distance(part.position, lay_)); }
             went += $" {Online.Limbs[limb]} {gone * 1000:0}";
             Need(gone > .004f, $"a round in his {Online.Limbs[limb]} moves it only {gone * 1000:0} mm");
         }
-        Debug.Log($"AXE fight: lying, each limb goes this far when it is hit (mm):{went}");
+        Debug.Log($"AXE fight: lying, each limb goes this far when it is hit (mm):{went}; how much they lie along the way north:{lies_}");
         Hurts_(on.Me, 18, 3); Hurts_(on.Me, 18, 1);
         Need(Mathf.Abs(who.Health - 10) < .01f && !him.Dead, $"lying he has {who.Health} left");
         heard.Clear();
