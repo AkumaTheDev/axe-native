@@ -105,7 +105,7 @@ public partial class Car
         // the gases that still burn in the pipes bang when it changes up under full gas
         if (motor.Changes != changes) { changes = motor.Changes; if (Driven && Knocks) voice.Shift(motor.Down ? Mathf.Lerp(.15f, .6f, Brake * Mathf.InverseLerp(1200, 5000, motor.Revs)) : Mathf.Clamp01(Gas * Mathf.InverseLerp(1500, 6500, motor.Revs) * 1.2f)); }
         popped -= dt;
-        if (popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f && !motor.Down))
+        if (sheet.bangs && popped < 0 && motor.Revs > 4400 && (motor.Changed > .9f && Gas > .7f && !motor.Down))
         {
             float hard = Random.Range(.25f, .6f);
             voice.Pop(Random.Range(0, 8), hard);

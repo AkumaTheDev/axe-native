@@ -37,7 +37,14 @@ def world(i):
     p=np.zeros(3)
     while i>=0: p+=B[i][2];i=B[i][1]
     return p
-name=[b[0] for b in B];hubs=[('wheel_lf',0),('wheel_lr',0),('wheel_rf',1),('wheel_rr',1)];OUT=[];gone=0
+name=[b[0] for b in B];hubs=[('wheel_lf',0),('wheel_lr',0),('wheel_rf',1),('wheel_rr',1)];OUT=[];PART=[];gone=0
+# what swings, and on which hinge: the two front doors, the one that slides, the two behind (the right one is called the boot), the bonnet, the wheel
+MOVES=dict(door_dside_f=-66,door_pside_f=66,door_dside_r=-100,boot=100,door_pside_r=0,bonnet=50,steeringwheel=0)
+def part(i):
+    while i>=0:
+        if name[i] in MOVES: return name[i]
+        i=B[i][1]
+    return 'body'
 for k in range(J['n']):
     tex=J['shaders'][z[f'{k}_s'][0]]['tex'];t=(tex or ['none'])[0];t=tex[1] if t=='vehicle_generic_smallspecmap' and tex[1].startswith('23') else t;f=z[f'{k}_f'].astype(int);v=z[f'{k}_pos'][:,:3].astype(float);n=z[f'{k}_nor'][:,:3].astype(float);u=z[f'{k}_uv0'].astype(float);tag=str(z[f'{k}_t'])
     if t.startswith('prop_weed') or t in('none','vehicle_genericmud_car'): gone+=len(f);continue
@@ -61,10 +68,13 @@ for k in range(J['n']):
                 b=v[f[p==i]].reshape(-1,3);lo,hi=b.min(0),b.max(0)
                 if hi[1]<-3.79 and lo[2]>.15 and hi[2]<.46 and (hi[2]<.20 or lo[0]>-.08 and hi[0]<.08): keep&=p!=i
         if not keep.all(): print('P badge or holder gone',t,(~keep).sum());f=f[keep]
-    if tag=='body': OUT.append((t,J['shaders'][z[f'{k}_s'][0]]['bucket'],v,n,u,f));continue
+    if tag=='body':
+        w=z[f'{k}_bw'];bone=z[f'{k}_ids'][z[f'{k}_bi'][np.arange(len(w)),w.argmax(1)]] if f'{k}_ids' in z.files else np.zeros(len(v),int);own=np.array([part(b) for b in range(len(B))])[bone[f[:,0]]]
+        for p_ in np.unique(own): OUT.append((t,J['shaders'][z[f'{k}_s'][0]]['bucket'],v,n,u,f[own==p_]));PART.append(str(p_))
+        continue
     if tag=='part13': continue        # both are the same wheel
     for h,turn in hubs:
-        T=np.diag([-1,-1,1]) if turn else np.eye(3);OUT.append(('wheel_'+t,0,v@T.T+world(name.index(h)),n@T.T,u,f))
+        T=np.diag([-1,-1,1]) if turn else np.eye(3);OUT.append(('wheel_'+t,0,v@T.T+world(name.index(h)),n@T.T,u,f));PART.append(h)
 print('P left out',gone)
 # ---- the Z, its edge followed in the owner's picture, as thick as the leaf was and with its edges broken
 m=ZED>.5;m=m[::2,::2];h_,w_=m.shape;P=np.pad(m,2);E={}
@@ -90,10 +100,14 @@ for i,p in enumerate(l): sp.points[i].co=(p[0]*.082,-p[1]*.082,0,1)
 sp.use_cyclic_u=True;c.extrude=.016;c.bevel_depth=.0035;c.bevel_resolution=2;o=bpy.data.objects.new('z',c);sc.collection.objects.link(o);me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()));bpy.data.objects.remove(o)
 # (it lies in the flat; stood up it looks forward, and is read from in front; the ring's middle is at .0375 and leans back a little)
 me.calc_loop_triangles();V=np.array([v.co for v in me.vertices]);F=np.array([t.vertices for t in me.loop_triangles]);Y=.0375;V=np.stack([-V[:,0],3.222+V[:,2]-V[:,1]*.10,Y+V[:,1]],1);co=V[F].reshape(-1,3)
-N=np.array([me.loops[i].normal if hasattr(me.loops[i],'normal') else (0,0,1) for t in me.loop_triangles for i in t.loops]);N=np.stack([-N[:,0],N[:,2],N[:,1]],1);OUT.append(('cookiesblue',0,co,N,np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)));print('P Z',len(F),'triangles')
+N=np.array([me.loops[i].normal if hasattr(me.loops[i],'normal') else (0,0,1) for t in me.loop_triangles for i in t.loops]);N=np.stack([-N[:,0],N[:,2],N[:,1]],1);OUT.append(('cookiesblue',0,co,N,np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)));PART.append('body');print('P Z',len(F),'triangles')
 # and once more on the back, on the disc where the star was
-Vb=np.array([v.co for v in me.vertices]);Vb=np.stack([Vb[:,0]*.68,-3.843-Vb[:,2]*.5,.386+Vb[:,1]*.68],1);co=Vb[F].reshape(-1,3);Nb=np.array([me.loops[i].normal for t in me.loop_triangles for i in t.loops]);OUT.append(('cookiesblue',0,co,np.stack([Nb[:,0],-Nb[:,2],Nb[:,1]],1),np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)))
-np.savez(O+'van.npz',n=len(OUT),**{f'{i}_{k}':x for i,o in enumerate(OUT) for k,x in zip(('t','b','v','n','u','f'),o)});print('P van',sum(len(o[5]) for o in OUT),'triangles')
+Vb=np.array([v.co for v in me.vertices]);Vb=np.stack([Vb[:,0]*.68,-3.843-Vb[:,2]*.5,.386+Vb[:,1]*.68],1);co=Vb[F].reshape(-1,3);Nb=np.array([me.loops[i].normal for t in me.loop_triangles for i in t.loops]);OUT.append(('cookiesblue',0,co,np.stack([Nb[:,0],-Nb[:,2],Nb[:,1]],1),np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)));PART.append('door_dside_r' if (co[:,0].mean()<0) else 'boot')
+assert len(PART)==len(OUT)
+T_={}
+for p_,o_ in zip(PART,OUT): T_[p_]=T_.get(p_,0)+len(o_[5])
+print('P parts',T_)
+np.savez(O+'van.npz',n=len(OUT),part=np.array(PART),hinge=json.dumps({k:world(name.index(k)).tolist() for k in MOVES}),**{f'{i}_{k}':x for i,o in enumerate(OUT) for k,x in zip(('t','b','v','n','u','f'),o)});print('P van',sum(len(o[5]) for o in OUT),'triangles')
 # where the plates go: how the bodywork lies there, and how far it bulges
 def lies(x0,x1,z0,z1,front):
     best={}
@@ -129,7 +143,14 @@ def look(t,b):
     if not os.path.exists(p): s.inputs['Base Color'].default_value=(.03,.03,.033,1) if not b else (.02,.025,.03,1);s.inputs['Alpha'].default_value=.55 if b else 1
     if 'smallspec' in t: s.inputs['Base Color'].default_value=(.45,.46,.48,1);s.inputs['Metallic'].default_value=1
     return m
-for t,b,v,n,u,f in OUT:
+OPEN='open' in A;A=[a for a in A if a!='open']
+def swung(p,v,n):
+    if not OPEN or p not in MOVES: return v,n
+    h=world(name.index(p));g=math.radians(MOVES[p])
+    if p=='door_pside_r': return v+np.array([.10,-1.25,0]),n
+    c,s=math.cos(g),math.sin(g);Q=np.array([[1,0,0],[0,c,-s],[0,s,c]]) if p=='bonnet' else np.array([[c,-s,0],[s,c,0],[0,0,1]]);return (v-h)@Q.T+h,n@Q.T
+for (t,b,v,n,u,f),p_ in zip(OUT,PART):
+    v,n=swung(p_,v,n)
     me=bpy.data.meshes.new('m');me.from_pydata(v.tolist(),[],f.tolist());me.uv_layers.new().data.foreach_set('uv',np.column_stack([u[f.ravel()][:,0],1-u[f.ravel()][:,1]]).astype(np.float32).ravel());me.materials.append(look(t,b));me.normals_split_custom_set([tuple(x) for x in n[f.ravel()]]);o=bpy.data.objects.new('m',me);sc.collection.objects.link(o)
 def plate(mid,lean,front):
     bpy.ops.mesh.primitive_cube_add(size=1,location=mid);o=bpy.context.object;o.scale=(.52,.004,.111);o.rotation_euler=(lean,0,0 if front else -.049);m=bpy.data.materials.new('p');m.use_nodes=True;m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.85,.86,.84,1) if front else (1,.55,0,1);o.data.materials.append(m)

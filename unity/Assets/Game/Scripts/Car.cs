@@ -22,10 +22,11 @@ public partial class Car : MonoBehaviour
     public float[] paint;
     void Tables() { Shader.SetGlobalVectorArray("_CarLook", look); Shader.SetGlobalVectorArray("_CarWork", work); Shader.SetGlobalFloatArray("_CarPaint", paint); }
 
-    public const float Mass = 2370, Round = .3522f * Big, Up = .085f * Big, Down = .10f * Big;
-    // springs by how often the car would nod on them in a second
-    const float Nods = 1.75f, Damp = .30f, Rebound = .48f, Roll = 5500, Lock = 38, Ahead = .40f;
-    const float Brakes = 20500, Hand = 5200, Drag = .92f;
+    public Sheet sheet = new Sheet();
+    public float Mass => sheet.mass;
+    public float Round => sheet.round * Big;
+    public float Up => sheet.up * Big;
+    public float Down => sheet.down * Big;
     // the world is a third larger than life and the clock shows life's speed: to stop as the real one does from what the clock shows, its tyres
     // hold this much more while it brakes
     const float Bites = Big * 1.1f;
@@ -57,14 +58,14 @@ public partial class Car : MonoBehaviour
     {
         if (tyres != null) return;
         if (!ghost) Main = this;
-        motor = new Motor();
+        motor = new Motor(sheet);
         tyres = new Tyre[4];
         for (int i = 0; i < 4; i++)
-            tyres[i] = new Tyre { t = wheels[i], at = wheels[i].localPosition, steers = i < 2, left = i % 2 == 0, share = (i < 2 ? Ahead : 1 - Ahead) / 2 };
+            tyres[i] = new Tyre { t = wheels[i], at = wheels[i].localPosition, steers = i < 2, left = i % 2 == 0, share = (i < 2 ? sheet.ahead : 1 - sheet.ahead) / 2 };
         wheelAt = wheel.localPosition;
         body.mass = Mass;
-        body.centerOfMass = new Vector3(0, .02f, .06f);
-        float l = 4.7f * Big, w = 1.9f * Big, h = 1.1f * Big;
+        body.centerOfMass = sheet.balance;
+        float l = sheet.bulk.x * Big, w = sheet.bulk.y * Big, h = sheet.bulk.z * Big;
         body.inertiaTensor = new Vector3(l * l + h * h, l * l + w * w, w * w + h * h) * (Mass / 12);
         body.inertiaTensorRotation = Quaternion.identity;
         body.linearDamping = body.angularDamping = 0;
@@ -137,10 +138,10 @@ public partial class Car : MonoBehaviour
         Brake = Mathf.MoveTowards(Brake, brake, dt * (brake > Brake ? 7 : 12));
 
         // the wheel goes over quicker than hands do at a walk, slower at speed; and never so far that the front only ploughs
-        float most = Lock / (1 + Mathf.Max(0, fast - 4) * .105f), slide = fast > 5 ? Mathf.Atan2(Vector3.Dot(v, transform.right), Mathf.Abs(ahead)) * Mathf.Rad2Deg : 0;
+        float most = sheet.turns / (1 + Mathf.Max(0, fast - 4) * .105f), slide = fast > 5 ? Mathf.Atan2(Vector3.Dot(v, transform.right), Mathf.Abs(ahead)) * Mathf.Rad2Deg : 0;
         // in a slide the front wheels are let point where it goes
         float to = wantSteer * most + (ahead > 5 ? Mathf.Clamp(slide * .75f, -24, 24) : 0);
-        Steer = Mathf.MoveTowards(Steer, Mathf.Clamp(to, -Lock, Lock), dt * Mathf.Lerp(150, 70, fast / 40));
+        Steer = Mathf.MoveTowards(Steer, Mathf.Clamp(to, -sheet.turns, sheet.turns), dt * Mathf.Lerp(150, 70, fast / 40));
 
         // the ground under each wheel, and what the springs give back
         Standing = 0;
@@ -150,16 +151,16 @@ public partial class Car : MonoBehaviour
             t.Feel(transform, Round, Up, Down, dt);
             if (t.Grounded) Standing++;
         }
-        float each = Mass / 4, k = each * Mathf.Pow(2 * Mathf.PI * Nods, 2), rest = each * 9.81f / k, c = 2 * Mathf.Sqrt(k * each);
+        float each = Mass / 4, k = each * Mathf.Pow(2 * Mathf.PI * sheet.nods, 2), rest = each * 9.81f / k, c = 2 * Mathf.Sqrt(k * each);
         for (int i = 0; i < 4; i++)
         {
             var t = tyres[i];
             t.load = 0;
             if (!t.Grounded) continue;
-            float bar = (t.squat - tyres[i ^ 1].squat) * Roll * (i < 2 ? 1.1f : .8f);
+            float bar = (t.squat - tyres[i ^ 1].squat) * sheet.roll * (i < 2 ? 1.1f : .8f);
             // at the end of its way there is hard rubber
             float over = Mathf.Max(0, t.squat - Up * .8f), stop = over * k * 6;
-            t.load = Mathf.Clamp((t.squat + rest) * k + Mathf.Clamp(t.Speed, -4, 4) * c * (t.Speed > 0 ? Damp : Rebound) + bar + stop, 0, Mass * 9.81f * 2.2f);
+            t.load = Mathf.Clamp((t.squat + rest) * k + Mathf.Clamp(t.Speed, -4, 4) * c * (t.Speed > 0 ? sheet.damp : sheet.rebound) + bar + stop, 0, Mass * 9.81f * 2.2f);
         }
         // engine and gearbox
         float spin = 0, slips = 0, fastest = 0;
@@ -169,7 +170,7 @@ public partial class Car : MonoBehaviour
         Revving = wantHand && Driven && fast < .6f && !motor.Back;
         float drive = motor.Step(Gas * held, spin, slips > 5, dt, Revving);
         if (HandOn && fast < 1 && !Driven || holds) drive = 0;
-        float heavier = Motor.Weight * motor.Ratio * motor.Ratio / 4 * (motor.On && !motor.Changing ? .5f : .05f);
+        float heavier = sheet.weight * motor.Ratio * motor.Ratio / 4 * (motor.On && !motor.Changing ? .5f : .05f);
 
         float apart = tyres[0].spin - tyres[1].spin, behind = tyres[2].spin - tyres[3].spin;
         for (int i = 0; i < 4; i++)
@@ -177,11 +178,11 @@ public partial class Car : MonoBehaviour
             var t = tyres[i];
             // the pair on an axle helps the one that still grips
             float turn = drive * t.share - Mathf.Clamp((i < 2 ? apart : behind) * (t.left ? 90 : -90), -700, 700);
-            float mu = t.Grounded ? Grips(t.hit.collider) : 1, stop = Brake * Brakes * (i < 2 ? .31f : .19f);
+            float mu = t.Grounded ? Grips(t.hit.collider) * sheet.grip : 1, stop = Brake * sheet.brakes * (i < 2 ? .31f : .19f);
             if (!motor.Back) mu *= Mathf.Lerp(1, Bites, Brake);
             // rolling, a wheel is never braked harder than its rubber can hold, so it does not lock and still steers
             if (fast > 3 && t.Grounded) stop = Mathf.Min(stop, Mathf.Max(.02f, mu * t.load * Round * (Mathf.Abs(t.spin * Round) < Mathf.Abs(ahead) * .8f ? .5f : 1.0f)));
-            if (HandOn && i > 1) stop += Hand * .5f;
+            if (HandOn && i > 1) stop += sheet.hand * .5f;
             if (holds) stop += 2600;
             Vector3 at = t.Grounded ? t.hit.point : transform.TransformPoint(t.at), way = Quaternion.AngleAxis(t.turn, up) * transform.forward;
             Vector3 there = body.GetPointVelocity(at);
@@ -195,7 +196,7 @@ public partial class Car : MonoBehaviour
             if (t.hit.rigidbody && !t.hit.rigidbody.isKinematic) t.hit.rigidbody.AddForceAtPosition(-f - t.hit.normal * Mathf.Min(t.load, 4000), at);
         }
         // the air
-        body.AddForce(-v * (fast * Drag) - up * (Standing > 1 ? fast * fast * .55f : 0));
+        body.AddForce(-v * (fast * sheet.drag) - up * (Standing > 1 ? fast * fast * sheet.presses : 0));
         // in the air it keeps from turning over quite so fast
         if (Standing == 0) body.AddTorque(-body.angularVelocity * (Mass * 1.1f));
         // and it comes down on its wheels rather than on its roof
@@ -206,10 +207,10 @@ public partial class Car : MonoBehaviour
     }
 
     // the inner wheel of a bend turns further than the outer one
-    static float Turned(float steer, bool left)
+    float Turned(float steer, bool left)
     {
         if (Mathf.Abs(steer) < .01f) return steer;
-        const float Long = 2.9f * Big, Wide = 1.64f * Big;
+        float Long = sheet.axles * Big, Wide = sheet.track * Big;
         float r = Long / Mathf.Tan(steer * Mathf.Deg2Rad);
         return Mathf.Atan(Long / (r + (left ? .5f : -.5f) * Wide)) * Mathf.Rad2Deg;
     }

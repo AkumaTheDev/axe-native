@@ -1,28 +1,30 @@
 using UnityEngine;
 
-// The engine and its eight gears: how hard it pulls at which revs, and when it changes up and down.
+// The engine and its gears, as the vehicle's sheet has them: how hard it pulls at which revs, and when it changes up and down.
 public class Motor
 {
+    readonly Sheet of;
+    public Motor(Sheet s) { of = s; ratio = s.gears; Revs = s.idle; }
     // turns a minute
-    public const float Idle = 780, Red = 8250, Launch = 3400;
-    // the wheel turns once for this many of the engine's, gear by gear; the first is reverse
-    static readonly float[] ratio = { -3.99f, 5, 3.2f, 2.14f, 1.72f, 1.31f, 1, .82f, .64f };
-    const float Final = 3.95f, Change = .11f;
-    public const float Newton = 640, Weight = .17f;
+    public float Idle => of.idle;
+    public float Red => of.red;
+    float Launch => of.launch;
+    readonly float[] ratio;
     public int gear { get; private set; } = 1;
-    public float Revs { get; private set; } = Idle;
+    public float Revs { get; private set; }
     public float Pull { get; private set; }
     public bool On { get; private set; }
     // 1 right after a change, for the bang in the exhaust
     public float Changed { get; private set; }
     float changing, held, starts;
-    public float Ratio => ratio[gear] * Final;
+    public float Ratio => ratio[gear] * of.final;
     public bool Back => gear == 0;
     public bool Changing => changing > 0;
 
     // of the most it can give, at these revs
-    public static float Curve(float revs)
+    public float Curve(float revs)
     {
+        if (of.pulls != null && of.pulls.length > 1) return of.pulls.Evaluate(Mathf.InverseLerp(Idle, Red, revs));
         float x = revs / 1000;
         if (x < 2) return Mathf.Lerp(.52f, .84f, (x - .7f) / 1.3f);
         if (x < 4) return Mathf.Lerp(.84f, 1, (x - 2) / 2);
@@ -58,17 +60,17 @@ public class Motor
         held += dt;
         if (gear > 0)
         {
-            float up = Mathf.Lerp(2350, Red - 180, gas * gas * .55f + gas * .45f), down = Mathf.Lerp(1250, 4300, gas * gas);
+            float up = Mathf.Lerp(of.upAt, Red - 180, gas * gas * .55f + gas * .45f), down = Mathf.Lerp(of.downAt, of.kickAt, gas * gas);
             if (wheels > up && gear < ratio.Length - 1 && !slips && held > .22f) To(gear + 1);
             else if (gear > 1 && held > .35f && wheels * ratio[gear - 1] / ratio[gear] < Mathf.Min(up * .93f, Red - 500) && wheels < down) To(gear - 1);
         }
         // off the gas it holds the car back
         float brake = Mathf.InverseLerp(Idle, Red, wheels) * 95 + (wheels > Idle * 1.3f ? 22 : 0);
-        float full = Newton * Curve(Revs) * Mathf.InverseLerp(Red + 40, Red - 60, Revs);
+        float full = of.newton * Curve(Revs) * Mathf.InverseLerp(Red + 40, Red - 60, Revs);
         Pull = gas * full - (1 - gas) * brake * Mathf.Sign(spin * Ratio);
         return Pull * Ratio * .93f;
     }
-    void To(int g) { Down = g < gear; gear = g; changing = Change; held = 0; Changed = 1; Changes++; }
+    void To(int g) { Down = g < gear; gear = g; changing = of.change; held = 0; Changed = 1; Changes++; }
     // the last change was to a lower gear
     public bool Down { get; private set; }
     // how often it has changed gear
