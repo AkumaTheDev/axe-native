@@ -177,7 +177,9 @@ public static partial class Build
         Joint("steeringwheel", Bone("steeringwheel"), frame);
         string[] hubs = { "wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr" };
         // the wheels hang on the car itself, which is not stretched: they move in its real metres
-        car.wheels = hubs.Select(n => { var t = Joint(n, Bone(n) * Car.Big, root.transform); t.localScale = Vector3.one * Car.Big; return t; }).ToArray();
+        // (as far out on one side as on the other: the van's model is 3 cm off, and it would pull to the side)
+        Vector3 Hub(int i) { Vector3 a = Bone(hubs[i]), b = Bone(hubs[i ^ 1]); return new Vector3((a.x - b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
+        car.wheels = hubs.Select((n, i) => { var t = Joint(n, Hub(i) * Car.Big, root.transform); t.localScale = Vector3.one * Car.Big; return t; }).ToArray();
         car.wheel = at_["steeringwheel"];
 
         var lods = new List<Renderer>[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };

@@ -120,12 +120,14 @@ public static partial class Build
 
         // he stands in it, on its floor, and its walls hold him
         van.Move(Car.Part.Bonnet, 0); Ticks(120);
-        Stand(W(0, .2f, -2.6f), yaw); him.moves.Place(W(0, sheetFloor(van), -2.6f), yaw);
+        Stand(W(0, .2f, -2.6f), yaw); van.Feel(him.moves);
         float inY = float.NaN, wide = 0;
         for (int k = 0; k < 3; k++)
         {
             him.moves.Place(W(0, sheetFloor(van), -1.0f), yaw + (k == 0 ? 90 : k == 1 ? -90 : 0));
-            Play(70, 1, true);
+            Play(1); van.Feel(him.moves);
+            him.moves.Place(W(0, sheetFloor(van), -1.0f), yaw + (k == 0 ? 90 : k == 1 ? -90 : 0));
+            Atop(70, 1, true);
             Vector3 p = van.frame.InverseTransformPoint(him.moves.At);
             inY = p.y; wide = Mathf.Max(wide, Mathf.Abs(p.x));
             Debug.Log($"AXE van: running in the back of it he comes to {p.x:0.00}, {p.y:0.00}, {p.z:0.00}");
@@ -143,22 +145,56 @@ public static partial class Build
         string hint = who.CarHint(out _);
         bool gets = who.GetIn();
         Need(hint == "Drive" && gets, $"he cannot get into the van: {hint}");
-        float leap = 0, t = 0; Vector3 hips = him.Pose_.Hips, last = hips; int shots = 0;
-        for (; t < 9 && who.trip != Player.Trip.Sits; t += Fixed)
+        float leap = 0, grip = 9; Vector3 hips = him.Pose_.Hips; var last = Player.Trip.None; int n = 0;
+        for (; n < 60 * 9 && who.trip != Player.Trip.Sits && who.trip != Player.Trip.None; n++)
         {
-            if (who.Aboard) Roll(1); else { Play(1); van.Show(Fixed); }
-            hips = him.Pose_.Hips; leap = Mathf.Max(leap, (hips - last).magnitude); last = hips;
-            if (who.trip == Player.Trip.In && shots < 3 && t > 0) { shots++; Shot("97-van-gets-in-" + shots, W(-4.2f, 1.5f, 3.4f), W(-.5f, .8f, 1.5f), 45, 1000, 700); for (int i = 0; i < 22 && who.trip == Player.Trip.In; i++) { Roll(1); t += Fixed; } last = him.Pose_.Hips; }
+            if (!who.Aboard)
+            {
+                World.Main.Fill(him.moves.At, him.moves);
+                him.moves.Ask(Vector2.zero, yaw, 0, false, false, false, false, 0);
+                who.Board(him.moves, Fixed);
+                if (!who.Aboard)
+                {
+                    Vector3 was = him.moves.At;
+                    him.moves.Step(Fixed); who.Keep(him.moves, was); him.flight.Read(him.moves);
+                    him.transform.SetPositionAndRotation(him.moves.At, Quaternion.Euler(0, him.moves.Yaw, 0));
+                    van.Tick(Fixed); Physics.Simulate(Fixed); Physics.SyncTransforms(); van.Show(Fixed);
+                    him.Pose(Fixed); alive.Swing(Fixed);
+                }
+                else Roll(1);
+            }
+            else Roll(1);
+            if (who.trip == Player.Trip.Pulls && him.Pose_.grabs is Vector3) grip = Mathf.Min(grip, him.Pose_.HandOff);
+            leap = Mathf.Max(leap, (him.Pose_.Hips - hips).magnitude); hips = him.Pose_.Hips;
+            if (who.trip != last) { Debug.Log($"AXE van: {who.trip} after {n * Fixed:0.00} s, at {van.frame.InverseTransformPoint(him.transform.position)}"); last = who.trip; }
+            if (n % 24 == 0) Shot($"97-van-gets-in-{n:000}", W(-4.2f, 1.5f, 3.6f), W(-.6f, .7f, 1.4f), 42, 900, 620);
         }
         Vector3 seat = van.frame.InverseTransformPoint(him.Pose_.Hips);
-        Debug.Log($"AXE van: in after {t:0.0} s, his hips leap {leap * 1000:0} mm at most, he sits at {seat}");
+        Debug.Log($"AXE van: in after {n * Fixed:0.0} s, his hips leap {leap * 1000:0} mm at most, his hand comes to {grip * 1000:0} mm of the handle, he sits at {seat}");
         Need(who.trip == Player.Trip.Sits, $"he does not get into the van: {who.trip}");
+        Need(grip < .05f && leap < .11f, "he does not get into the van as he should");
         if (who.trip == Player.Trip.Sits)
         {
             Roll(60);
             Shot("97-van-sits", W(-2.6f, 1.15f, 2.9f), W(-.45f, .95f, 1.5f), 40, 1200, 760);
             Shot("97-van-sits-side", W(-3.2f, 1.1f, 1.5f), W(-.45f, .95f, 1.5f), 40, 1200, 760);
-            Shot("97-van-driver", W(.5f, 1.35f, .9f), W(-.5f, .85f, 2.1f), 70, 1200, 760);
+            Shot("97-van-sits-within", W(.55f, 1.25f, 1.35f), W(-.5f, .9f, 1.75f), 75, 1200, 760);
+            Shot("97-van-driver", W(.1f, 1.45f, .55f), W(-.45f, .95f, 2.3f), 75, 1200, 760);
+            foreach (float s in new[] { 0f, 1f, -1f })
+            {
+                Roll(40, 0, s);
+                Debug.Log($"AXE van: wheel turned {van.WheelTurn:0}, his palms are {him.Pose_.Short * 1000:0} mm off the rim");
+                Need(him.Pose_.Short < .03f, $"his hands are not on the van's wheel at {van.WheelTurn:0} degrees");
+                Shot($"97-van-turns-{s}", W(.55f, 1.25f, 1.35f), W(-.5f, .9f, 1.75f), 75, 900, 620);
+            }
+            Roll(60);
+            Need(who.GetOut(), "he cannot get out of the van");
+            for (n = 0; n < 60 * 8 && who.trip != Player.Trip.None; n++) { Roll(1); if (n % 40 == 20) Shot($"97-van-gets-out-{n:000}", W(-4.2f, 1.5f, 3.6f), W(-.6f, .7f, 1.4f), 42, 900, 620); }
+            Need(who.trip == Player.Trip.None && !him.car, "he never gets out of the van");
+            Play(30);
+            Vector3 stands = him.moves.At;
+            Debug.Log($"AXE van: out again he stands at {van.frame.InverseTransformPoint(stands)}, {stands.y - floor:0.00} over the ground");
+            Need(Mathf.Abs(stands.y - floor) < .08f && Physics.OverlapCapsule(stands + Vector3.up * .5f, stands + Vector3.up * 1.2f, .2f, 1 << Car.Layer).Length == 0, "he does not stand beside the van after getting out");
         }
         who.Next_(); him.Board(null);
         van.Driven = false;
@@ -175,11 +211,14 @@ public static partial class Build
         float fast = Kmh(), off = Mathf.Abs(van.At.x - home.x);
         Debug.Log($"AXE van: 0-50 km/h on its clock in {fifty:0.0} s, 0-100 in {hundred:0.0} s, {fast:0} km/h after 55 s, gear {van.motor.gear}, {off:0.00} m off its line");
         Need(fifty > 2 && fifty < 9 && hundred > 7 && hundred < 32 && fast > 115 && fast < 170 && off < 1.5f, "the van does not drive as a van does");
-        for (int i = 0; i < 2400 && Kmh() > 100; i++) Goes(1, 0);
+        van.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0); van.motor.Start(true);
+        Goes(100, 0);
+        for (int i = 0; i < 2400 && Kmh() < 100; i++) Goes(1, 1);
         Vector3 from = van.At; float took = 0;
         for (; took < 15 && van.Speed > .4f; took += Fixed) Goes(1, -1);
         Debug.Log($"AXE van: brakes from 100 km/h on its clock in {(van.At - from).magnitude / Car.Big:0.0} of its metres, {took:0.0} s");
         Need((van.At - from).magnitude / Car.Big < 75, "the van does not stop");
+        van.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0);
         Goes(420, .7f);
         float lean = 1, turned = van.Yaw;
         Goes(240, .3f, 1, i => lean = Mathf.Min(lean, van.transform.up.y));
