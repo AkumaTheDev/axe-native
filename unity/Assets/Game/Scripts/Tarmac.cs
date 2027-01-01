@@ -25,7 +25,7 @@ public partial class Tarmac : MonoBehaviour
     // a length as it is worked out beside the game: first what it looks like, then what is solid of it. A roundabout took a tenth of a second
     class Job { public long key; public int kind, line, part; public Task<Heap> heap; public Mesh mesh; public Task bake; }
     readonly List<Job> jobs = new List<Job>();
-    static Heap Plan(int kind, int line, int part) => kind == 4 ? Carriageways(part) : kind == 3 ? Slabs() : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
+    static Heap Plan(int kind, int line, int part) => kind == 4 ? Carriageways(part) : kind == 3 ? (part == 0 ? Slabs() : Across()) : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
     void Send(int kind, int line, int part) => jobs.Add(new Job { key = Key(kind, line, part), kind = kind, line = line, part = part, heap = Task.Run(() => Plan(kind, line, part)) });
     bool Comes(long key) { foreach (var j in jobs) if (j.key == key) return true; return false; }
     // the next step of what is ready
@@ -97,7 +97,7 @@ public partial class Tarmac : MonoBehaviour
                 var over = Motorway.Cross(b).at;
                 if (!Has(Key(5, 0, b)) && Vector2.Distance(new Vector2(at.x, at.z), over) < Mathf.Min(best, Seen)) { laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
             }
-            if (!Has(Key(3, 0, 0)) && Vector2.Distance(new Vector2(at.x, at.z), Roads.PaveMid) < best) { best = 0; kind = 3; line = part = 0; }
+            for (int side = 0; side < 2; side++) if (!Has(Key(3, 0, side)) && Vector2.Distance(new Vector2(at.x, at.z), side == 0 ? Roads.PaveMid : Roads.FarMid) < best) { best = 0; kind = 3; line = 0; part = side; }
             if (kind < 0) return false;
             if (!all) { Send(kind, line, part); return true; }
             laid[Key(kind, line, part)] = Put(Sheet(Plan(kind, line, part), kind, line, part), kind, line, part);
@@ -224,7 +224,7 @@ public partial class Tarmac : MonoBehaviour
                 // (round the corner to the next road the ring lays them)
                 if (kerb < .02f || Rounds(east, line, part * Along + i, s)) { last = -1; continue; }
                 // (by the shop slabs lie behind it: Paving.cs)
-                bool slabs = !east && line == 0 && s < 0 && t - .6f > Roads.PaveFrom && t - .6f < Roads.PaveTo;
+                bool slabs = !east && line == 0 && t - .6f > (s < 0 ? Roads.PaveFrom : Roads.FarFrom) && t - .6f < Roads.PaveTo;
                 last = Stone(h, edge, right * s, kerb, t, last, s > 0, slabs);
             }
         }
@@ -355,7 +355,7 @@ public partial class Tarmac : MonoBehaviour
                 }
             for (int j = 0; j < Deep - 1; j++) h.Quad(a + Deep + j + 1, a + j + 1, a + Deep + j, a + j);
         }
-        bool Outside(Vector2 v) => v.x > Roads.X(0, v.y) || v.y < Roads.PaveFrom || v.y > Roads.PaveTo || Mathf.Abs(v.x - Roads.PaveEdge(v.y)) > 1;
+        bool Outside(Vector2 v) { bool far = v.x > Roads.X(0, v.y); return v.y < (far ? Roads.FarFrom : Roads.PaveFrom) || v.y > Roads.PaveTo || Mathf.Abs(v.x - (far ? Roads.FarEdge(v.y) : Roads.PaveEdge(v.y))) > 1; }
     }
 
     static Heap Ring(int a, int b)

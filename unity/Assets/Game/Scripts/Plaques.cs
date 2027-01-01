@@ -70,11 +70,11 @@ public partial class Tarmac
             Vector2 mid = At_(east, line, t), way = (east ? new Vector2(1, k) : new Vector2(k, 1)).normalized * s, right = new Vector2(way.y, -way.x);
             foreach (int side in new[] { -1, 1 })
             {
-                // behind the footway, turned a little to those who come round
-                Vector2 at = Roads.Aside(mid, right * side, Roads.Foot + .25f + Long[which] / 2);
+                // behind the footway, along the road it names, its face to that road: so they stand in Britain
+                Vector2 at = Roads.Aside(mid, right * side, Roads.Foot + .35f);
                 var o = new GameObject("Street name", typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
                 o.transform.SetParent(on, false);
-                Vector2 look = -way - right * (side * .25f);
+                Vector2 look = -right * side;
                 o.transform.SetPositionAndRotation(new Vector3(at.x, Bed(at.x, at.y), at.y), Quaternion.LookRotation(new Vector3(look.x, 0, look.y)));
                 o.GetComponent<MeshFilter>().sharedMesh = Plaque(which);
                 o.GetComponent<MeshRenderer>().sharedMaterial = names;

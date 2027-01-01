@@ -127,6 +127,13 @@ Shader "Axe/Road"
                 half on_ = step(0, ml) * step(ml, 3);
                 go += mway * on_ * exp(-(mf - 1.05) * (mf - 1.05) * 7) * .9 + slip * exp(-(a - 1.05) * (a - 1.05) * 6) * .8;
                 oil += mway * on_ * exp(-mf * mf * 6) * .8;
+                // each lane was laid on its own and in lengths, with a sealed joint between them; the shoulder is older, grit lies along it and the barrier
+                float2 bit = float2(floor(ml) + (u < 0 ? 7 : 0), floor((v + floor(ml) * 17.3) / 60));
+                c *= 1 + mway * on_ * (.22 * frac(sin(dot(bit, float2(12.9898, 78.233)) * .37) * 4375.85) - .16);
+                c = lerp(c, half3(.008, .008, .008), mway * .7 * (Stripe(a - 8.67, .05, eu) + Stripe(a - 13.54, .05, eu) + Stripe(a - 18.47, .05, eu)));
+                c *= 1 + mway * step(3, ml) * .28;
+                half grit = mway * (smoothstep(21.2, 22.5, a + far.y * 1.3) + smoothstep(1.3, .5, a - far.y * .9));
+                c = lerp(c, half3(.085, .068, .046) * (.5 + d.g), grit * .8);
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
                 bump *= 1 - .35 * go;
@@ -146,7 +153,11 @@ Shader "Axe/Road"
                 half his = road * step(kind, 1.05) * saturate(u * sign(i.uv.w) / eu + .5);
                 white += his * Dash(u, .78, .39, eu) * (Stripe(i.uv.z - .30, .26, ez) + Stripe(i.uv.z - .82, .26, ez));
                 // edge lines 200 wide on the motorway, lane lines two metres long and seven apart, all a third larger
-                white += mway * (Stripe(a - 18.19, .26, eu) + Stripe(a - 3.58, .26, eu) + (Stripe(a - 8.45, .15, eu) + Stripe(a - 13.32, .15, eu)) * Dash(v, 2.67, 9.33, ev));
+                // its left line is broken where one may leave or join, and where the slip road has parted chevrons lie between the two lines
+                float out_ = i.what.y, broken = 1 - step(17, out_), parted = step(18.45, out_), cd = abs(a - (18.19 + out_) * .5);
+                float cf = abs(frac((v * (u < 0 ? 1 : -1) - cd * 1.7) / 5.5) - .5);
+                white += mway * parted * (Stripe(a - out_, .26, eu) + saturate((out_ - 18.19) * .5 - .32 - cd > 0 ? 1 : 0) * saturate((.13 - cf) / max(ev * .4, .004) + .5));
+                white += mway * (Stripe(a - 18.19, .26, eu) * lerp(1, Dash(v, 1.3, 1.3, ev), broken) + Stripe(a - 3.58, .26, eu) + (Stripe(a - 8.45, .15, eu) + Stripe(a - 13.32, .15, eu)) * Dash(v, 2.67, 9.33, ev));
                 white += slip * (Stripe(u - Tar + .45, .20, eu) + Stripe(u + Tar - .45, .20, eu) * i.what.y);
                 half worn = saturate((far.x - .30) * 1.6 + .55 - go * .22 + (.5 - stand) * .9);
                 half2 paint = saturate(half2(white, yellow)) * lerp(.35, .97, worn);

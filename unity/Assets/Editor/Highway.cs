@@ -8,7 +8,7 @@ public static partial class Build
     static Mesh[] Works_()
     {
         var all = Load<GameObject>("Models/motorway.fbx").GetComponentsInChildren<MeshFilter>();
-        return new[] { "barrier", "bay", "pier", "seat", "gantry", "lane", "marker", "phone" }.SelectMany(n => Enumerable.Range(0, 3).Select(k =>
+        return new[] { "barrier", "bay", "pier", "seat", "gantry", "lane", "marker", "phone", "rail", "column", "north", "south", "exit0", "exit1", "j0", "j1", "j2", "j3", "j4", "j5", "camera", "count1", "count2", "count3", "start", "end" }.SelectMany(n => Enumerable.Range(0, 3).Select(k =>
             (all.FirstOrDefault(f => f.name == n + "_" + k) ?? throw new Exception($"no {n}_{k} for the motorway")).sharedMesh)).ToArray();
     }
 

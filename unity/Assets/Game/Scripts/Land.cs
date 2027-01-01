@@ -54,8 +54,9 @@ public static class Land
     // the two places the first road passes close by: it runs at their height there (Roads.Level)
     public static readonly Vector2 Shop = Door + new Vector2(-6.62f, 4.39f), ShopHalf = new Vector2(12.7f, 10.7f), WareHalf = new Vector2(7.7f, 11.2f);
     public static readonly float ShopHeight = Wild(Shop.x, Shop.y), WareHeight = Wild(Yards.x, Yards.y);
-    // the clothes store, across the road from the dispensary's door, its front to the road. Its bank is short: the fort stands close behind it
-    public static readonly Spot Store = new Spot { place = Place.Store, at = new Vector2(30.1f, Roads.Crossing), half = new Vector2(7.5f, 7.7f), turn = 90, height = ShopHeight, edge = 5.5f, id = Key(1 << 20, 0) };
+    // the clothes store, across the road from the dispensary's door, its front to the road and a pavement before it as wide as a street of shops
+    // has (Paving.cs). Its bank is short: the fort stands close behind it
+    public static readonly Spot Store = new Spot { place = Place.Store, at = new Vector2(33.1f, Roads.Crossing), half = new Vector2(7.5f, 7.7f), turn = 90, height = ShopHeight, edge = 5.5f, id = Key(1 << 20, 0) };
     // how far in front of its middle the warehouse's front wall stands
     public const float Front = 7.5f;
 
@@ -113,7 +114,8 @@ public static class Land
             float o = Out(s, x, z);
             if (o >= s.edge) continue;
             float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store ? 1 : .9f;
-            h = Mathf.Lerp(h, s.height, k * level);
+            // (before the store the ground comes up to its step)
+            h = Mathf.Lerp(h, s.place == Place.Store && x < s.at.x - 5.9f ? s.height + .078f : s.height, k * level);
             hold = Mathf.Max(hold, k);
         }
         return Roads.H(x, z, h, hold, over);

@@ -6,10 +6,10 @@ using UnityEngine;
 public partial class Tarmac
 {
     public Material works;
-    // barrier, bay, pier, seat, gantry, lane, marker, phone: each in three steps from near to far (blender/motorway.py)
+    // in this order, each in three steps from near to far (blender/motorway.py)
     public Mesh[] kit;
-    enum Kit { Barrier, Bay, Pier, Seat, Gantry, Lane, Marker, Phone }
-    const float Big = 1.3f, Bay_ = 3 * Big, Gantries = 480;
+    public enum Kit { Barrier, Bay, Pier, Seat, Gantry, Lane, Marker, Phone, Rail, Column, North, South, Exit0, Exit1, J0, J1, J2, J3, J4, J5, Camera, Count1, Count2, Count3, Start, End }
+    const float Big = 1.3f, Bay_ = 3 * Big, Lights_ = 52;
 
     // the height of the soil, or of the bridge that carries a road here
     static float Bed(float x, float z) => Land.Bare(x, z, Motorway.Spans(x, z));
@@ -31,10 +31,10 @@ public partial class Tarmac
             for (int j = 0; j < w; j++)
             {
                 Vector2 p = Motorway.At(t, Cols_[j]);
-                int q = h.Add(Low(p, Roads.Over), Up_(p.x, p.y), new Vector2(Cols_[j], t), new Vector4(6, 99, Motorway.Half, 0));
+                int q = h.Add(Low(p, Roads.Over), Up_(p.x, p.y), new Vector2(Cols_[j], t), new Vector4(6, 99, Motorway.Half, Motorway.Gore(Cols_[j] < 0 ? -1 : 1, t)));
                 if (j == 0) first[i] = q;
             }
-            for (int s = -1; s <= 1; s += 2) h.Add(Low(Motorway.At(t, s * (Motorway.Half + .45f)), -.05f), Vector3.up, new Vector2(s * (Motorway.Half + .45f), t), new Vector4(6, 99, Motorway.Half, 0));
+            for (int s = -1; s <= 1; s += 2) h.Add(Low(Motorway.At(t, s * (Motorway.Half + .45f)), -.05f), Vector3.up, new Vector2(s * (Motorway.Half + .45f), t), new Vector4(6, 99, Motorway.Half, Motorway.Gore(s, t)));
         }
         for (int i = 0; i < Along; i++)
         {
@@ -129,51 +129,148 @@ public partial class Tarmac
     }
     static BoxCollider Solid(GameObject o, Vector3 mid, Vector3 size) { var c = o.AddComponent<BoxCollider>(); c.center = mid; c.size = size; return c; }
 
+    // many of one kind in a row are one thing to draw; what stops somebody is as long as they are together
+    void Row(Transform on, Kit what, List<(Vector3 a, Vector3 b)> at, Vector3 mid, Vector3 size, float near, float far, float end)
+    {
+        if (at.Count == 0) return;
+        var o = new GameObject(what.ToString(), typeof(LODGroup), typeof(Spent));
+        o.transform.SetParent(on, false);
+        o.transform.position = at[0].a;
+        var own = o.GetComponent<Spent>();
+        var lods = new LOD[3];
+        Quaternion Turn(Vector3 a, Vector3 b) => Quaternion.LookRotation(b - a) * Quaternion.Euler(0, -90, 0);
+        for (int i = 0; i < 3; i++)
+        {
+            var parts = new CombineInstance[at.Count];
+            for (int k = 0; k < parts.Length; k++)
+                parts[k] = new CombineInstance { mesh = kit[(int)what * 3 + i], transform = Matrix4x4.TRS((at[k].a + at[k].b) / 2 - at[0].a, Turn(at[k].a, at[k].b), Vector3.one * Big) };
+            var m = new Mesh { name = what + " row" };
+            m.CombineMeshes(parts, true, true);
+            m.RecalculateBounds();
+            own.meshes.Add(m);
+            var d = new GameObject("lod" + i, typeof(MeshFilter), typeof(MeshRenderer));
+            d.transform.SetParent(o.transform, false);
+            d.GetComponent<MeshFilter>().sharedMesh = m;
+            var r = d.GetComponent<MeshRenderer>();
+            r.sharedMaterial = works;
+            if (i == 2) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lods[i] = new LOD(i == 0 ? near : i == 1 ? far : end, new Renderer[] { r });
+        }
+        var g = o.GetComponent<LODGroup>();
+        g.SetLODs(lods);
+        g.RecalculateBounds();
+        for (int k = 0; k < at.Count;)
+        {
+            int n = k;
+            while (n + 1 < at.Count && (at[n + 1].a - at[n].b).sqrMagnitude < .01f) n++;
+            var c = new GameObject("solid", typeof(BoxCollider));
+            c.transform.SetParent(o.transform, false);
+            c.transform.SetPositionAndRotation((at[k].a + at[n].b) / 2, Turn(at[k].a, at[n].b));
+            var x = c.GetComponent<BoxCollider>();
+            x.center = mid * Big; x.size = new Vector3(Vector3.Distance(at[k].a, at[n].b), size.y * Big, size.z * Big);
+            k = n + 1;
+        }
+    }
+
+    static Quaternion Facing(Vector2 to) => Quaternion.LookRotation(new Vector3(to.x, 0, to.y));
     void Furnish(Transform on, int part)
     {
-        if (kit == null || kit.Length < 24) return;
-        float t0 = part * Length;
+        if (kit == null || kit.Length < 78) return;
+        float t0 = part * Length, t1 = t0 + Length;
+        bool Here(float t) => t >= t0 && t < t1;
+        float Bridged(float t) => Mathf.Abs(t - Motorway.Cross(Roads.Line(true, Motorway.Middle, t)).at.y);
         // the barrier, three metres after three metres, but where a pier stands in its line
-        for (float t = Mathf.Ceil(t0 / Bay_) * Bay_; t < t0 + Length; t += Bay_)
+        var row = new List<(Vector3, Vector3)>();
+        for (float t = Mathf.Ceil(t0 / Bay_) * Bay_; t < t1; t += Bay_)
+            if (Bridged(t + Bay_ / 2) > Roads.Half * 2 + 2.6f) row.Add((Low(Motorway.At(t, 0), Roads.Over), Low(Motorway.At(t + Bay_, 0), Roads.Over)));
+        Row(on, Kit.Barrier, row, new Vector3(0, .45f, 0), new Vector3(0, .9f, .36f), .5f, .16f, .01f);
+        // the lights over both sides, in a block of it
+        for (float t = Mathf.Ceil(t0 / Lights_) * Lights_; t < t1; t += Lights_)
         {
-            Vector2 a = Motorway.At(t, 0), b = Motorway.At(t + Bay_, 0), m = (a + b) / 2;
-            int line = Roads.Line(true, m.x, m.y);
-            if (Mathf.Abs(m.y - Motorway.Cross(line).at.y) < Roads.Half * 2 + 2.6f) continue;
-            Vector3 p = Low(a, Roads.Over), q = Low(b, Roads.Over);
-            var o = Piece(on, Kit.Barrier, (p + q) / 2, Quaternion.LookRotation(q - p) * Quaternion.Euler(0, -90, 0), .16f, .045f, .008f);
-            Solid(o, new Vector3(0, .45f, 0), new Vector3(3, .9f, .36f));
+            if (Bridged(t) < 16) continue;
+            Vector2 p = Motorway.At(t, 0), k = new Vector2(Motorway.Slope(t), 1);
+            var o = Piece(on, Kit.Column, Low(p, Roads.Over), Facing(k) * Quaternion.Euler(0, -90, 0), .5f, .16f, .012f);
+            Solid(o, new Vector3(0, .5f, 0), new Vector3(1.7f, 1, .72f));
+            Solid(o, new Vector3(0, 6, 0), new Vector3(.2f, 12, .2f));
         }
         for (int s = -1; s <= 1; s += 2)
         {
-            Vector2 way = new Vector2(Motorway.Slope(t0), 1).normalized * -s;
             // (they drive on the left: north on the western side)
-            for (float t = Mathf.Ceil(t0 / 130) * 130; t < t0 + Length; t += 130)
+            Vector2 Way(float t) => new Vector2(Motorway.Slope(t), 1).normalized * -s;
+            // the crash rail along the verge, its face to the road; none where a slip road is
+            row.Clear();
+            for (float t = Mathf.Ceil(t0 / Bay_) * Bay_; t < t1; t += Bay_)
             {
-                Vector2 p = Motorway.At(t, s * (Motorway.Half + .9f));
-                if (Motorway.Off(p.x, p.y) < .5f || Mathf.Abs(t - Motorway.Cross(Roads.Line(true, p.x, p.y)).at.y) < 14) continue;
-                var o = Piece(on, Kit.Marker, Low(p, 0), Quaternion.LookRotation(new Vector3(way.x, 0, way.y)), .1f, .03f, .004f);
-                Solid(o, new Vector3(0, .5f, 0), new Vector3(.14f, 1.05f, .06f));
+                Vector2 a = Motorway.At(t, s * (Motorway.Half + .98f)), b = Motorway.At(t + Bay_, s * (Motorway.Half + .98f));
+                if (Motorway.Off(a.x, a.y) < .9f || Motorway.Off(b.x, b.y) < .9f) continue;
+                if (s > 0) row.Add((Low(a, 0), Low(b, 0))); else row.Insert(0, (Low(b, 0), Low(a, 0)));
             }
-            for (float t = Mathf.Ceil((t0 - s * 240) / Gantries) * Gantries + s * 240; t < t0 + Length; t += Gantries) if (t >= t0) Gantry_(on, t, s, way);
+            Row(on, Kit.Rail, row, new Vector3(0, .5f, -.1f), new Vector3(0, .9f, .3f), .4f, .13f, .008f);
+            // behind it the marker posts, and now and then a telephone
+            for (float t = Mathf.Ceil(t0 / 130) * 130; t < t1; t += 130)
+            {
+                Vector2 p = Motorway.At(t, s * (Motorway.Half + 1.9f));
+                if (Motorway.Off(p.x, p.y) < 1.8f || Bridged(t) < 14) continue;
+                Solid(Piece(on, Kit.Marker, Low(p, 0), Facing(-Way(t)), .1f, .03f, .004f), new Vector3(0, .5f, 0), new Vector3(.14f, 1.05f, .06f));
+                if (Mathf.RoundToInt(t / 130) % 4 != 0) continue;
+                p = Motorway.At(t + 3, s * (Motorway.Half + 2.4f));
+                Solid(Piece(on, Kit.Phone, Low(p, 0), Facing(-Way(t)), .16f, .05f, .006f), new Vector3(0, .85f, 0), new Vector3(.44f, 1.75f, .42f));
+            }
+            // at every junction: 20 m before the bridge that comes before it the signs over the lanes, then a marker for every hundred yards to the exit
+            int near = Mathf.RoundToInt(Roads.Line(true, Motorway.Middle, t0) / 4f) * 4;
+            for (int j = near - 4; j <= near + 4; j += 4)
+            {
+                float z = Motorway.Cross(j).at.y, up = -s;
+                float t = Motorway.Cross(j + s).at.y + s * 20;
+                if (Here(t)) Gantry_(on, t, s, Way(t), j);
+                t = (Motorway.Cross(j - s).at.y + Motorway.Cross(j - 2 * s).at.y) / 2;
+                if (Here(t)) Gantry_(on, t, s, Way(t), int.MinValue);
+                for (int n = 1; n <= 3; n++)
+                {
+                    t = z - up * (Motorway.Long + n * 91);
+                    if (Here(t)) Post_(on, Kit.Count1 + (n - 1), Motorway.At(t, s * (Motorway.Half + 2.2f)), -Way(t), .9f, 1.35f, .8f);
+                }
+                // where the slip road comes down from the road above the motorway begins, and where one goes up to it, it ends
+                foreach (int k in new[] { -1, 1 })
+                {
+                    float far = k > 0 ? 24 : 60;
+                    t = Motorway.FootOf(j, s).y + up * k * far;
+                    if (Here(t)) Post_(on, k > 0 ? Kit.Start : Kit.End, Motorway.At(t, s * (Motorway.OffOf(far) + Motorway.HalfOf(far) + 1.5f)), -Way(t), 1.6f, 1.5f, 1.3f);
+                }
+            }
         }
     }
-    void Gantry_(Transform on, float t, int s, Vector2 way)
+    void Post_(Transform on, Kit what, Vector2 at, Vector2 faces, float up, float high, float wide)
     {
-        float z = Motorway.Cross(Roads.Line(true, Motorway.Middle, t)).at.y;
-        // (not before a bridge, nor where a slip road is)
-        if (Mathf.Abs(t - z) < 40) return;
-        float from = Motorway.Inner - .95f, mid = from + 17.6f * Big / 2;
+        if (Motorway.Off(at.x, at.y) < .6f) return;
+        var o = Piece(on, what, Low(at, 0), Facing(faces), .2f, .06f, .006f);
+        Solid(o, new Vector3(0, up + high / 2, 0), new Vector3(wide, high, .1f));
+        Solid(o, new Vector3(0, up / 2, -.09f), new Vector3(wide * .7f, up, .09f));
+    }
+    // a gantry, looked at by those who come: a signal over each lane on its front, above them the blue boards, its left leg in the verge
+    // (junction: the one they come to, or none)
+    void Gantry_(Transform on, float t, int s, Vector2 way, int junction)
+    {
+        const float Span = 17.6f, Beam = 6.925f, Top = 7.95f;
+        float from = Motorway.Inner - .95f, mid = from + Span * Big / 2;
         Vector2 c = Motorway.At(t, s * mid);
-        float y = Mathf.Min(Land.Bare(Motorway.At(t, s * from).x, t), Land.Bare(Motorway.At(t, s * (2 * mid - from)).x, t));
-        var turn = Quaternion.LookRotation(new Vector3(way.x, 0, way.y));
-        var o = Piece(on, Kit.Gantry, new Vector3(c.x, y, c.y), turn, .5f, .18f, .01f);
-        for (int g = -1; g <= 1; g += 2) Solid(o, new Vector3(g * 8.8f, 3.5f, 0), new Vector3(.4f, 7, .9f));
+        float y = Mathf.Min(Low(Motorway.At(t, s * from), 0).y, Low(Motorway.At(t, s * (2 * mid - from)), 0).y);
+        var turn = Facing(-way);
+        var root = new Vector3(c.x, y, c.y);
+        // (as it is drawn in blender/motorway.py: x to the right of those who look at it, back away from them, up)
+        Vector3 Hang(float x, float back, float up) => root + turn * (new Vector3(-x, up, -back) * Big);
+        var o = Piece(on, Kit.Gantry, root, turn, .5f, .18f, .01f);
+        for (int g = -1; g <= 1; g += 2) Solid(o, new Vector3(g * Span / 2, 3.7f, 0), new Vector3(.4f, 7.6f, .9f));
         for (int k = 0; k < 4; k++)
         {
-            float off = k < 3 ? Motorway.Lanes + (k + .5f) * Motorway.Lane : (Motorway.Outer + Motorway.Half) / 2;
-            Vector2 p = Motorway.At(t, s * off) - way * .68f * Big;
-            Piece(on, Kit.Lane, new Vector3(p.x, y + 7.45f * Big, p.y), turn, .2f, .06f, .006f);
+            float off = k < 3 ? Motorway.Lanes + (2.5f - k) * Motorway.Lane : (Motorway.Outer + Motorway.Half) / 2;
+            Piece(on, Kit.Lane, Hang((mid - off) / Big, -.84f, Beam), turn, .2f, .06f, .006f);
         }
+        Piece(on, Kit.Camera, Hang(7.75f, -.44f, Beam), turn, .1f, .03f, .004f);
+        Piece(on, s < 0 ? Kit.North : Kit.South, Hang(-3.8f, 0, Top), turn, .2f, .06f, .006f);
+        if (junction == int.MinValue) return;
+        Piece(on, junction == 0 ? Kit.Exit0 : Kit.Exit1, Hang(-5.05f, 0, Top + 1.16f), turn, .2f, .06f, .006f);
+        Piece(on, Kit.J0 + Mathf.Clamp(junction / 4 + 2, 0, 5), Hang(.1f, -.09f, Top + .35f), turn, .1f, .03f, .004f);
     }
 
     // ---- a bridge: its bays one after another under the road that crosses, the pier in the middle and the walls on the banks
@@ -184,7 +281,7 @@ public partial class Tarmac
         var o = new GameObject("Bridge");
         o.transform.SetParent(transform, false);
         o.transform.position = new Vector3(c.at.x, c.level, c.at.y);
-        if (kit == null || kit.Length < 24) return o;
+        if (kit == null || kit.Length < 78) return o;
         const int N = 10;
         for (int i = -N; i < N; i++)
         {

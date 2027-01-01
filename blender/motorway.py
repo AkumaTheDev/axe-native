@@ -184,7 +184,7 @@ def column():
         for a,b in zip(P,P[1:]): s.turn(Matrix.Translation((0,g*a[0],a[1]))@(Vector((0,g*(b[0]-a[0]),b[1]-a[1])).to_track_quat('Z','X').to_matrix().to_4x4()),[(.03,0),(.03,math.dist(a,b)+.01)],'zinc',12)
         s.box(M((0,g*2.02,H+.235)),(.27,.66,.085),'zinc',.03,3);s.box(M((0,g*2.06,H+.188)),(.20,.46,.014),'white',.003)
     return s.done()
-BEAM=7.62 # where the boards stand on the gantry
+BEAM=7.95 # where the boards stand on the gantry
 def board(n,sign,post=True):
     # a blue panel on its pale backboard, its foot at 0, held by ribs behind
     s=Shape(n);w,h=s.sign(sign,0,.14+SIGNS[sign][5]/2,-.034);s.box(M((0,0,(h+.28)/2)),(w+.30,.05,h+.28),'board',.004,1)

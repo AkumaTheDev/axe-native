@@ -105,9 +105,27 @@ public static class Roads
         }
         return e;
     });
-    public static float PaveEdge(float z)
+    // the one across the road, before the clothes store: from its kerb to the store's own step, and on along the road to the corner
+    public const float FarFrom = 9.6f, FarTo = PaveTo, FarEast = 25.75f;
+    public static readonly Vector2 FarMid = new Vector2(23.6f, 23);
+    static readonly System.Lazy<float[]> fars = new System.Lazy<float[]>(() =>
     {
-        var e = edges.Value;
+        var e = new float[Mathf.CeilToInt((PaveTo + 13 - EdgeFrom) / EdgeStep) + 2];
+        for (int i = 0; i < e.Length; i++)
+        {
+            float z = EdgeFrom + i * EdgeStep, x = X(0, z);
+            x += Wide(Round(x, z, out _));
+            for (int k = 0; k < 6; k++) x -= Off(x, z);
+            e[i] = x;
+        }
+        return e;
+    });
+    public static float FarEdge(float z) => Edge_(fars.Value, z);
+    // how far back it goes: never less than a footway's width, where the road opens into the roundabout
+    public static float FarBack(float z) => Mathf.Max(FarEast, FarEdge(z) + 3.2f);
+    public static float PaveEdge(float z) => Edge_(edges.Value, z);
+    static float Edge_(float[] e, float z)
+    {
         float at = Mathf.Clamp((z - EdgeFrom) / EdgeStep, 0, e.Length - 1.001f);
         int i = (int)at;
         return Mathf.Lerp(e[i], e[i + 1], at - i);
@@ -115,8 +133,9 @@ public static class Roads
     // how far outside it this is
     public static float Paved(float x, float z)
     {
-        if (z < PaveFrom - 12 || z > PaveTo + 12 || x < PaveWest - 12 || x > 26) return 99;
-        return Mathf.Max(Mathf.Max(PaveWest - x, x - PaveEdge(z)), Mathf.Max(PaveFrom - z, z - PaveTo));
+        if (z < FarFrom - 12 || z > PaveTo + 12 || x < PaveWest - 12 || x > 44) return 99;
+        return Mathf.Min(Mathf.Max(Mathf.Max(PaveWest - x, x - PaveEdge(z)), Mathf.Max(PaveFrom - z, z - PaveTo)),
+            Mathf.Max(Mathf.Max(FarEdge(z) - x, x - FarBack(z)), Mathf.Max(FarFrom - z, z - FarTo)));
     }
 
     // how far outside the tarmac this is; below nothing on it, 99 where no road is near

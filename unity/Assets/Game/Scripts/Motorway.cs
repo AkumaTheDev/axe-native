@@ -82,6 +82,15 @@ public static class Motorway
         return true;
     }
 
+    // what is painted beside the left lane: Outer an edge line, 0 a broken one where one may leave or join, and more than Outer how far out the
+    // slip road's own line has come: between the two are chevrons
+    public static float Gore(int side, float along)
+    {
+        int b = Mathf.RoundToInt(Roads.Line(true, Middle, along) / (float)Every) * Every;
+        float s = Mathf.Abs(along - FootOf(b, side).y);
+        return s > Long + 55 || s < 60 ? Outer : s > Long - 26 ? 0 : Mathf.Min(Half + .6f, OffOf(s) - Slip);
+    }
+
     // ---- the ground: h is how high it would be without it
     static float Cut(float h, float level, float beyond, float steep) => beyond <= 0 ? level : Mathf.Clamp(h, level - beyond * steep, level + beyond * steep);
     public static float H(float x, float z, float h)
