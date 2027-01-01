@@ -90,7 +90,7 @@ static partial class Build
             Debug.Log($"AXE online: another who {does}: his bones are off by {off * 1000:0.0} mm at most, holds {o.Now.item}");
             Need(off < .012f, $"another who {does} stands otherwise than he does: {off * 1000:0} mm");
             Vector3 mid = him.transform.position + by / 2;
-            Shot($"95-two-{at++}-{does}", mid + new Vector3(.3f, 1.3f, 3.4f), mid + Vector3.up * .8f, 44, 1200, 760);
+            Shot($"95-two-{at++}-{does}", mid + him.transform.rotation * new Vector3(-.9f, 1.3f, -2.9f), mid + Vector3.up * .8f, 44, 1200, 760);
         }
         // the car and the tiger of two others, as their phones tell of them
         Weapon(false); Stand(0, 0, 0); Play(10);
@@ -168,7 +168,7 @@ static partial class Build
                 had = see.place; step = s;
             }
             Debug.Log($"AXE online: {name}: seen {behind / n * 1000:0} ms late, off his way by {off * 100:0} cm at most, a picture's step changes by {jolt * 100:0}% at most, {backs} times backwards");
-            Need(behind / n < most && backs == 0 && off < .35f, $"over {name} he is seen {behind / n * 1000:0} ms late, {off * 100:0} cm off his way, {backs} times backwards");
+            Need(behind / n < most && backs == 0 && off < .35f && jolt < .7f, $"over {name} he is seen {behind / n * 1000:0} ms late, {off * 100:0} cm off his way, {backs} times backwards");
         }
     }
 }

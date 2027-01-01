@@ -48,8 +48,9 @@ public class Playback
     public bool Show(double now, float dt, float gap, Told into)
     {
         if (count == 0) return false;
-        // one message's time in hand and what the line shakes by; sooner more than less
-        float want = Mathf.Clamp(gap + rough * 1.25f + .008f, .045f, Most);
+        // most of one message's time in hand and what the line shakes by (the last of it he is carried on at his own speed, for a few hundredths
+        // of a second nobody sees that); sooner more than less
+        float want = Mathf.Clamp(gap * .7f + rough * 1.25f + .006f, .035f, Most);
         delay = Mathf.MoveTowards(delay, want, dt * (want > delay ? .12f : .04f));
         double t = now - offset - delay;
         // time never runs back for him
