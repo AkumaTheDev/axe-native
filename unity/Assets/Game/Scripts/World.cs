@@ -253,6 +253,8 @@ public partial class World : MonoBehaviour
             if (wide && InLane(x, z, Wide(kind) * size)) return;
             // nothing grows on a road, and nothing hard lies close to it
             if (s.road && Roads.Edge(x, z) < (wide ? .9f + Wide(kind) * size : .06f)) return;
+            // (nor does anything with a stem grow through the rails at a bridge)
+            if (wide && s.road && Motorway.Led(x, z)) return;
             float reach = greens.kinds[kind].far * thin * Mathf.Clamp(size, .6f, 1.4f);
             var it = new Item { kind = (short)kind, reach = reach * reach, m = Matrix4x4.TRS(new Vector3(x, y, z), q, Vector3.one * size) };
             s.items.Add(it);

@@ -28,7 +28,11 @@ public static partial class Build
         int treed = 0;
         // (the motorway came later than this list: those on it are laid no more once the server has the new one)
         int old = nests.Length;
-        nests = nests.Where(p => Motorway.Off(p.x, p.y) > 2.5f).ToArray();
+        // (and those its cutting has made steep: where the ground is another than it was without it)
+        float Steep(Vector2 p) => new Vector2(H(p.x + .5f, p.y) - H(p.x - .5f, p.y), H(p.x, p.y + .5f) - H(p.x, p.y - .5f)).magnitude;
+        bool Dug(Vector2 p) => Steep(p) > .8f && Mathf.Abs(Land.Bare(p.x, p.y) - Land.Bare(p.x, p.y, true)) > .2f;
+        foreach (var p in nests) if (Motorway.Off(p.x, p.y) > 2.5f && Dug(p)) Debug.Log($"AXE nests: {N_(p.x)},{N_(p.y)} lies on the motorway's bank now");
+        nests = nests.Where(p => Motorway.Off(p.x, p.y) > 2.5f && !Dug(p)).ToArray();
         Debug.Log($"AXE nests: {old - nests.Length} of {old} lie on the motorway now");
         foreach (var p in nests)
         {
@@ -40,8 +44,7 @@ public static partial class Build
             if (Roads.Edge(p.x, p.y) < 1) why = "on a road";
             Land.Near(p.x, p.y, 1.5f, near);
             if (near.Count > 0) why = "in a building";
-            float steep = new Vector2(H(p.x + .5f, p.y) - H(p.x - .5f, p.y), H(p.x, p.y + .5f) - H(p.x, p.y - .5f)).magnitude;
-            if (steep > .8f) why = "too steep";
+            if (Steep(p) > .8f) why = "too steep";
             if (why != null) wrong.Add($"{N_(p.x)},{N_(p.y)} {why}");
         }
         Debug.Log($"AXE nests: {nests.Length}, {treed} at the foot of a tree, {wrong.Count} wrong: {string.Join("; ", wrong.Take(60))}");
