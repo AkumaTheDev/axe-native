@@ -12,7 +12,7 @@ public partial class World : MonoBehaviour
     public static World Main;
     public Greens greens;
     public GameObject[] trees;
-    public GameObject shop, fort, lookout, ware, store, yard;
+    public GameObject shop, fort, lookout, ware, store, yard, two;
     public Material ground;
     public ParticleSystem spores;
     public Transform who;
@@ -71,6 +71,7 @@ public partial class World : MonoBehaviour
     void Awake() { Main = this; }
     // the dispensary, while he is anywhere near it
     public Site Ware { get { foreach (var s in sites.Values) if (s && s.ware) return s; return null; } }
+    public Site Two { get { foreach (var s in sites.Values) if (s && s.two) return s; return null; } }
     public Site Store { get { foreach (var s in sites.Values) if (s && s.store) return s; return null; } }
     public Site Shop { get { foreach (var s in sites.Values) if (s && s.shop) return s; return null; } }
 
@@ -159,7 +160,7 @@ public partial class World : MonoBehaviour
 
     void Build(Land.Spot s)
     {
-        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Yard ? yard : s.place == Land.Place.Store ? store : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Yard || s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
+        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Yard ? yard : s.place == Land.Place.Store ? store : s.place == Land.Place.Two ? two : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Two ? .04f : s.place == Land.Place.Yard || s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
         site.spare = ids++;
@@ -242,7 +243,7 @@ public partial class World : MonoBehaviour
         {
             foreach (var p in plots)
             {
-                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store || p.place == Land.Place.Yard) { if (o <= margin || p.place == Land.Place.Yard && Land.Way(x, z)) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
+                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store || p.place == Land.Place.Two || p.place == Land.Place.Yard) { if (o <= margin || p.place == Land.Place.Yard && Land.Way(x, z)) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
             }
             return 0;
         }
@@ -633,7 +634,8 @@ public partial class World : MonoBehaviour
         Vector3 eye = cam.transform.position;
         float up = eye.y - Land.H(eye.x, eye.z), thin = Mathf.SmoothStep(0, 1, (up - 9) / 26);
         bool indoors = false;
-        foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5 || s.place == Land.Place.Warehouse && Land.Out(s, eye.x, eye.z) <= 0 && eye.z < s.at.y + Land.Front && up < 5.7f || s.place == Land.Place.Store && Land.Out(s, eye.x, eye.z) <= 0 && eye.x > s.at.x - 6 && up < 4.6f) indoors = true;
+        foreach (var s in near) if (s.place == Land.Place.Two && sites.TryGetValue(s.id, out var two_) && two_) two_.Seen(Land.Out(s, eye.x, eye.z) + Mathf.Max(0, up - 8));
+        foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5 || s.place == Land.Place.Warehouse && Land.Out(s, eye.x, eye.z) <= 0 && eye.z < s.at.y + Land.Front && up < 5.7f || s.place == Land.Place.Store && Land.Out(s, eye.x, eye.z) <= 0 && eye.x > s.at.x - 6 && up < 4.6f || s.place == Land.Place.Two && Mathf.Abs(eye.x - s.at.x) < 13.4f && Mathf.Abs(eye.z - s.at.y) < 9.5f && !(eye.x < s.at.x - 7.7f && eye.z < s.at.y - 4) && up < 3.5f) indoors = true;
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
         float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0056f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);
         RenderSettings.fogDensity = fog;

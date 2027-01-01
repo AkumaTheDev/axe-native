@@ -235,6 +235,7 @@ public static partial class Build
             case string shop when shop.StartsWith("shop_"): m = ShopMat(key); break;
             case string ware when ware.StartsWith("ware_"): m = WareMat(key); break;
             case string drip when drip.StartsWith("drip_"): m = DripMat(key); break;
+            case string two when two.StartsWith("two_"): m = TwoMat(key); break;
             case string yard when yard.StartsWith("yard_"): m = YardMat(key); break;
             case "fir": m = New("Fir"); m.color = new Color(.86f, .92f, .90f); m.SetFloat("_Glow", .4f); m.mainTexture = Must("fir_diff"); m.SetTexture("_BumpMap", Must("fir_nor")); break;
             case "sky": m = New("Sky"); m.SetColor("_Mist", Mist); break;
@@ -312,7 +313,7 @@ public static partial class Build
 
     static GameObject Make(string model, Transform parent, Vector3 pos, float yaw = 0, float scale = 1, float tilt = 0)
     {
-        var o = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>("Models/" + model + ".fbx"));
+        var o = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>((model == "two" ? "Car/" : "Models/") + model + ".fbx"));
         foreach (var r in o.GetComponentsInChildren<Renderer>(true))
         {
             string mesh = r is SkinnedMeshRenderer s ? s.sharedMesh.name : r.GetComponent<MeshFilter>().sharedMesh.name;

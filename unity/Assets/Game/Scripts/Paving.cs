@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // The pavements by the shops, on both sides of the road: concrete slabs from the kerb to their walls and round into the doorway, laid across the way one walks with their
@@ -85,6 +86,62 @@ public partial class Tarmac
         for (int j = 0; j < rows; j++) Skirt(j * (cols + 1) + cols, (j + 1) * (cols + 1) + cols, Vector3.right);
         for (int i = 0; i < cols; i++) { Skirt(i, i + 1, Vector3.back); Skirt(rows * (cols + 1) + i, rows * (cols + 1) + i + 1, Vector3.forward); }
         return Done(h, "pavement", new Vector3(Roads.FarMid.x, Land.ShopHeight, Roads.FarMid.y));
+    }
+
+    // round the corner by the second Zabubus shop, from the back of both footways to the house's own paving: lines go out from that, turning
+    // round its corner like a fan, each as far as the road
+    static Heap Round_()
+    {
+        var h = New();
+        Vector2 lo = Land.TwoAt - Land.TwoHalf, hi = Land.TwoAt + Land.TwoHalf;
+        var start = new List<Vector2>(); var way = new List<Vector2>();
+        int up_ = Mathf.RoundToInt((hi.y - lo.y) / .6f), on = Mathf.RoundToInt((hi.x - lo.x) / .6f);
+        for (int i = 0; i < up_; i++) { start.Add(new Vector2(lo.x, Mathf.Lerp(hi.y, lo.y, i / (float)up_))); way.Add(Vector2.left); }
+        for (int i = 0; i <= 15; i++) { float a = Mathf.PI * (1 + i / 30f); start.Add(lo); way.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a))); }
+        for (int i = 1; i <= on; i++) { start.Add(new Vector2(Mathf.Lerp(lo.x, hi.x, i / (float)on), lo.y)); way.Add(Vector2.down); }
+        const int Deep = 9;
+        for (int i = 0; i < start.Count; i++)
+        {
+            float far = 0;
+            for (int k = 0; k < 40; k++) { Vector2 q = start[i] + way[i] * far; float o = Roads.Off(q.x, q.y) - Roads.Foot + .02f; if (o < .01f) break; far += Mathf.Max(o * .8f, .01f); }
+            for (int j = 0; j <= Deep; j++)
+            {
+                Vector2 p = start[i] + way[i] * (far * j / Deep);
+                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + .006f, p.y), Up(p.x, p.y), p, new Vector4(5, 99, 0, 1));
+            }
+            if (i == 0) continue;
+            int a = (i - 1) * (Deep + 1), c = a + Deep + 1;
+            for (int j = 0; j < Deep; j++) h.Quad(a + j, a + j + 1, c + j, c + j + 1);
+        }
+        // and all round the house, flat
+        float y = Land.Two.height + .006f;
+        float[] xs = { -Land.TwoHalf.x, -13.22f, -12.2f, -7.65f, 13.64f, Land.TwoHalf.x }, zs = { -Land.TwoHalf.y, -9.6f, -9.32f, -3.98f, 9.73f, Land.TwoHalf.y };
+        void Flat(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+        {
+            int k = h.v.Count;
+            foreach (var p in new[] { a, b, c, d }) h.Add(p, n, new Vector2(p.x, p.z), new Vector4(5, 99, 0, 1));
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0) h.Quad(k, k + 1, k + 2, k + 3); else h.Quad(k + 1, k, k + 3, k + 2);
+        }
+        Vector3 At(float x, float z, float under = 0) => new Vector3(Land.TwoAt.x + x, y - under, Land.TwoAt.y + z);
+        for (int i = 0; i < 5; i++)
+            for (int j = 0; j < 5; j++)
+            {
+                // (not under its floor)
+                if (i is > 0 and < 4 && j == 3 || i == 3 && (j == 1 || j == 2)) continue;
+                Flat(At(xs[i], zs[j]), At(xs[i], zs[j + 1]), At(xs[i + 1], zs[j]), At(xs[i + 1], zs[j + 1]), Vector3.up);
+            }
+        Flat(At(xs[0], zs[5]), At(xs[5], zs[5]), At(xs[0], zs[5], .3f), At(xs[5], zs[5], .3f), Vector3.forward);
+        Flat(At(xs[5], zs[0]), At(xs[5], zs[5]), At(xs[5], zs[0], .3f), At(xs[5], zs[5], .3f), Vector3.right);
+        // its two ends go down into the soil
+        for (int end = 0; end < 2; end++)
+            for (int j = 0; j < Deep; j++)
+            {
+                int a = (end == 0 ? 0 : (start.Count - 1) * (Deep + 1)) + j;
+                Vector3 out_ = end == 0 ? Vector3.forward : Vector3.right, down = Vector3.up * .3f;
+                int k = h.Add(h.v[a], out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1], out_, h.uv[a + 1], h.what[a]); h.Add(h.v[a] - down, out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1] - down, out_, h.uv[a + 1], h.what[a]);
+                if (Vector3.Dot(Vector3.Cross(h.v[k + 1] - h.v[k], h.v[k + 2] - h.v[k]), out_) > 0) h.Quad(k, k + 1, k + 2, k + 3); else h.Quad(k + 1, k, k + 3, k + 2);
+            }
+        return Done(h, "pavement", new Vector3(Land.TwoAt.x, Land.Two.height, Land.TwoAt.y));
     }
 
     // well inside the shop: its own floor lies over this

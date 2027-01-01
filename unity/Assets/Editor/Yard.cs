@@ -51,7 +51,8 @@ public static partial class Build
         foreach (var f in solid.GetComponentsInChildren<MeshFilter>()) { f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh; Object.DestroyImmediate(f.GetComponent<Renderer>()); }
         var plain = solid.GetComponentsInChildren<Collider>().First(c => c.name.Contains("block"));
 
-        // the two arms, each hung in its box
+        // the two arms, each hung in its box (only what is no longer tied to its file can be hung elsewhere)
+        PrefabUtility.UnpackPrefabInstance(o, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
         foreach (var (n, hinge, lane, way) in new[] { ("arm_in", new Vector3(11.95f, 1, -14.43f), new Vector3(11.95f, 1, -18.5f), 1f), ("arm_out", new Vector3(18.9f, 1, 20.05f), new Vector3(18.9f, 1, 23.5f), -1f) })
         {
             var arm = new GameObject(n, typeof(Barrier)).transform;
@@ -60,6 +61,7 @@ public static partial class Build
             foreach (var f in o.GetComponentsInChildren<MeshFilter>().Where(x => x.name.StartsWith(n)).ToArray()) f.transform.SetParent(arm, true);
             var b = arm.GetComponent<Barrier>();
             b.lane = lane; b.axis = Vector3.right * way;
+            if (arm.childCount == 0) throw new Exception("no arm for " + n);
         }
 
         var s = root.gameObject.AddComponent<Site>();
@@ -101,7 +103,7 @@ public static partial class Build
         Need(tried > 20 && through == 0, "the yard's fence does not hold him");
         // the little gate, and along the walkway to the doors
         Stand(W(12.3f, 0, 31.5f), 180);
-        Play(260, 1);
+        Play(460, 1);
         Need(Mine().z < 20 && Mathf.Abs(Mine().x - 12.3f) < 1.2f, $"he does not come in by the little gate: {Mine()}");
         // how the ways meet the road
         foreach (float z in new[] { -18.5f, 23.5f })

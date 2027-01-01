@@ -118,7 +118,7 @@ def mast(x,y,a,cam=True,h=7.4):
     if cam:
         Y=X@M((0,.10,4.6))@Matrix.Rotation(math.radians(-20),4,'X');box('masts',(-.03,-.1,-.03),(.03,.16,.03),'white',Y,skip='',hard=False);box('masts',(-.06,.10,-.16),(.06,.46,-.04),{'*':'white','+y':'black'},Y,skip='',hard=False);box('masts',(-.075,.08,-.045),(.075,.52,-.03),'white',Y,skip='',hard=False);LAMPS.append((X@Vector((0,1.2,h)))[:])
 LAMPS=[]
-mast(-21.5,-27.0,-45);mast(-21.5,26.9,-135);mast(21.5,-27.0,45,True);mast(20.4,19.4,120);mast(-3.0,-12.0,0);mast(-21.6,6.75,-90)
+mast(-21.5,-27.0,-45);mast(-21.5,26.9,-135);mast(21.5,-27.0,45,True);mast(20.4,19.4,120);mast(3.5,-9.7,0);mast(-21.6,6.75,-90)
 # cameras on the warehouse's own corners are on its model; signs on the fence by both gates
 def board(cell,x,y,z,w,face): 
     h=sign('signs',cell,(x,y,z),w,face,'props',.027);n={'+x':(1,0),'-x':(-1,0),'+y':(0,1),'-y':(0,-1)}[face];t=.02;c=(x-n[0]*.0,y-n[1]*.0)

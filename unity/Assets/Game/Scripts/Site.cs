@@ -18,7 +18,17 @@ public class Site : MonoBehaviour
         also = id; id = spare;
     }
     public float step = .1f;
-    public bool shop, ware, store;
+    public bool shop, ware, store, two;
+    // what is drawn only from near by: the small things on its shelves, and all that is in its rooms
+    public Renderer[] small = new Renderer[0], rooms = new Renderer[0];
+    bool near_ = true, by = true;
+    public void Seen(float off)
+    {
+        if (small.Length + rooms.Length == 0) return;
+        bool a = off < (near_ ? 24 : 22), b = off < (by ? 62 : 58);
+        if (a != near_) { near_ = a; foreach (var r in small) r.enabled = a; }
+        if (b != by) { by = b; foreach (var r in rooms) r.enabled = b; }
+    }
     public void Forget(Moves m) { m.Drop(id); if (also >= 0) m.Drop(also); }
     // the foot of each ladder, and (x, z) the way out of it, y how high its top rung is
     public Vector3[] ladderFoot = new Vector3[0], ladderOut = new Vector3[0];

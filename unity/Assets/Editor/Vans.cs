@@ -18,9 +18,9 @@ public static partial class Build
         var s = new Sheet
         {
             name = "van", kind = 1, seats = 2,
-            // by its own handling file: 2500 kg, five gears, 158 km/h, three tenths of a g a pedal, 33 degrees of lock; the engine is a Sprinter's diesel
-            mass = 2500, bulk = new Vector3(6.4f, 2, 2.2f), balance = new Vector3(0, .10f, .10f), axles = 4.39f, track = 1.72f, drag = .68f, presses = .2f,
-            round = .40f, up = .08f, down = .10f, nods = 1.55f, damp = .32f, rebound = .5f, roll = 9000, turns = 33, ahead = .30f,
+            // by its own handling file: 2500 kg, five gears, 158 km/h, three tenths of a g a pedal, its weight a hand under its middle, 33 degrees of lock; the engine is a Sprinter's diesel
+            mass = 2500, bulk = new Vector3(6.4f, 2, 2.2f), balance = new Vector3(0, -.10f, .10f), axles = 4.39f, track = 1.72f, drag = .68f, presses = .2f,
+            round = .40f, up = .08f, down = .10f, nods = 1.55f, damp = .32f, rebound = .5f, roll = 16000, turns = 33, ahead = .30f,
             brakes = 17500, hand = 5600, grip = .86f,
             idle = 760, red = 4600, launch = 1900, newton = 440, weight = .24f,
             pulls = new AnimationCurve(new Keyframe(0, .62f), new Keyframe(.18f, 1), new Keyframe(.55f, 1), new Keyframe(.82f, .80f), new Keyframe(1, .55f)),

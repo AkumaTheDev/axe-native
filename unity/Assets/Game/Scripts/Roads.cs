@@ -132,9 +132,16 @@ public static class Roads
         int i = (int)at;
         return Mathf.Lerp(e[i], e[i + 1], at - i);
     }
+    // the one round the second Zabubus shop: from the footways of its two roads to the house
+    static float Corner(float x, float z)
+    {
+        float Edge(bool east, int line, float t) { float m = Middle(east, line, t); return m + Wide(Round(east ? t : m, east ? m : t, out _)) + Foot; }
+        return Mathf.Max(Mathf.Max(x - Land.TwoAt.x - Land.TwoHalf.x, z - Land.TwoAt.y - Land.TwoHalf.y), Mathf.Max(Edge(false, -1, z) - x, Edge(true, 2, x) - z));
+    }
     // how far outside it this is
     public static float Paved(float x, float z)
     {
+        if (x > -190 && x < -90 && z > 670 && z < 750) return Corner(x, z);
         if (z < FarFrom - 12 || z > PaveTo + 12 || x < PaveWest - 12 || x > 44) return 99;
         return Mathf.Min(Mathf.Max(Mathf.Max(PaveWest - x, x - PaveEdge(z)), Mathf.Max(PaveFrom - z, z - PaveTo)),
             Mathf.Max(Mathf.Max(FarEdge(z) - x, x - FarBack(z)), Mathf.Max(FarFrom - z, z - FarTo)));
@@ -190,7 +197,7 @@ public static class Roads
 
     // the lie of the land without its small humps: that is how a road runs
     // (the mean of its swells 34 m and 60 m about: no hill is steeper than a road may be)
-    static float Low(Vector2 p)
+    public static float Low(Vector2 p)
     {
         float s = Land.Broad(p.x, p.y);
         for (int i = 0; i < 6; i++) { float a = i * 1.0472f, r = (i & 1) == 0 ? 34 : 60; s += Land.Broad(p.x + Mathf.Cos(a) * r, p.y + Mathf.Sin(a) * r); }
@@ -201,9 +208,10 @@ public static class Roads
     static float Away(Vector2 p, Vector2 at, Vector2 half) { float x = Mathf.Max(0, Mathf.Abs(p.x - at.x) - half.x), z = Mathf.Max(0, Mathf.Abs(p.y - at.y) - half.y); return Mathf.Sqrt(x * x + z * z); }
     public static float Level(Vector2 p)
     {
-        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Grounds.at, Land.Grounds.half) - 10) / 32);
+        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Grounds.at, Land.Grounds.half) - 10) / 32), two = 1 - S((Away(p, Land.TwoAt, Land.TwoHalf) - 14) / 60);
         if (shop >= 1 && ware <= 0) return Land.ShopHeight;
         float h = shop > 0 ? Mathf.Lerp(Low(p), Land.ShopHeight, shop) : Low(p);
+        if (two > 0) h = Mathf.Lerp(h, Land.TwoRoad, two);
         return ware > 0 ? Mathf.Lerp(h, Land.WareHeight, ware) : h;
     }
 

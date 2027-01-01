@@ -19,7 +19,7 @@ loose=lambda z:z[0]=='i' and z[1].isdigit()
 # cloth, shoes and dressed figures are round: no edges between their faces, neither in the light nor in the shape
 SOFT=globals().get('SOFT',lambda z,k:False)
 # as light goes: panes let it through, the curtains are up while he is there
-glass=[k=='glass' or k in CUT or z=='flat' or loose(z) or z.startswith('curtain') for z,k in keys]
+glass=[k in('glass','clear') or k in CUT or z=='flat' or loose(z) or z.startswith('curtain') for z,k in keys]
 import bmesh
 def without(test,name):
     bm=bmesh.new();bm.from_mesh(me);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[f for f in bm.faces if test(own[f.index])],context='FACES');q=me.copy();bm.to_mesh(q);bm.free();x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);return x
@@ -41,7 +41,7 @@ for turn_,skip in(('all',lambda i:glass[i]),('rest',lambda i:not glass[i])):
     # corners are taken a hair inside their own face, or half of them would lie in the seam with the next
     x=without(skip,turn_);q=x.data;bpy.ops.object.select_all(action='DESELECT');x.select_set(True);bpy.context.view_layer.objects.active=x;o.hide_render=True
     for y in sc.collection.objects:
-        if y.type=='MESH': y.hide_render=y is not x and y is not first
+        if y.type=='MESH' and y.name!='g': y.hide_render=y is not x and y is not first
     q.color_attributes.active_color=q.color_attributes['Lit'];c=np.empty(len(q.vertices)*3,np.float32);q.vertices.foreach_get('co',c);c=c.reshape(-1,3);vi=np.empty(len(q.loops),np.int32);q.loops.foreach_get('vertex_index',vi)
     st=np.array([p.loop_start for p in q.polygons]);tt=np.array([p.loop_total for p in q.polygons]);mid=np.add.reduceat(c[vi],st)/tt[:,None];fi=np.repeat(np.arange(len(st)),tt);d=mid[fi]-c[vi];e=np.linalg.norm(d,axis=1,keepdims=True);new=c.copy();new[vi]=c[vi]+d/np.maximum(e,1e-6)*np.minimum(.012,e*.3);q.vertices.foreach_set('co',new.ravel());q.update()
     bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},use_clear=True,target='VERTEX_COLORS');z=np.empty(len(q.loops)*4,np.float32);q.color_attributes['Lit'].data.foreach_get('color',z);L[~np.array([skip(i) for i in own])[pi]]=z.reshape(-1,4)[:,:3];first=first or x
@@ -49,7 +49,7 @@ bpy.data.objects.remove(first);bpy.data.objects.remove(x)
 if 'sign' in MAT: SA.links.new(SL,SA.nodes['Principled BSDF'].inputs['Alpha'])
 print('P light in',round(time.time()-t0),'s',flush=True)
 # one light for one place on one plane
-soft=np.array([SOFT(z,k) for z,k in keys])[own];nor[soft]=0
+soft=np.array([SOFT(z,k) is True for z,k in keys])[own];nor[soft]=0
 key=np.concatenate([np.round(co[li]*250).astype(np.int64),np.round(nor[pi]*4).astype(np.int64)],1);_,ix=np.unique(key,axis=0,return_inverse=True);ix=ix.ravel();wt=ar[pi]+1e-6;den=np.bincount(ix,wt);L=np.stack([np.bincount(ix,L[:,c]*wt)/den for c in range(3)],1)[ix]
 fl=np.array([k=='floor' for z,k in keys])[own][pi];wa=np.array([k=='wall' for z,k in keys])[own][pi];print('P light: floor',L[fl].mean(0).round(2),'walls',L[wa].mean(0).round(2),'most',np.percentile(L,99.5).round(2),flush=True)
 # screens give their own light
@@ -63,16 +63,16 @@ def fbx(n,L):
     for x in L: x.select_set(True)
     bpy.ops.export_scene.fbx(filepath=G+'Models/'+n+'.fbx',use_selection=True,apply_scale_options='FBX_SCALE_ALL',bake_space_transform=True,object_types={'MESH'},bake_anim=False,mesh_smooth_type='OFF',colors_type='LINEAR',path_mode='STRIP')
 parts=[];things=[];at=0
-def weld(q):
-    b=bmesh.new();b.from_mesh(q);n=len(b.faces);bmesh.ops.remove_doubles(b,verts=b.verts,dist=2e-5);print('P smooth',q.name,n,'->',len(b.faces),flush=True);b.to_mesh(q);b.free();q.polygons.foreach_set('use_smooth',[True]*len(q.polygons));q.update()
+def weld(q,sharp=True):
+    b=bmesh.new();b.from_mesh(q);n=len(b.faces);bmesh.ops.remove_doubles(b,verts=b.verts,dist=2e-5);print('P smooth',q.name,n,'->',len(b.faces),flush=True);b.to_mesh(q);b.free();q.polygons.foreach_set('use_smooth',[True]*len(q.polygons));sharp is True or q.set_sharp_from_angle(angle=sharp);q.update()
 for (z,k),(v,f,t) in D.items():
     name=f'{z}__{NAME}_{k}';q=bpy.data.meshes.new(name);q.from_pydata(v,[],f);q.uv_layers.new(name='UVMap').data.foreach_set('uv',[c for p in t for c in p])
     if loose(z): q.uv_layers.new(name='Light').data.foreach_set('uv',[0]*len(t)*2);q.uv_layers.active=q.uv_layers['UVMap']
-    q.color_attributes.new(name='Lit',type='FLOAT_COLOR',domain='CORNER').data.foreach_set('color',E[at:at+len(t)].ravel());at+=len(t);q.materials.append(mat(k));SOFT(z,k) and weld(q);x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);(things if loose(z) else parts).append(x)
+    q.color_attributes.new(name='Lit',type='FLOAT_COLOR',domain='CORNER').data.foreach_set('color',E[at:at+len(t)].ravel());at+=len(t);q.materials.append(mat(k));SOFT(z,k) and weld(q,SOFT(z,k));x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);(things if loose(z) else parts).append(x)
 assert at==n;fbx(NAME,parts);things and fbx(NAME+'_loose',things);print('P parts',len(parts),'loose',len(things),'on',len({x.name.split('_')[1] for x in things}),flush=True)
 def shapes(n,S):
     q=bpy.data.meshes.new(n);v=[p for s in S for p in s];q.from_pydata(v,[],[(i,i+1,i+2,i+3) for i in range(0,len(v),4)]);x=bpy.data.objects.new(n,q);sc.collection.objects.link(x);return x
-so=[shapes('stops',SOLID),shapes('block',BLOCK)];fbx(NAME+'_solid',so);print('P solid',len(SOLID),'blocks',len(BLOCK),flush=True)
+so=[shapes('stops',SOLID),shapes('block',BLOCK)]+([shapes('pane',PANE)] if 'PANE' in globals() else []);fbx(NAME+'_solid',so);print('P solid',len(SOLID),'blocks',len(BLOCK),flush=True)
 for x in parts+so+things: x.hide_render=True
 # ---- pictures: just what the game draws, its colours under this light
 if len(A)>1:
@@ -80,7 +80,7 @@ if len(A)>1:
         n=m.node_tree;im=[x for x in n.nodes if x.type=='TEX_IMAGE'][0];c=n.nodes.new('ShaderNodeVertexColor');c.layer_name='Lit';s1=n.nodes.new('ShaderNodeVectorMath');s1.operation='MULTIPLY';n.links.new(c.outputs[0],s1.inputs[0]);n.links.new(c.outputs[0],s1.inputs[1]);s2=n.nodes.new('ShaderNodeVectorMath');s2.operation='MULTIPLY';n.links.new(s1.outputs[0],s2.inputs[0]);n.links.new(im.outputs[0],s2.inputs[1])
         e=n.nodes.new('ShaderNodeEmission');e.inputs[1].default_value=4;n.links.new(s2.outputs[0],e.inputs[0]);out=[x for x in n.nodes if x.type=='OUTPUT_MATERIAL'][0];sh=e.outputs[0]
         if k=='lamp': e.inputs[1].default_value=3;n.links.remove(e.inputs[0].links[0]);e.inputs[0].default_value=(1,1,.96,1)
-        if k=='glass' or k in CUT:
+        if k in('glass','clear') or k in CUT:
             mx=n.nodes.new('ShaderNodeMixShader');tr=n.nodes.new('ShaderNodeBsdfTransparent');n.links.new(tr.outputs[0],mx.inputs[1]);n.links.new(sh,mx.inputs[2]);sh=mx.outputs[0]
             if k in CUT: n.links.new(im.outputs[1],mx.inputs[0])
             else: mx.inputs[0].default_value=.12

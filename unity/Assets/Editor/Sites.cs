@@ -510,7 +510,7 @@ public static partial class Build
     }
 
     // every pane of a place that can break: its windows, and the toughened ones of its doors
-    static void Glaze(Transform root, Site s, int count)
+    static void Glaze(Transform root, Site s, int count, float tall = 2.2f)
     {
         int n = 0;
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
@@ -526,7 +526,7 @@ public static partial class Build
             Vector2 big = Vector2.zero, small = Vector2.one * 99;
             for (int i = 0; i < g.Count; i++) { big = Vector2.Max(big, g.Size(i)); small = Vector2.Min(small, g.Size(i)); }
             Debug.Log($"AXE glass {r.name}: {g.Count} panes of {small} to {big}, {(g.hard ? "toughened" : "window glass")}, scale {r.transform.lossyScale}");
-            if (small.x < .5f || small.y < .7f || big.x > 2.5f || big.y > 2.2f || (r.transform.lossyScale - Vector3.one).magnitude > .01f) throw new Exception("a pane is not as big as it should be in " + r.name);
+            if (small.x < .5f || small.y < .7f || big.x > 2.5f || big.y > tall || (r.transform.lossyScale - Vector3.one).magnitude > .01f) throw new Exception("a pane is not as big as it should be in " + r.name);
             n += g.Count;
         }
         if (n != count) throw new Exception($"{n} panes in {root.name} and not {count}");
