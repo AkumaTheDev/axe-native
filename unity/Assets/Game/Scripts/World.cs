@@ -572,7 +572,7 @@ public partial class World : MonoBehaviour
         Speed.Took("ground", had);
         while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at, false)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
         at -= on;
-        if (tarmac && roads) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took("road", clock.Elapsed.TotalMilliseconds - had); }
+        if (tarmac && roads) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took(tarmac.Step, clock.Elapsed.TotalMilliseconds - had); }
         Apron(at, false);
     }
 

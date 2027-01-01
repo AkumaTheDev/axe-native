@@ -120,6 +120,55 @@ public static partial class Build
         }
         Physics.SyncTransforms();
 
+        // the bridges: every bay begins where the last one ended, over their whole width; at either end the soil comes up to the road, and nothing of
+        // the bridge stands over the road
+        {
+            float open_ = 0, drop = 0, jut = 0;
+            foreach (int b in new[] { -1, near, 1, 2 })
+            {
+                var at = Motorway.Cross(b).at;
+                Vector3 Mid(float e) { float mz = Roads.Z(b, e); return new Vector3(e, Land.Bare(e, mz, true) + Roads.Over - .01f, mz); }
+                Vector3 Goes(float e) => (Mid(e + .5f) - Mid(e - .5f)).normalized;
+                var links = Enumerable.Range(-Motorway.Bays, Motorway.Bays * 2).Select(j => { float e0 = at.x + j * 3.9f, e1 = e0 + 3.9f; return new Tarmac.Link { a = Mid(e0), b = Mid(e1), da = Goes(e0), db = Goes(e1) }; }).ToArray();
+                for (int j = 1; j < links.Length; j++)
+                    foreach (var c in new[] { new Vector2(.3f, 6.4f), new Vector2(-1, 6.4f), new Vector2(.3f, -6.4f), new Vector2(-1, -6.4f) })
+                        open_ = Mathf.Max(open_, (Tarmac.Bend(links[j - 1], new Vector3(1.5f, c.x, c.y), out _, out _, out _) - Tarmac.Bend(links[j], new Vector3(-1.5f, c.x, c.y), out _, out _, out _)).magnitude);
+                foreach (int g in new[] { -1, 1 })
+                {
+                    float e = at.x + g * (Motorway.End + .2f), k = Roads.Slope(true, b, e), n = 1 / Mathf.Sqrt(1 + k * k);
+                    for (float s = -5.5f; s <= 5.5f; s += .5f) drop = Mathf.Max(drop, Mathf.Abs(Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n) - Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n, true)));
+                }
+                // whatever is drawn of it over the tarmac itself
+                World.Main.Fill(Mid(at.x), him.moves);
+                tar.Lay(Mid(at.x), true);
+                var span = tar.GetComponentsInChildren<Transform>().First(o => o.name == "Bridge" && Mathf.Abs(o.position.z - at.y) < 1);
+                foreach (var f in span.GetComponentsInChildren<MeshFilter>())
+                    foreach (var v in f.sharedMesh.vertices)
+                    {
+                        Vector3 p = f.transform.TransformPoint(v);
+                        float k = Roads.Slope(true, b, p.x);
+                        if (Mathf.Abs(p.z - Roads.Z(b, p.x)) / Mathf.Sqrt(1 + k * k) < Roads.Half) jut = Mathf.Max(jut, p.y - Land.Bare(p.x, p.z, true) - Roads.Over);
+                    }
+                if (b != near && b != 1) continue;
+                string n_ = b == near ? "a" : "b";
+                foreach (int g in new[] { -1, 1 })
+                {
+                    string m_ = n_ + (g < 0 ? "-west" : "-east");
+                    Vector3 end_ = Mid(at.x + g * Motorway.End), out_ = Mid(at.x + g * (Motorway.End + 12)), in_ = Mid(at.x + g * (Motorway.End - 10));
+                    World.Main.Fill(end_, him.moves);
+                    tar.Lay(end_, true);
+                    Shot("76-end-" + m_, out_ + Vector3.up * 5.5f, in_, 62, 1600, 760);
+                    Shot("76-end-side-" + m_, end_ + new Vector3(g * 5, 2.2f, -15), end_ + new Vector3(-g * 5, -.6f, 0), 60, 1600, 760);
+                    Shot("76-end-under-" + m_, Mid(at.x + g * 20) + new Vector3(0, -4.6f, -9), end_ - Vector3.up * 2.5f, 60, 1600, 760);
+                }
+                Shot("76-joints-" + n_, Mid(at.x - 9) + new Vector3(0, 5, 3), Mid(at.x + 2) + new Vector3(0, 0, -6), 60, 1600, 760);
+            }
+            Debug.Log($"AXE bridge: its bays part by {open_ * 1000:0.0} mm at most, the soil at its ends is {drop * 1000:0} mm off the road, {jut * 1000:0} mm of it stand over the tarmac");
+            Need(open_ < .002f, $"the bays of a bridge part by {open_ * 1000:0} mm");
+            Need(drop < .05f, $"at the end of a bridge the ground is {drop:0.00} m off the road");
+            Need(jut < .01f, $"something of a bridge stands {jut * 1000:0} mm over its road");
+        }
+
         // over the bridge on foot, from bank to bank, never through it
         {
             float a = x.at.x - 34;

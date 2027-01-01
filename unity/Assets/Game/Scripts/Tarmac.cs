@@ -54,8 +54,9 @@ public partial class Tarmac : MonoBehaviour
     // lays what is missing round this place: one length at a time, or all of it at once
     public bool Lay(Vector3 at, bool all)
     {
-        if (all) while (jobs.Count > 0) { foreach (var j in jobs) { j.heap.Wait(); j.bake?.Wait(); } Next(); }
-        else { if (Next()) return true; if (jobs.Count > 1) return false; }
+        whole = all; Step = "road";
+        if (all) { while (jobs.Count > 0) { foreach (var j in jobs) { j.heap.Wait(); j.bake?.Wait(); } Next(); } while (Later()) { } }
+        else { if (Later() || Next()) return true; if (jobs.Count > 1) return false; }
         gone.Clear();
         foreach (var p in laid) if (!p.Value || (p.Value.transform.position - at).sqrMagnitude > (Seen + 60) * (Seen + 60)) gone.Add(p.Key);
         foreach (long k in gone) { if (laid[k]) { if (laid[k].TryGetComponent(out MeshFilter f)) Gone(f.sharedMesh); Gone(laid[k]); } laid.Remove(k); }
@@ -95,10 +96,10 @@ public partial class Tarmac : MonoBehaviour
             {
                 int b = Roads.Line(true, at.x, at.z);
                 var over = Motorway.Cross(b).at;
-                if (!Has(Key(5, 0, b)) && Vector2.Distance(new Vector2(at.x, at.z), over) < Mathf.Min(best, Seen)) { laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
+                if (!Has(Key(5, 0, b)) && Vector2.Distance(new Vector2(at.x, at.z), over) < Mathf.Min(best, Seen)) { Step = "bridge"; laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
             }
             for (int side = 0; side < 2; side++) if (!Has(Key(3, 0, side)) && Vector2.Distance(new Vector2(at.x, at.z), side == 0 ? Roads.PaveMid : Roads.FarMid) < best) { best = 0; kind = 3; line = 0; part = side; }
-            if (kind < 0) return false;
+            if (kind < 0) { if (all) while (Later()) { } return false; }
             if (!all) { Send(kind, line, part); return true; }
             laid[Key(kind, line, part)] = Put(Sheet(Plan(kind, line, part), kind, line, part), kind, line, part);
         }
@@ -158,10 +159,11 @@ public partial class Tarmac : MonoBehaviour
         var c = o.GetComponent<MeshCollider>();
         c.sharedMaterial = hard;
         c.sharedMesh = m;
-        if (kind < 2) { Signs(o.transform, kind == 1, line, part * Length); Street(o.transform, kind == 1, line, part * Length); }
-        if (kind == 4) Furnish(o.transform, part);
-        if (kind == 2) { if (Roads.Lit(line, part)) Junction(o.transform, line, part); else Arrows(o.transform, line, part); Plaques(o.transform, line, part); }
-        if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Crossing_(o.transform);
+        var on = o.transform;
+        if (kind < 2) { Then(o, "signs", () => Signs(on, kind == 1, line, part * Length)); Then(o, "street", () => Street(on, kind == 1, line, part * Length)); }
+        if (kind == 4) Then(o, "motorway", () => Furnish(on, part));
+        if (kind == 2) { Then(o, "junction", () => { if (Roads.Lit(line, part)) Junction(on, line, part); else Arrows(on, line, part); }); Then(o, "plates", () => Plaques(on, line, part)); }
+        if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Then(o, "crossing", () => Crossing_(on));
         return o;
     }
     public static bool Is(Collider c) => hard && c.sharedMaterial == hard;

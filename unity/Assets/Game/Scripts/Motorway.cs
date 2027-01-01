@@ -10,7 +10,10 @@ public static class Motorway
     // how far under the road that crosses it, how steep its banks are, and how far off anything of it may be
     public const float Under = 7.4f, Bank = .5f, Reach = 105, Middle = 156, Fall = .018f;
     // the slip roads: half as wide, where they meet the other road, how long they are
-    public const float Slip = 3.2f, Foot = 46, Long = 275;
+    public const float Slip = 3.2f, Foot = 50, Long = 275;
+    // a bridge: so many bays of 3.9 m to either side, and so far it reaches
+    public const int Bays = 10;
+    public const float End = Bays * 3.9f;
     const int Every = 4;
 
     static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
@@ -96,8 +99,16 @@ public static class Motorway
     public static float H(float x, float z, float h)
     {
         if (!On(x, z, out float off, out float along)) return h;
-        float a = Mathf.Abs(off), level = Level(along);
+        float a = Mathf.Abs(off), level = Level(along), wild = h;
         if (a < Half + Verge + 60) h = Cut(h, level - Mathf.Clamp(a - Inner, 0, Half - Inner) * Fall, a - Half - Verge, Bank);
+        // at the ends of a bridge the bank comes up to the road, as wide as the bridge, and falls away under it and to its sides; where the
+        // bridge lies on its wall there is a step down
+        if (a > End - 16 && h < wild)
+        {
+            int c = Roads.Line(true, x, z);
+            float k = Roads.Slope(true, c, x), aside = Mathf.Max(0, Mathf.Abs(z - Roads.Z(c, x)) / Mathf.Sqrt(1 + k * k) - 9.8f), under = Mathf.Max(0, End - Mathf.Abs(x - Cross(c).at.x));
+            h = Mathf.Max(h, wild - .67f * Mathf.Sqrt(aside * aside + under * under) - 1.2f * Mathf.Clamp01((under - 1.3f) / .7f));
+        }
         if (a > Half + .2f && Slips(off, along, out int b, out int side, out _, out float s, out float e) && s > Roads.Half + Roads.Verge)
         {
             float half = HalfOf(s) + 1, y = HeightOf(s, FootOf(b, side).z, along), d = Mathf.Abs(e) - half;
@@ -116,6 +127,5 @@ public static class Motorway
         return o;
     }
     // is this where a road goes over it: from one end of the bridge to the other
-    public const float Span = 42;
-    public static bool Spans(float x, float z) => On(x, z, out float off, out _) && Mathf.Abs(off) < Span;
+    public static bool Spans(float x, float z) => Mathf.Abs(x - Middle) < Reach && Mathf.Abs(x - Cross(Roads.Line(true, x, z)).at.x) < End;
 }

@@ -106,9 +106,9 @@ def pier(high=4.95):
     return s.done()
 def seat():
     # where the bridge ends on the bank: the wall the beams lie on, with its wings
-    s=Shape('seat');w=DECK-.1;s.box(M((-.55,0,-1.85)),(1.1,2*w,1.86),'concrete',.02,2,.8);s.box(M((-.95,0,-.45)),(.35,2*w,1.0),'concrete',.01,2,.9)
-    for g in(-1,1): s.box(M((-1.9,g*(w-.16),-1.3)),(2.8,.36,2.6),'concrete',.02,2,.8)
-    for i in range(6): s.box(M((-.35,(i-2.5)*1.92,-.932)),(.42,.42,.045),'black',.006)
+    # (x towards the other end of the bridge: it stands in the bank, a metre in from where the bridge begins)
+    s=Shape('seat');w=DECK-.1;s.box(M((1.4,0,-2.2)),(1.0,2*w,2.5),'concrete',.02,2,.8)
+    for i in range(6): s.box(M((1.5,(i-2.5)*1.92,-.932)),(.42,.42,.045),'black',.006)
     return s.done()
 SPAN=17.6 # from leg to leg: three lanes, the strip, the shoulder and a metre of verge
 def gantry():
