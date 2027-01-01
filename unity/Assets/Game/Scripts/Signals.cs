@@ -142,7 +142,7 @@ public partial class Tarmac
         for (int i = 0; i < 6; i++) t += s * (far - Vector2.Distance(At_(east, line, t), from));
         return t;
     }
-    // the red slabs with their blisters, behind the kerb where it is let down
+    // the buff slabs with their blisters, behind the kerb where it is let down
     static Heap Blisters(bool east, int line, float c, int side)
     {
         var h = New();
