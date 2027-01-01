@@ -96,6 +96,9 @@ public static partial class Build
         {
             Vector3 a = p.transform.position, r = p.transform.right * (p.size.x / 2);
             Need(Mathf.Min(Roads.Off(a.x - r.x, a.z - r.z), Roads.Off(a.x + r.x, a.z + r.z)) > .7f, $"a street name plate reaches over the road at {a}");
+            // it stands along the road it names, its face to it
+            Vector3 to = a + p.transform.forward * 2;
+            Need(Mathf.Abs(Roads.Off(a.x - r.x, a.z - r.z) - Roads.Off(a.x + r.x, a.z + r.z)) < .35f && Roads.Off(to.x, to.z) < Roads.Off(a.x, a.z) - 1.2f, $"a street name plate does not stand along its road at {a}");
         }
         foreach (var (name, p) in new[] { ("arkash", plates.Where(q => q.GetComponent<MeshFilter>().sharedMesh.name == Tarmac.Name(false, 0)).OrderBy(q => (q.transform.position - mid).sqrMagnitude).First()),
             ("eli", plates.Where(q => q.GetComponent<MeshFilter>().sharedMesh.name == Tarmac.Name(true, 0)).OrderBy(q => (q.transform.position - mid).sqrMagnitude).First()) })

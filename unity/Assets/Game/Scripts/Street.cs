@@ -172,6 +172,13 @@ public partial class Tarmac
             if (z < Roads.PaveFrom + .5f || z > Roads.PaveTo - .5f || Mathf.Abs(z - Roads.Crossing) < 1.5f || Mathf.Abs(Mathf.Abs(z - Roads.Crossing) - PostAt) < .8f || Mathf.Abs(z - LampAt(false, 0, 1)) < 1.2f) continue;
             if (Spot(z, -1, .56f, out var at, out var in_)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
         }
+        // and across the road, before the clothes store
+        for (int i = Mathf.CeilToInt(t0 / Bollards); i * Bollards < t0 + Length; i++)
+        {
+            float z = i * Bollards;
+            if (z < Roads.FarFrom + .5f || z > Roads.FarTo - .5f || Mathf.Abs(z - Roads.Crossing) < 1.5f || Mathf.Abs(Mathf.Abs(z - Roads.Crossing) - PostAt) < .8f || Mathf.Abs(z - LampAt(false, 0, 0)) < 1.2f || Mathf.Abs(z - LampAt(false, 0, 2)) < 1.2f) continue;
+            if (Spot(z, 1, .56f, out var at, out var in_)) Stand_(on, "Bollard", bollard, at, in_, .17f, 1);
+        }
     }
 
     // the camera, and the white marks every two metres that its two pictures are measured by

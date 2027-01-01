@@ -533,6 +533,23 @@ public static partial class Build
         if (n != count) throw new Exception($"{n} panes in {root.name} and not {count}");
     }
 
+    // its house number is 2027 (blender/number.py): the one it came with is taken off its walls
+    static void Number(GameObject shop, Transform root, float square)
+    {
+        var f = shop.GetComponentsInChildren<MeshFilter>().First(m => m.name == "shop__shop_out_black");
+        var mesh = Object.Instantiate(f.sharedMesh);
+        mesh.name = f.sharedMesh.name;
+        var v = mesh.vertices; var t = mesh.triangles; var left = new List<int>();
+        bool High(int i) => f.transform.TransformPoint(v[i]).y > 4.8f;
+        for (int i = 0; i < t.Length; i += 3) if (!(High(t[i]) && High(t[i + 1]) && High(t[i + 2]))) { left.Add(t[i]); left.Add(t[i + 1]); left.Add(t[i + 2]); }
+        Debug.Log($"AXE number: {(t.Length - left.Count) / 3} triangles of the old number gone, {left.Count / 3} left");
+        if (t.Length - left.Count < 3000 || left.Count != 96) throw new Exception("the shop's old number is not where it was");
+        mesh.SetTriangles(left, 0);
+        AssetDatabase.CreateAsset(mesh, Out + "shop_black.asset");
+        f.sharedMesh = mesh;
+        Make("shop_number", root, Vector3.zero, square).transform.SetParent(shop.transform, true);
+    }
+
     static GameObject Shop()
     {
         room = new Cubemap(256, TextureFormat.RGBA32, true) { name = "room", filterMode = FilterMode.Trilinear };
@@ -541,6 +558,7 @@ public static partial class Build
         const float square = -10.12f;
         var root = new GameObject("shop").transform;
         var o = Make("shop", root, Vector3.zero, square);
+        Number(o, root, square);
         var solid = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>("Models/shop_solid.fbx"));
         solid.transform.SetParent(root, false);
         solid.transform.rotation = Quaternion.Euler(0, square, 0) * solid.transform.rotation;
