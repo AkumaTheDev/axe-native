@@ -25,7 +25,9 @@ public partial class World : MonoBehaviour
         public int x, z, id;
         public bool road;
         public GameObject body;
-        public Mesh mesh;
+        // wide: with a quarter of the points, for far off
+        public Mesh mesh, wide;
+        public bool coarse;
         public float[] h;
         public Bounds box;
         // what stands on it or near it, and the look of its ground until the graphics chip has it
@@ -98,7 +100,7 @@ public partial class World : MonoBehaviour
             int d = Mathf.Max(Mathf.Abs(s.x - cx), Mathf.Abs(s.z - cz));
             if (d > Solid + 1) Soften(s);
             if (d > Tall + 1 && s.grown > 0) { foreach (var t in s.live) if (t) Gone(t.gameObject); s.live.Clear(); s.grown = 0; }
-            if (d > Seen + 1) { s.firm.Wait(); Gone(s.body); Gone(s.mesh); gone.Add(Land.Key(s.x, s.z)); Back(s); }
+            if (d > Seen + 1) { s.firm.Wait(); Gone(s.body); Gone(s.mesh); if (s.wide) Gone(s.wide); gone.Add(Land.Key(s.x, s.z)); Back(s); }
         }
         foreach (long k in gone) squares.Remove(k);
         gone.Clear();
@@ -420,6 +422,8 @@ public partial class World : MonoBehaviour
         if (tans == null) { tans = new Vector4[n * n]; for (int i = 0; i < tans.Length; i++) tans[i] = new Vector4(1, 0, 0, -1); }
         var k = s.skin;
         s.mesh.SetVertices(k.v); s.mesh.SetNormals(k.nor); s.mesh.SetTangents(tans); s.mesh.SetUVs(0, k.uv); s.mesh.SetColors(k.col);
+        // (a road's square stays fine: its soil lies close under the tarmac)
+        if (!s.road && s.plots.Count == 0) s.wide = Wide(k);
         s.skin = null; skins.Add(k);
         s.mesh.SetTriangles(tris, 0, false);
         s.box = new Bounds(new Vector3(x0 + Size / 2, (lo + hi) / 2 + 1, z0 + Size / 2), new Vector3(Size + 2, hi - lo + 5, Size + 2));
@@ -643,6 +647,8 @@ public partial class World : MonoBehaviour
             float d = Mathf.Sqrt(s.box.SqrDistance(eye));
             if (d > sees) continue;
             bool inView = GeometryUtility.TestPlanesAABB(view, s.box);
+            bool coarse = s.wide && !Greens.Whole && d > (s.coarse ? 43 : 46);
+            if (coarse != s.coarse) { s.coarse = coarse; s.body.GetComponent<MeshFilter>().sharedMesh = coarse ? s.wide : s.mesh; }
             if (inView || d < 14) greens.Add(s.items, eye, d, view);
             // the trees that do not stand up close yet
             for (int i = s.grown; i < s.trees.Count; i++)

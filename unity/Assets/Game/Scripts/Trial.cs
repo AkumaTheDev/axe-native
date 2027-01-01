@@ -47,6 +47,7 @@ public class Trial : MonoBehaviour
             ("no young firs", x => Greens.Hides = x ? n => n.StartsWith("fir") : null),
             ("no rocks", x => Greens.Hides = x ? n => n.StartsWith("rock") || n.StartsWith("dead") : null),
             ("as it is", _ => { }),
+            ("no shade of the trees", x => { foreach (var r in trees) if (r) r.shadowCastingMode = x ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On; }),
             ("no trees", x => { Show(trees, !x); Greens.Hides = x ? n => n.StartsWith("tree") || n.StartsWith("picture") : null; }),
             ("no ground", x => Show(floor, !x)),
             ("no buildings", x => Show(sites, !x)),
@@ -54,10 +55,11 @@ public class Trial : MonoBehaviour
             ("no film", x => film.enabled = !x),
             ("no buttons", x => player.hud.enabled = !x),
             ("as it is", _ => { }),
-            ("a third of the points", x => Lens.Hold = x ? .35f : .6f),
+            ("a third of the points", x => Lens.Hold = x ? .58f : 1),
             ("nothing drawn", x => cam.cullingMask = x ? 0 : mask),
         };
-        Lens.Hold = .6f;
+        // (at every point of the screen: with little to do the chip runs slower, and everything seemed to cost the same)
+        Lens.Hold = 1;
         try
         {
             for (int k = 0; k < all.Length; k++)

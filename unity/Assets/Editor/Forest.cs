@@ -113,6 +113,7 @@ public static partial class Build
         Finesse(kinds);
         kinds.AddRange(Pictures());
         foreach (var k in kinds) k.throws = k.name.StartsWith("fern") ? 13 : k.name.StartsWith("weed") ? 17 : k.name.StartsWith("rock_moss_set_02") ? 15 : 34;
+        foreach (var k in kinds) k.shade = k.name.StartsWith("rock") || k.name.StartsWith("dead") ? 1 : 2;
         Debug.Log("AXE plants: " + string.Join(", ", kinds.Select(k => $"{k.name} {k.mesh.Sum(m => (int)m.GetIndexCount(0) / 3)}")));
 
         var w = world.gameObject.AddComponent<World>();

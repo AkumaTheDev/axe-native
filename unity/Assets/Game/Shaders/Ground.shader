@@ -14,7 +14,8 @@ Shader "Axe/Ground"
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" }
+        // (after what grows on it: most of it lies hidden under that, and what is hidden need not be worked out)
+        Tags { "RenderType"="Opaque" "Queue"="AlphaTest+5" }
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows
         #pragma target 3.0

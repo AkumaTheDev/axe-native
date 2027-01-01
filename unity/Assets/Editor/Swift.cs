@@ -135,6 +135,21 @@ public static partial class Build
             Greens.Whole = false;
             var light = Take($"91-forest-{shot}-light", 0);
             Debug.Log($"AXE speed: forest {shot}: {full / 1000}k triangles at its finest, {greens.Tris / 1000}k as it is drawn; they differ by {Off(real, light):0.0}, half a point moved by {Off(real, still):0.0}");
+            // and as the phone draws it, 720 lines high, where the lighter ones are used from nearer
+            Color32[] Small(string file, float moved)
+            {
+                eye.transform.Rotate(0, moved * 52f / 720, 0, Space.World);
+                var t = Photo(1600, 720);
+                eye.transform.Rotate(0, -moved * 52f / 720, 0, Space.World);
+                if (file != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, file + ".jpg"), t.EncodeToJPG(95));
+                var c = t.GetPixels32(); UnityEngine.Object.DestroyImmediate(t); return c;
+            }
+            Greens.Lines = .6f;
+            Greens.Whole = true; var all_ = Small($"91-phone-{shot}-whole", 0); var half = Small(null, .5f); int most = greens.Tris, mostShade = greens.Shade;
+            Greens.Whole = false; var few = Small($"91-phone-{shot}-light", 0);
+            Debug.Log($"AXE speed: on the phone, forest {shot}: {most / 1000}k triangles and {mostShade / 1000}k for shadows at its finest, {greens.Tris / 1000}k and {greens.Shade / 1000}k as it is drawn; they differ by {Off(all_, few):0.0}, half a point moved by {Off(all_, half):0.0}");
+            Need(Off(all_, few) < Off(all_, half) * .4f, $"the forest {shot} on the phone can be told from the whole one: {Off(all_, few):0.0} against {Off(all_, half):0.0}");
+            Greens.Lines = 1;
             shot++;
         }
         // and everything else: what stands in the picture as a thing of its own

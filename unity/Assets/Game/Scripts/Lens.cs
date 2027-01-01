@@ -44,7 +44,7 @@ public class Lens : MonoBehaviour
         Size();
     }
 
-    void OnDestroy() { if (whole) whole.Release(); }
+    void OnDestroy() { if (whole) whole.Release(); Greens.Lines = 1; }
 
     void Size()
     {
@@ -52,6 +52,7 @@ public class Lens : MonoBehaviour
         if (whole && whole.width == w && whole.height == h && whole.antiAliasing == Samples) return;
         var was = whole;
         eye.targetTexture = whole = Sheet(w, h);
+        Greens.Lines = Mathf.Clamp(h / 1200f, .5f, 1);
         if (was) { was.Release(); Destroy(was); }
     }
     public static RenderTexture Sheet(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = Samples, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "world" };

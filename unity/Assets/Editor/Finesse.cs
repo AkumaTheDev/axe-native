@@ -4,7 +4,8 @@ using UnityEditor;
 using UnityEngine;
 
 // Lighter versions of what grows, for farther off. Each is photographed beside the real one from nearer and nearer, as large as a phone shows
-// it, and is used only from where the two differ no more than one picture does from itself moved by half a point.
+// it, and is used only from where the two differ hardly more than one picture does from itself moved by half a point. (Exactly so much was
+// needlessly strict: whole forests then differed a tenth of that, Swift.cs, and half the plants had no lighter version at all.)
 public static partial class Build
 {
     // points across a metre that is a metre away: 1200 lines high, a view of 52 degrees
@@ -169,7 +170,7 @@ public static partial class Build
                         var d = Off(real, Take(Away[a], l, turn, 0));
                         most = Mathf.Max(most, d.fine);
                         // (two of 255 steps is less than any eye or screen shows)
-                        worst = Mathf.Max(worst, d.fine / Mathf.Max(still.fine, .01f), d.broad / Mathf.Max(still.broad, 2));
+                        worst = Mathf.Max(worst, d.fine / Mathf.Max(still.fine, .01f) / 1.6f, d.broad / Mathf.Max(still.broad, 2) / 1.25f);
                         if (worst > 1) { same = false; break; }
                     }
                     if (!same) { says += $" (at {Away[a]} m {worst:0.0})"; break; }

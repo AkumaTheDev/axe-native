@@ -4,7 +4,7 @@ Shader "Axe/Blob"
     Properties { _Dark ("Dark", Range(0,1)) = .6 }
     SubShader
     {
-        Tags { "Queue"="Geometry+30" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Tags { "Queue"="AlphaTest+15" "RenderType"="Transparent" "IgnoreProjector"="True" }
         Pass
         {
             Blend Zero SrcColor

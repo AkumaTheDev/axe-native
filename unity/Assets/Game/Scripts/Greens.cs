@@ -24,6 +24,8 @@ public class Greens : MonoBehaviour
         public Mesh plain;
         // how big it is round its foot
         public float round = 1;
+        // how many versions lighter than itself what throws its shadow is
+        public int shade;
     }
     public struct Item { public Matrix4x4 m; public float reach; public short kind; }
 
@@ -34,6 +36,9 @@ public class Greens : MonoBehaviour
     public static System.Func<string, bool> Hides;
     // everything at its finest, however far off (for the checks)
     public static bool Whole;
+    // how many lines high the picture is drawn, of the 1200 the distances were measured for (Lens.cs): in a smaller one the lighter versions
+    // cannot be told from the whole ones from nearer by
+    public static float Lines = 1;
     // two heaps of each: those near enough for their shadow to be seen, and the rest; and those once more for each lighter version
     const int Levels = 4;
     Matrix4x4[][] at;
@@ -42,6 +47,7 @@ public class Greens : MonoBehaviour
     Bounds all;
     public int Drawn { get; private set; }
     public int Tris { get; private set; }
+    public int Shade { get; private set; }
     // the same for each kind by itself, those whose shadow is drawn first (for the checks)
     [System.NonSerialized] public int[] each;
 
@@ -61,7 +67,7 @@ public class Greens : MonoBehaviour
     {
         cam = c;
         all = new Bounds(c.transform.position, Vector3.one * 700);
-        Drawn = Tris = 0;
+        Drawn = Tris = Shade = 0;
         System.Array.Clear(each, 0, each.Length);
     }
 
@@ -78,12 +84,21 @@ public class Greens : MonoBehaviour
         count[heap] = 0;
         if (Hides != null && Hides(kinds[k].name)) return;
         var kind = kinds[k];
+        bool throws = kind.shadow && casts;
         for (int i = 0; i < kind.mesh.Length; i++)
         {
-            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, forceMeshLod = Mathf.Min(level, kind.mesh[i].lodCount - 1), shadowCastingMode = kind.shadow && casts ? ShadowCastingMode.On : ShadowCastingMode.Off };
+            int last = kind.mesh[i].lodCount - 1, fine = Mathf.Min(level, last), plain = Whole ? fine : Mathf.Min(level + kind.shade, last);
+            var p = new RenderParams(kind.mat[i]) { camera = cam, worldBounds = all, receiveShadows = true, forceMeshLod = fine, shadowCastingMode = throws && plain == fine ? ShadowCastingMode.On : ShadowCastingMode.Off };
             Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[heap], n);
+            // its shadow is as fine as a lighter version of it: a point of the shadow's picture is larger than what those leave out
+            if (throws && plain != fine)
+            {
+                p.forceMeshLod = plain; p.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                Graphics.RenderMeshInstanced(p, kind.mesh[i], 0, at[heap], n);
+            }
             int t = Count(kind.mesh[i], level) * n;
             Tris += t; each[heap] += t;
+            if (throws) Shade += Count(kind.mesh[i], plain) * n;
         }
         Drawn += n;
     }
@@ -115,7 +130,7 @@ public class Greens : MonoBehaviour
             {
                 // a larger one keeps its fineness farther off; and no two change at just the same distance
                 float big = it.m.m00 * it.m.m00 + it.m.m10 * it.m.m10 + it.m.m20 * it.m.m20, odd = Mathf.Repeat(it.m.m03 * 7.3f + it.m.m23 * 3.7f, 1) * .3f + 1;
-                while (level < use.from.Length && d > use.from[level] * use.from[level] * big * odd) level++;
+                while (level < use.from.Length && d > use.from[level] * use.from[level] * big * odd * Lines * Lines) level++;
             }
             Put(level * kinds.Length * 2 + (k.shadow && d > throws * throws ? as_ + kinds.Length : as_), it.m);
         }

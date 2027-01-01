@@ -34,7 +34,7 @@ public partial class World
         GeometryUtility.CalculateFrustumPlanes(cam, view);
         bool Sees(Vector3 p, float r) { for (int i = 0; i < 4; i++) if (view[i].GetDistanceToPoint(p) < -r) return false; return true; }
         foreach (var s in squares.Values)
-            if (s.box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, s.box)) { to.DrawMesh(s.mesh, s.body.transform.localToWorldMatrix, mat, 0, 0); Tris += Cells * Cells * 2; }
+            if (s.box.SqrDistance(eye) < Near * Near && GeometryUtility.TestPlanesAABB(view, s.box)) { var m = s.wide ? s.wide : s.mesh; to.DrawMesh(m, s.body.transform.localToWorldMatrix, mat, 0, 0); Tris += (int)m.GetIndexCount(0) / 3; }
         for (int kind = 0; kind < 4; kind++)
         {
             int n = 0;

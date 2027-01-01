@@ -12,7 +12,7 @@ Shader "Axe/Road"
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "Queue"="Geometry" }
+        Tags { "RenderType"="Opaque" "Queue"="AlphaTest+4" }
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
