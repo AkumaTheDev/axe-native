@@ -92,9 +92,9 @@ public partial class Player : MonoBehaviour
     public bool Cuts(Vector3 from, Vector3 way, float far, float thick, float harm, bool blood = true)
     {
         if (!Online.Main) return false;
-        var o = Online.Main.Met(from, way, far, thick, out var at, out _);
+        var o = Online.Main.Met(from, way, far, thick, out var at, out int limb);
         if (o == null) return false;
-        Online.Main.Strike(o, at, way, harm, blood);
+        Online.Main.Strike(o, at, way, harm, blood, limb);
         return true;
     }
 

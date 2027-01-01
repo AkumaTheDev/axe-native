@@ -291,7 +291,7 @@ public class Shots : MonoBehaviour
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float away = to.magnitude, close = 1 - away / Reach;
         player.cam.Shake(.2f * Mathf.Clamp01(1.3f - away / 22));
-        if (by != 0 && close > .1f) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(away, .1f), 150 * close);
+        if (by != 0 && close > .1f) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(away, .1f), 150 * close, true, 0, (to / Mathf.Max(away, .1f) + Vector3.up * .5f) * (Throw * close));
         // only one that goes off close by takes him off his feet
         if (close > .38f) player.Knock((to / Mathf.Max(away, .1f) + Vector3.up * .5f) * (Throw * close));
     }

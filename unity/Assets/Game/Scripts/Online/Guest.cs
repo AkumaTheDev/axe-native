@@ -49,6 +49,17 @@ public class Guest : MonoBehaviour
         spark.GetComponent<MeshFilter>().sharedMesh = Boomerang.Points();
     }
 
+    // hit by the player here: he reels at once, and by the time this is over his own phone has said how he takes it
+    Reeling reeling;
+    float pool = -1;
+    public void Jolt(Vector3 at, Vector3 way, int limb, float harm)
+    {
+        if ((now.has & Told.Has.Down) != 0) return;
+        reeling ??= new Reeling(model);
+        if (reeling.Left <= 0) reeling.Hit(bones[0].position, at, way, limb, harm < 8 ? .25f : .7f, .32f);
+    }
+    public void Dies() { pool = 1.3f; }
+
     // carrier: the car or tiger that he rides on, as it is drawn here in this picture
     // on: the place on it that his hips are told from, when that is not its own middle
     public void Stand(float dt, Transform carrier, Vector3? on_ = null)
@@ -65,6 +76,11 @@ public class Guest : MonoBehaviour
         bones[0].SetPositionAndRotation(mid, turn * t.turn[0]);
         for (int i = 1; i < bones.Length; i++) bones[i].localRotation = t.turn[i];
         for (int k = 0; k < 30; k++) fingers[k].localRotation = Quaternion.Slerp(straight[k], fist[k], t.fingers[k / 15 * Told.Parts + Hands.PartOf(k % 15)]);
+
+        bool down = (t.has & Told.Has.Down) != 0;
+        if (reeling != null && down) reeling.Stop();
+        reeling?.Put(dt, rides || (t.has & Told.Has.Car) != 0, t.item < 2 || t.item > 4);
+        if (pool > 0 && (pool -= dt) <= 0 && down && Blood.Main) Blood.Main.Pool(bones[0].position);
 
         bool on = axe.gameObject.activeSelf;
         if (on != (t.item == 1)) axe.gameObject.SetActive(!on);

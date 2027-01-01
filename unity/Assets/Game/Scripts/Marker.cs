@@ -69,12 +69,12 @@ public class Marker : MonoBehaviour
             foreach (var m in Glass.Panes(muzzle, path.normalized, path.magnitude + .03f)) { to = m.at; path = to - muzzle; pane = true; break; }
         Vector3 dir = path.normalized;
         // another player in its way is what it meets
-        Online.Other met = null; Vector3 there = to; bool skull = false;
+        Online.Other met = null; Vector3 there = to; int limb = 0;
         if (Online.Main && kind != GunSpec.Kind.Paint)
         {
             // (where the crosshair is on him, the shot from the barrel goes there too)
             if (Online.Main.Met(from, way, Vector3.Distance(from, to) + .3f, 0, out var seen, out _) != null) dir = (seen + way * .05f - muzzle).normalized;
-            met = Online.Main.Met(muzzle, dir, path.magnitude + .3f, .02f, out there, out skull);
+            met = Online.Main.Met(muzzle, dir, path.magnitude + .3f, .02f, out there, out limb);
             if (met != null && Glass.Ray(muzzle, dir, Vector3.Distance(muzzle, there) - .05f, out _)) met = null;
             if (met != null) { to = there; path = to - muzzle; lands = kind == GunSpec.Kind.Rocket; hit = new RaycastHit { point = to, normal = -dir }; pane = false; }
             else dir = path.normalized;
@@ -94,7 +94,7 @@ public class Marker : MonoBehaviour
                 shots.Shell(body.arms.Port, body.arms.Side, body.arms.Ahead, body.flight.across);
                 struck |= lands || met != null;
                 // as with everybody else: eighteen a round, less from 35 m on, more to the head
-                if (met != null) Online.Main.Strike(met, there, dir, 18 * Mathf.Lerp(1, .65f, (path.magnitude - 35) / 85) * (skull ? 2.4f : 1));
+                if (met != null) Online.Main.Strike(met, there, dir, 18 * Mathf.Lerp(1, .65f, (path.magnitude - 35) / 85) * Online.Worth(limb), true, limb);
                 break;
             default:
                 shots.Launch(muzzle, to, lands && !pane, hit, body.arms.Tail);
@@ -136,9 +136,9 @@ public class Marker : MonoBehaviour
             f.gone += step;
             flights[i] = f;
             // paint on another player
-            if (!f.theirs && Online.Main && Online.Main.Met(at, f.dir, step, .03f, out var there, out _) is Online.Other o)
+            if (!f.theirs && Online.Main && Online.Main.Met(at, f.dir, step, .03f, out var there, out int limb) is Online.Other o)
             {
-                Online.Main.Strike(o, there, f.dir, 5, false);
+                Online.Main.Strike(o, there, f.dir, 5, false, limb);
                 flights.RemoveAt(i);
                 Landed = true;
                 Pop(there);

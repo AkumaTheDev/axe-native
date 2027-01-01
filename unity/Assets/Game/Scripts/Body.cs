@@ -131,11 +131,41 @@ public class Body : MonoBehaviour
         downTicks = restBase = 0;
     }
 
+    // ---- hit by others (Online/Health.cs)
+    Reeling reeling;
+    int lain;
+    public bool Dead => Down && acts.dead;
+    public float Reels => reeling == null ? 0 : reeling.Left;
+    public Vector3 Middle => Down ? doll.Pelvis.position : Pose_.Hips;
+    // still on his feet
+    public void Reel(Vector3 at, Vector3 dir, int limb, float much) { reeling ??= new Reeling(model); reeling.Hit(Middle, at, dir, limb, much); }
+    // lying: a round throws the limb it goes into, turns it, and shakes the rest of him (Person.Wound)
+    public void Struck(int limb, Vector3 at, Vector3 dir)
+    {
+        if (!Down) return;
+        var p = doll.parts[Online.Limbs[limb]].body;
+        // (told a moment ago: he has moved on since, so it is brought to the limb)
+        at = p.worldCenterOfMass + Vector3.ClampMagnitude(at - p.worldCenterOfMass, .12f);
+        p.linearVelocity += Vector3.ClampMagnitude(dir * (9 / Mathf.Max(p.mass, 1.5f)), 4.2f);
+        p.angularVelocity += Vector3.ClampMagnitude(Vector3.Cross(at - p.worldCenterOfMass, dir) * 60, 9);
+        doll.parts["torso"].body.linearVelocity += dir * .35f;
+    }
+    // it is over: he lies there as dead's do, 240 ticks
+    public const int Lies = 240;
+    public void Dies(bool inHead) { if (!Down) return; acts.dead = true; acts.inHead = inHead; lain = 0; }
+
     // called sixty times a second while down; true when he is back on his feet
     public bool Step(bool wantUp)
     {
         if (!Down) return false;
         if (++downTicks > 1) doll.parts["pelvis"].body.constraints = RigidbodyConstraints.None;
+        if (acts.dead)
+        {
+            if (++lain == 66 && Blood.Main) Blood.Main.Pool(doll.Pelvis.position);
+            restBase = downTicks;
+            if (lain < Lies) { acts.Step(false); return false; }
+            acts.dead = false;
+        }
         bool done = acts.Step(wantUp);
         if (acts.Resting) restBase = downTicks;
         if (!done && downTicks - restBase <= 600) return false;
@@ -174,9 +204,18 @@ public class Body : MonoBehaviour
             else Afoot(dt);
             blend = Mathf.MoveTowards(blend, 0, dt / .35f);
         }
-        else feet.Hide();
+        else { feet.Hide(); reeling?.Stop(); }
         arms.Fist(armed, bare || Carried, Carried ? 0 : moves.Guard, which, spark, spark && boom.Away);
         if (!Down && !Carried) arms.Belt(moves.Turn(Moves.Pelvis), moves.Place(Moves.Pelvis), rigs[which], armed);
+        if (Reels > 0)
+        {
+            // what he holds goes with his hand
+            Transform held = armed ? gun : spark ? (boom.Away ? null : boom.held) : bare || Carried ? null : axe, hand = arms.RightHand;
+            Vector3 there = held ? hand.InverseTransformPoint(held.position) : default;
+            Quaternion turned = held ? Quaternion.Inverse(hand.rotation) * held.rotation : default;
+            reeling.Put(dt, Carried, !armed);
+            if (held) held.SetPositionAndRotation(hand.TransformPoint(there), hand.rotation * turned);
+        }
         if (blend > 0) doll.Write(Down ? 1 : Ik.Smooth(blend));
         if (blend > 0 && armed && Down) gun.SetPositionAndRotation(arms.RightHand.TransformPoint(gunAt), arms.RightHand.rotation * gunTurn);
         // last of all, when his back is where it will be drawn

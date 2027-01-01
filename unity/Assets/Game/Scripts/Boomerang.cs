@@ -205,10 +205,10 @@ public class Boomerang : MonoBehaviour
         Vector3 way = step / far, speed = way * (out_ ? vel.magnitude : Back);
         Glass.Strike(was, was + step + way * Round, 1, speed);
         // another player
-        if (Online.Main && Online.Main.Met(was - way * Round, way, far + 2 * Round, Round, out var there, out _) is Online.Other o && struck.Add(o.g))
+        if (Online.Main && Online.Main.Met(was - way * Round, way, far + 2 * Round, Round, out var there, out int limb) is Online.Other o && struck.Add(o.g))
         {
             Hits++;
-            Online.Main.Strike(o, there, way, 45);
+            Online.Main.Strike(o, there, way, 45, true, limb);
             Strikes(there);
             if (out_) { flying.position = there - way * Round; Home(); return true; }
         }

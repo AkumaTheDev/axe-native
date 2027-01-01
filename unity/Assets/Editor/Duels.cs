@@ -25,7 +25,7 @@ static partial class Build
         Vector3 chest = o.g.Bone(2).position, head = o.g.Head + Vector3.up * .12f, knee = o.g.Bone(7).position, from = chest - Vector3.forward * 9;
         void At(string what, Vector3 to, bool hits, bool top)
         {
-            var met = on.Met(from, (to - from).normalized, 40, 0, out var at, out bool skull);
+            var met = on.Met(from, (to - from).normalized, 40, 0, out var at, out int limb); bool skull = limb == Online.Skull;
             Need(met == o == hits && (!hits || skull == top && Vector3.Distance(at, to) < .5f), $"a shot at {what}: {(met == null ? "misses" : "hits")}{(skull ? " the head" : "")}, {Vector3.Distance(at, to):0.00} m from it");
         }
         At("his chest", chest, true, false); At("his head", head, true, true); At("his knee", knee, true, false);
@@ -74,29 +74,59 @@ static partial class Build
         o.g.Stand(.02f, null);
         var w_ = new Wire(64);
         void Told_(Action<Wire> rest, int kind) { w_.Clear(); w_.Byte(2); w_.Short(9); w_.Byte(kind); rest(w_); var b = new byte[w_.n]; Buffer.BlockCopy(w_.b, 0, b, 0, w_.n); on.Hear(new Line.Said { b = b }); }
-        void Hurts_(int whom, int much) => Told_(w => { w.Short(whom); w.Byte(much); w.Byte(1); w.Near(Vector3.up * .2f); w.Part(0, 1); w.Part(0, 1); w.Part(-1, 1); }, Online.Hurts);
+        void Hurts_(int whom, int much, int limb = 0) => Told_(w => { w.Short(whom); w.Byte(much); w.Byte(1); w.Near(Vector3.up * .2f); w.Part(0, 1); w.Part(0, 1); w.Part(-1, 1); w.Byte(limb); }, Online.Hurts);
         Need(who.Health == Player.Whole, $"he starts with {who.Health}");
         Hurts_(on.Me + 77, 18);
         Need(who.Health == Player.Whole, "what hits another one hurts him");
-        for (int i = 1; i <= 5; i++) { Hurts_(on.Me, 18); Need(Mathf.Abs(who.Health - (100 - 18 * i)) < .01f && !him.Down, $"after {i} rounds he has {who.Health} left"); }
+        // one round: he reels and comes up again
+        Vector3 up_ = Ik.Find(him.model, "head").position;
+        Hurts_(on.Me, 18);
+        Need(Mathf.Abs(who.Health - 82) < .01f && !him.Down && him.Reels > 0, $"after a round he has {who.Health} left, reels {him.Reels:0.00}");
+        float bent = 0;
+        for (int i = 0; i < 60; i++) { him.Pose(Fixed); bent = Mathf.Max(bent, Vector3.Distance(up_, Ik.Find(him.model, "head").position)); if (i == 12) Shot("99-reels", him.transform.position + new Vector3(1.5f, 1.1f, 1.3f), him.transform.position + Vector3.up * .7f, 42, 960, 592); }
+        float back = Vector3.Distance(up_, Ik.Find(him.model, "head").position);
+        Need(bent > .05f && back < .03f, $"hit he bends {bent * 1000:0} mm and comes back to {back * 1000:0} mm");
         foreach (var (gun, name) in new[] { (0, "paint"), (1, "a round"), (2, "a rocket") })
             Told_(w => { w.Byte(gun); w.Byte(1); w.Place(o.g.Bone(19).position); w.Place(him.transform.position + new Vector3(3, 0, 1)); }, Online.Shoots);
         Need(who.shots.Flying == 1, "another one's rocket is not seen");
         for (int i = 0; i < 90; i++) { who.shots.Tick(Fixed); who.marker.Fly(Fixed); }
+        // two more at once: down he goes, alive, and each round throws the limb it hits
+        who.Mend(1.2f); Hurts_(on.Me, 18); Need(!him.Down, "one round after a pause brings him down");
+        Hurts_(on.Me, 18);
+        Need(him.Down && !him.Dead && Mathf.Abs(who.Health - 46) < .01f, $"two rounds at once leave him {(him.Down ? "down" : "up")} with {who.Health}");
+        for (int i = 0; i < 70; i++) { Physics.Simulate(Fixed); him.Step(false); him.Pose(Fixed); }
+        Shot("99-down", him.doll.Pelvis.position + new Vector3(1.5f, 1.2f, 1.3f), him.doll.Pelvis.position, 42, 960, 592);
+        for (int limb = 0; limb < Online.Limbs.Length; limb++)
+        {
+            var part = him.doll.parts[Online.Limbs[limb]].body;
+            Vector3 was = part.linearVelocity;
+            him.Struck(limb, part.worldCenterOfMass + Vector3.up * .05f, Vector3.back);
+            Need((part.linearVelocity - was).magnitude > .3f, $"a round in his {Online.Limbs[limb]} moves it by {(part.linearVelocity - was).magnitude:0.0} m/s");
+            for (int i = 0; i < 20; i++) { Physics.Simulate(Fixed); him.Step(false); him.Pose(Fixed); }
+        }
+        Hurts_(on.Me, 18, 3); Hurts_(on.Me, 18, 1);
+        Need(Mathf.Abs(who.Health - 10) < .01f && !him.Dead, $"lying he has {who.Health} left");
         heard.Clear();
         Hurts_(on.Me, 18);
-        Need(him.Down && who.Health <= 0, $"with {who.Health} left he stays on his feet");
+        Need(him.Down && him.Dead && who.Health <= 0, $"with {who.Health} left he stays on his feet");
         Need(heard.Exists(b => b[1] == Online.Falls && b[2] == 9) && on.News == "Axe 9 took down you", "nobody is told who took him down: " + on.News);
         Hurts_(on.Me, 18);
         bool up = false;
-        for (int i = 0; i < 700 && !up; i++) { Physics.Simulate(Fixed); up = him.Step(i > 60); him.Pose(Fixed); }
+        int lay = 0;
+        for (int i = 0; i < 1200 && !up; i++)
+        {
+            Physics.Simulate(Fixed); up = him.Step(true); him.Pose(Fixed);
+            if (him.Dead) lay++;
+            if (i == 120) Shot("99-dead", him.doll.Pelvis.position + new Vector3(1.6f, 1.5f, 1.4f), him.doll.Pelvis.position, 44, 960, 592);
+        }
+        Need(lay >= Body.Lies - 2, $"dead he lies only {lay / 60f:0.0} s");
         who.Up_();
         Need(up && who.Health == Player.Whole, $"up again he has {who.Health}");
         Hurts_(on.Me, 50);
         Need(who.Health == Player.Whole, "he is hurt again before he can look round");
-        who.Mend(3.1f); Hurts_(on.Me, 50);
-        Need(Mathf.Abs(who.Health - 50) < .01f, $"three seconds later he can still not be hurt: {who.Health}");
-        who.Mend(3); Need(Mathf.Abs(who.Health - 50) < .01f, "he mends at once");
+        who.Mend(3.1f); Hurts_(on.Me, 30);
+        Need(Mathf.Abs(who.Health - 70) < .01f, $"three seconds later he can still not be hurt: {who.Health}");
+        who.Mend(3); Need(Mathf.Abs(who.Health - 70) < .01f, "he mends at once");
         for (int i = 0; i < 80; i++) who.Mend(.1f);
         Need(who.Health == Player.Whole, $"after a quiet while he has only {who.Health}");
         on.also = null;

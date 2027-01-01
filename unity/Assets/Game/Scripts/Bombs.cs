@@ -192,7 +192,7 @@ public class Bombs : MonoBehaviour
         Vector3 to = player.transform.position + Vector3.up * .7f - at;
         float d = to.magnitude, near = 1 - d / Reach;
         player.cam.Shake(.12f * Mathf.Clamp01(1.4f - d / 12));
-        if (near > 0 && by != 0) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(d, .1f), 130 * near);
+        if (near > 0 && by != 0) player.Hurt(by, player.transform.position + Vector3.up * .6f, to / Mathf.Max(d, .1f), 130 * near, true, 0, (to / Mathf.Max(d, .1f) + Vector3.up * .5f) * (Shove * near));
         if (near > 0) player.Knock((to / Mathf.Max(d, .1f) + Vector3.up * .5f) * (Shove * near));
     }
 }
