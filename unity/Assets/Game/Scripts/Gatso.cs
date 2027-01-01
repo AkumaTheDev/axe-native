@@ -78,7 +78,7 @@ public class Gatso : MonoBehaviour
             lamp.transform.SetParent(star, false);
             lamp.type = LightType.Point;
             lamp.color = new Color(.90f, .95f, 1);
-            lamp.range = 34; lamp.intensity = 7;
+            lamp.range = 34; lamp.intensity = 4;
             lamp.shadows = LightShadows.None;
         }
         // before the window of its yellow house

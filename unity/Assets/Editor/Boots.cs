@@ -32,7 +32,8 @@ public static partial class Build
             Stand(from.x, from.z, yaw + turn);
             Atop(40);
             bool on = false; float high = 0; int took = 0;
-            Atop(150, 1, false, i => i == 14 || i == 15, i => { if (!on && !him.flight.Airborne && !him.moves.Holds && Mathf.Abs(Over_()) < .12f) { on = true; took = i; high = him.moves.At.y - rest.y; } if (i == 22 || i == 40) Shot($"60-on-{name}-{i}", By(x + (name == "side" ? .4f : 3.2f), 1.5f, z + (name == "side" ? 3.2f : 0)), By(x * .5f, .7f, z * .6f), 46); });
+            // (up to it, then a tap on the jump and the stick held on towards it)
+            Atop(260, 1, false, i => !on && i % 60 >= 38 && i % 60 < 44, i => { if (!on && !him.flight.Airborne && !him.moves.Holds && Mathf.Abs(Over_()) < .12f) { on = true; took = i; high = him.moves.At.y - rest.y; } if (i == 46 || i == 58 || i == 75) Shot($"60-on-{name}-{i}", By(x + (name == "side" ? .4f : 3.2f), 1.5f, z + (name == "side" ? 3.2f : 0)), By(x * .5f, .7f, z * .6f), 46); });
             Debug.Log($"AXE atop: from the {name} he is on the car {on}, after {took} steps, {high:0.00} over its middle");
             Need(on, $"he does not get on the car from the {name}");
         }
@@ -70,9 +71,10 @@ public static partial class Build
             Atop(30);
             Vector3 stood = car_.frame.InverseTransformPoint(him.moves.At), began = car_.At;
             Shot("62-roof", By(3.2f, 1.9f, 2.2f), By(0, 1.1f, -.2f), 44);
-            for (int i = 0; i < 90; i++) { car_.transform.position += car_.transform.forward * .03f; car_.GetComponent<Rigidbody>().position = car_.transform.position; Physics.SyncTransforms(); Atop(1); }
+            float lifts = 0;
+            for (int i = 0; i < 90; i++) { car_.transform.position += car_.transform.forward * .03f; car_.GetComponent<Rigidbody>().position = car_.transform.position; Physics.SyncTransforms(); Atop(1); lifts = Mathf.Max(lifts, Mathf.Abs(Over_())); }
             Vector3 now = car_.frame.InverseTransformPoint(him.moves.At);
-            Debug.Log($"AXE atop: the car went {Vector3.Distance(began, car_.At):0.00} m with him, he slid {(now - stood).magnitude * Car.Big:0.00} m on it");
+            Debug.Log($"AXE atop: the car went {Vector3.Distance(began, car_.At):0.00} m with him, he slid {(now - stood).magnitude * Car.Big:0.00} m on it, {Over_():0.000} over it at the end, {lifts:0.000} at most, in the air {him.flight.Airborne}");
             Need((now - stood).magnitude < .15f && Mathf.Abs(Over_()) < .08f, "he does not go with the car he stands on");
             car_.Place(home, yaw);
             Roll(60);
@@ -89,7 +91,7 @@ public static partial class Build
             d.all.Add(c);
             return c;
         }
-        void Live_(int steps, Action<int> each = null) { for (int i = 0; i < steps; i++) { Turn(1); car_.Show(Tick); each?.Invoke(i); } }
+        void Live_(int steps, Action<int> each = null) { for (int i = 0; i < steps; i++) { car_.Drive(0, 0, true); car_.Tick(Tick); Turn(1); car_.Show(Tick); each?.Invoke(i); } }
         bool Takes(Vector3 at, float turn, out Delivery.Crate c)
         {
             Stand(at.x, at.z, turn);
@@ -134,12 +136,14 @@ public static partial class Build
             Need(car_.lids.All(l => l.enabled) && !car_.Open(Car.Part.Boot), "the boot does not shut over them");
             var mine = d.all.Where(c => c.home == car_).ToArray();
             var lay = mine.Select(c => car_.frame.InverseTransformPoint(c.t.position)).ToArray();
-            car_.motor.Start(true);
-            Roll(150, 1);
+            Stand(home.x - 4, home.z - 6, 0);
+            car_.Driven = true; car_.motor.Start(true);
+            Roll(200, .8f);
             float slid = mine.Select((c, i) => Vector3.Distance(lay[i], car_.frame.InverseTransformPoint(c.t.position))).DefaultIfEmpty(0).Max();
             Debug.Log($"AXE boot: {mine.Length} boxes, driven {Vector3.Distance(car_.At, home):0} m they moved {slid * 1000:0} mm");
             Need(mine.Length == stowed && slid < .01f, $"the boxes move {slid * 1000:0} mm about in the boot");
-            car_.motor.Start(false);
+            Need(Vector3.Distance(car_.At, home) > 3, "the car did not drive with the boxes");
+            car_.Driven = false; car_.motor.Start(false);
             car_.Place(home, yaw);
             Roll(60);
             Physics.simulationMode = SimulationMode.Script;

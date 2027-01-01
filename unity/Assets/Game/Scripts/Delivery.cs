@@ -45,9 +45,10 @@ public partial class Delivery : MonoBehaviour
     public bool Use()
     {
         if (Held != null) { if (setting <= 0 && M.Laden && Boots(true) == null && !Sets()) M.Release(); return true; }
-        if (!M.Holds && Boots(true) != null) return true;
+        if (M.Holds) return false;
+        // what lies before him first, then what lies in the boot
         var c = Find();
-        return c != null && !M.Holds && Grabs(c);
+        return c != null ? Grabs(c) : Boots(true) != null;
     }
     bool Grabs(Crate c)
     {
@@ -454,7 +455,7 @@ public partial class Delivery : MonoBehaviour
     public string Hint(out Vector3 at)
     {
         at = Vector3.zero;
-        if (!player.Rides && !player.Down && Boots(false) is string boot) { at = player.transform.position + Vector3.up * Over; return boot; }
+        if (Offer == null && !player.Rides && !player.Down && !M.Holds && Boots(false) is string boot) { at = player.transform.position + Vector3.up * Over; return boot; }
         if (Offer != null) { at = player.transform.position + Vector3.up * Over; return "Pick up"; }
         if (Held == null || M.Carrying != Moves.Carry.Hold || Cash > 0 && Away > Near) return null;
         at = player.transform.position + Vector3.up * Over;
