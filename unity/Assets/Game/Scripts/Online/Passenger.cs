@@ -84,7 +84,7 @@ public partial class Player
         // the one whose car it is has gone
         if (!rides || !rides.gameObject.activeSelf) { Spill(); return; }
         Wheel(0, 0, false, dt);
-        Beside(dt);
+        AtWindow(dt);
         if (trip == Trip.Sits && hud.Pressed("triangle")) GetOut();
     }
 

@@ -21,7 +21,7 @@ public partial class Player
     }
     public void Sling() { if (trip == Trip.Sits && place > 0 && flung < 0 && bombs.Ready) slings = true; }
 
-    void Beside(float dt)
+    void AtWindow(float dt)
     {
         if (place == 0) return;
         if (trip == Trip.Sits)
