@@ -61,6 +61,8 @@ public partial class Tarmac
     bool whole;
     // (what the last step was, for the log of slow pictures)
     public string Step = "road";
+    // (for the checks: every step by itself, how long it took and how often rubbish was swept in it)
+    public List<(string what, double ms, int swept)> Diary;
     void Then(GameObject on, string what, Action put) { if (whole) put(); else after.Enqueue((on, what, put)); }
 
     // where everything goes is worked out beside the game (nothing of Unity's may be touched there), and only put up in it, one thing after another
@@ -93,7 +95,11 @@ public partial class Tarmac
             var a = after.Dequeue();
             if (!a.on) continue;
             Step = a.what;
+            if (Diary == null) { a.put(); return true; }
+            var c = System.Diagnostics.Stopwatch.StartNew();
+            int g = GC.CollectionCount(0);
             a.put();
+            Diary.Add((a.what + " " + a.put.Method.Name, c.Elapsed.TotalMilliseconds, GC.CollectionCount(0) - g));
             return true;
         }
         while (rows.Count > 0)
@@ -103,7 +109,10 @@ public partial class Tarmac
             if (!whole && !r.made[r.next].IsCompleted) return false;
             Step = "row";
             // (the two that are seen from afar are small: both at once)
+            var c_ = System.Diagnostics.Stopwatch.StartNew();
+            int g_ = GC.CollectionCount(0);
             do Hand(r, r.next, r.made[r.next].GetAwaiter().GetResult()); while (--r.next > 0 && (whole || r.made[r.next].IsCompleted));
+            Diary?.Add(("row " + r.on.name, c_.Elapsed.TotalMilliseconds, GC.CollectionCount(0) - g_));
             if (r.next < 0) rows.Dequeue();
             return true;
         }

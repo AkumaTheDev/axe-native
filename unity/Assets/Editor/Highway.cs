@@ -127,6 +127,7 @@ public static partial class Build
             tar.Lay(away, true);
             var took = new System.Collections.Generic.Dictionary<string, double>();
             int idle = 0, times = 0;
+            tar.Diary = new System.Collections.Generic.List<(string what, double ms, int swept)>();
             for (; idle < 200 && times < 20000; times++)
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -135,6 +136,9 @@ public static partial class Build
                 if (did) { idle = 0; took[tar.Step] = System.Math.Max(ms, took.TryGetValue(tar.Step, out var t_) ? t_ : 0); } else { idle++; System.Threading.Thread.Sleep(2); }
             }
             string steps = All();
+            foreach (var d in tar.Diary.OrderByDescending(p => p.ms).Take(14)) Debug.Log($"AXE step: {d.ms:0.0} ms, swept {d.swept}: {d.what}");
+            foreach (var d in tar.Diary.GroupBy(p => p.what).OrderByDescending(g => g.Average(p => p.ms)).Take(12)) Debug.Log($"AXE steps of a kind: {d.Average(p => p.ms):0.0} ms on average, {d.Count()} of them, {d.Sum(p => p.swept)} sweeps: {d.Key}");
+            tar.Diary = null;
             Debug.Log($"AXE motorway: laid in {times - idle} steps, the longest: {string.Join(", ", took.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value:0.0} ms"))}");
             Need(steps == once, $"laid step by step there stands something else than all at once: {steps} | {once}");
         }
