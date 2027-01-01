@@ -15,3 +15,7 @@ Models made by others and used in this game, changed (made smaller, cut apart, r
 | Modular Fort 01, Modular Wooden Pier, and the ground, rocks, ferns, grass, bark and sky | [Poly Haven](https://polyhaven.com) | CC0 |
 
 The letters of the street name plates are Transport Heavy, and the traffic lights and road markings follow the Traffic Signs Manual: Crown copyright, used under the Open Government Licence ([v1.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/1/) for the letters, [v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) for the manual).
+
+- The motorway's concrete: `concrete_wall_008`, Poly Haven, CC0.
+- The motorway's signs: the Transport and Motorway alphabets, Crown copyright, Open Government Licence v1.0.
+- The shop's house number: Liberation Sans, SIL Open Font License.
