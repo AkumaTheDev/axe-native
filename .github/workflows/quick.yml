@@ -1,0 +1,52 @@
+name: Build the game quickly
+# Five machines side by side: one makes the app while four share out the checks; the last job releases it if all of them are content.
+on:
+  push:
+    branches: [main, quick]
+    paths: ['unity/**', 'ci/**', '.github/workflows/quick.yml']
+concurrency: { group: 'quick-${{ github.ref }}', cancel-in-progress: false }
+permissions: { contents: write }
+env: { IMAGE: 'unityci/editor:ubuntu-6000.3.31f1-android-4.0.0', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { number: '${{ steps.p.outputs.number }}', shares: '${{ steps.p.outputs.shares }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci }
+      - id: p
+        run: |
+          n=$(gh release list -L 30 --json tagName -q '.[].tagName' | sed -n 's/^build-//p' | sort -n | tail -1); echo "number=$((n + 1))" >> "$GITHUB_OUTPUT"
+          s='["1","2","3","4"]'; [ "$(cut -d' ' -f1 ci/stage)" = app ] && s='["app","1","2","3","4"]'; echo "shares=$s" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_REF" != refs/heads/main ] || gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) building $GITHUB_SHA" > /dev/null
+  share:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { share: '${{ fromJSON(needs.plan.outputs.shares) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Unity
+        run: (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL &) ; docker pull -q $IMAGE
+      - uses: actions/cache/restore@v4
+        with: { path: unity/Library, key: 'lib-6000.3.31-q${{ github.run_number }}', restore-keys: lib-6000.3.31- }
+      - name: Build
+        env:
+          SHARE: ${{ matrix.share }}
+          NUMBER: ${{ needs.plan.outputs.number }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYSTORE_B64: ${{ matrix.share == 'app' && secrets.KEYSTORE_B64 || '' }}
+          UNITY_SESSION: ${{ secrets.UNITY_SESSION }}
+        run: bash ci/share.sh
+      - uses: actions/cache/save@v4
+        if: matrix.share == 'app'
+        with: { path: unity/Library, key: 'lib-6000.3.31-q${{ github.run_number }}' }
+  finish:
+    needs: [plan, share]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci }
+      - env: { NUMBER: '${{ needs.plan.outputs.number }}' }
+        run: bash ci/finish.sh

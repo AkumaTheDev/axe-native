@@ -346,8 +346,11 @@ public static partial class Build
         if (parts.Contains("time")) { Slow(); return; }
         foreach (string p in parts) if (!Parts.ContainsKey(p)) throw new Exception("no part is called " + p);
         var calm = Physics.simulationMode;
+        Debug.Log($"AXE parts: {Parts.Count} in all");
+        string share = Environment.GetEnvironmentVariable("SHARE") ?? "";
         foreach (var part in Parts)
         {
+            if (share != "" && share != ShareOf(part.Key)) continue;
             // an app always has all the checks; the parts named after it also get all their pictures
             if (!app && parts.Length > 0 && !parts.Contains(part.Key)) continue;
             few = app && !parts.Contains(part.Key);
@@ -365,6 +368,9 @@ public static partial class Build
         Debug.Log("AXE " + heaviest);
         Debug.Log($"AXE checked {needs} times, {Directory.GetFiles(shots).Length} pictures");
     }
+
+    // which of the cloud's four machines looks at a part: about as long for each, and the last has whatever is not named here
+    static string ShareOf(string part) => part is "road" or "rush" ? "1" : part is "speed" or "mway" ? "2" : part is "shop" or "eggs" or "tiger" or "car" ? "3" : "4";
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {

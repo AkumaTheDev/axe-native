@@ -30,10 +30,13 @@ public static partial class Build
             MakeScene();
             Shades();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) throw new Exception("no graphics, no check pictures");
-            Look();
+            // (the cloud's machines share the work: one makes the app, the others do the checks. Without SHARE all is done here, one after another)
+            string share = Environment.GetEnvironmentVariable("SHARE") ?? "";
+            if (share != "app") Look();
             // "look ..." in ci/stage: only the checks and their pictures; "app": the app follows if all is right; "app wear": the same, with every picture of that part
             if (File.ReadAllText("../ci/stage").Trim().Split(' ')[0] != "app") { Debug.Log("AXE looked, not building the app yet"); EditorApplication.Exit(3); return; }
             if (wrong.Count > 0) throw new Exception("not released: " + string.Join("; ", wrong));
+            if (share != "" && share != "app") { Debug.Log($"AXE share {share} is done"); EditorApplication.Exit(3); return; }
             App();
         }
         catch (Exception e)
