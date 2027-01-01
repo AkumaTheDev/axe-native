@@ -30,7 +30,8 @@ static partial class Build
             float within = Mathf.Max(.03f, d.OrderBy(x => x).ElementAt(2));
             return Enumerable.Range(0, at.Length).Where(i => d[i] <= within).Select(i => at[i]).OrderByDescending(good).First();
         }
-        Vector3 Top(float z) { var p = Best(q => new Vector2(q.x, q.z - z).magnitude, q => q.y); p.x = 0; return p; }
+        // (the skin has few corners along the back: only those of the back itself, or the nearest one is on the belly)
+        Vector3 Top(float z) { var p = at.Where(q => q.y > seat.y - .2f && Mathf.Abs(q.x) < .15f).OrderBy(q => new Vector2(q.x * .6f, q.z - z).sqrMagnitude).First(); p.x = 0; return p; }
         float z2 = .303f - Tiger.Second;
         var top = Top(z2);
         float low = foot.y - (seat.y - top.y), ahead = foot.z - .303f;
@@ -52,6 +53,8 @@ static partial class Build
         }
         Add("seat2", top, .06f); Add("ahead2", Top(z2 + .16f), .05f); Add("behind2", Top(z2 - .16f), .05f); Add("footL2", Flank(-1), .05f); Add("footR2", Flank(1), .05f);
         Debug.Log($"AXE tiger: the first seat at {seat:0.000}, its foot at {foot:0.000}, stands {big:0.000} times as large");
+        Vector3 fore = Top(z2 + .16f), aft = Top(z2 - .16f);
+        Need(fore.z > top.z + .08f && aft.z < top.z - .08f && Mathf.Abs(fore.y - top.y) < .15f && Mathf.Abs(aft.y - top.y) < .15f, $"the back under the second seat is not found: {fore} {top} {aft}");
         t.moreNames = names.ToArray(); t.more = all.ToArray();
         Need(Mathf.Abs(seat.x) < .03f && foot.x < 0 && Mathf.Abs(top.y - seat.y) < .25f, $"the second seat is not found: {seat} {foot} {top}");
     }
