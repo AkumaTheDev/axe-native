@@ -18,7 +18,7 @@ public class Online : MonoBehaviour
     public Tiger tigerLike;
 
     // what happens once (the second byte of an event)
-    public const int Door = 3;
+    public const int Door = 3, Window = 4, Bomb = 5;
 
     [Serializable] public class Place { public int on; public string kind; public int place; }
     [Serializable] class One { public int id; public string name, look; public Place sits; }
@@ -135,12 +135,20 @@ public class Online : MonoBehaviour
     {
         wire.Read(b, 1, b.Length - 1);
         int who = wire.UShort(), kind = wire.Byte();
-        if (kind == Door)
+        if (kind == Bomb)
+        {
+            Vector3 at = wire.Place(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
+            if (!wire.Broken && others.ContainsKey(who) && (at - player.transform.position).magnitude < 200) player.bombs.Comes(at, vel);
+        }
+        if (kind is Door or Window)
         {
             int of = wire.UShort(), part = wire.Byte(), open = wire.Byte();
             if (wire.Broken || part < 1 || part > 3) return;
             // only who sits by it may open it, and the owner's own car alone is moved: everybody else sees that on his
-            if (of == Me && player.car && others.TryGetValue(who, out var o) && o.sits != null && o.sits.on == Me && o.sits.kind == "car" && (int)Player.DoorOf(o.sits.place) == part) player.car.Move((Car.Part)part, open);
+            if (of == Me && player.car && others.TryGetValue(who, out var o) && o.sits != null && o.sits.on == Me && o.sits.kind == "car" && (int)Player.DoorOf(o.sits.place) == part) 
+            {
+                if (kind == Door) player.car.Move((Car.Part)part, open); else player.car.Window(part, open);
+            }
         }
     }
     readonly Wire one = new Wire(1);

@@ -149,7 +149,9 @@ public partial class Car
         // told to the shaders only when one of them has changed
         bool same = dt > 0;
         for (int i = 0; i < 8; i++) { same &= told[i] == lamp[i]; told[i] = lamp[i]; }
-        if (same) return;
+        if (same && !slid) return;
+        slid = false;
+        block.SetVector(DropId, new Vector4(down[0], down[1], down[2], down[3]));
         block.SetFloatArray(LampId, lamp);
         foreach (var r in shell) if (r) r.SetPropertyBlock(block);
     }

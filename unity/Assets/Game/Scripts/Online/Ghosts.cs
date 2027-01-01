@@ -23,6 +23,7 @@ public partial class Car
     {
         t.on = transform.position; t.onTurn = transform.rotation; t.onSpeed = Going;
         t.steer = Steer / 40; t.revs = motor.Revs; t.gas = Gas; t.brake = Brake; t.wheels = 0; t.lights = 0;
+        for (int i = 0; i < 4; i++) if (Lowered(i)) t.lights |= 1 << i;
         t.open = 0;
         for (int i = 0; i < leaves.Length; i++) if (leaves[i].want > .5f) t.open |= 1 << i;
     }
@@ -47,6 +48,7 @@ public partial class Car
             w.squat += (Mathf.Clamp(to, -Down, Up) - w.squat) * Ik.Ease(.04f, dt);
         }
         for (int i = 0; i < leaves.Length; i++) { if (Time.time - mine[i] < .9f) continue; bool open = (t.open >> i & 1) != 0; if (open != leaves[i].want > .5f) Move((Part)i, open ? 1 : 0); }
+        for (int i = 0; i < 4; i++) if (Time.time - mineDown[i] > .9f) Window(i, t.lights >> i & 1);
     }
 }
 

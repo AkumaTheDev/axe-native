@@ -12,7 +12,7 @@ public class Bombs : MonoBehaviour
     public Material plasma;
     public Mesh ball;
     public ParticleSystem sparks;
-    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck; public float age, left; }
+    class Bomb { public Transform t; public Renderer r; public Light light; public Vector3 vel, local; public Transform on; public bool stuck, theirs; public float age, left; }
     class Wave { public Transform t; public Renderer r; public Light light; public float age; }
     readonly List<Bomb> alive = new List<Bomb>();
     readonly List<Wave> waves = new List<Wave>();
@@ -20,7 +20,11 @@ public class Bombs : MonoBehaviour
     float rest;
     MaterialPropertyBlock block;
 
-    public bool Ready => player.body.moves.ThrowStage != 0 || rest <= 0 && alive.Count < Most;
+    public bool Ready => player.body.moves.ThrowStage != 0 || rest <= 0 && Own < Most;
+    int Own { get { int n = 0; foreach (var b in alive) if (!b.theirs) n++; return n; } }
+    // the last one thrown, for checks
+    public int Flying => alive.Count;
+    public Vector3 Last => alive[alive.Count - 1].t.position;
 
     Transform Ball(string name, out Renderer r, out Light l, float range)
     {
@@ -50,7 +54,7 @@ public class Bombs : MonoBehaviour
         if (on && held == null) { held = new Bomb(); held.t = Ball("Bomb", out held.r, out held.light, 1.6f); }
         if (held == null) return;
         if (!on) { Kill(held.t); held = null; return; }
-        held.t.position = player.body.arms.Palm;
+        held.t.position = player.Flings ? player.body.arms.Hands.Palm(player.place % 2) : player.body.arms.Palm;
         float w = .5f + .5f * Mathf.Sin(Time.time * 3 * 6.2832f), g = Dim + (Bright - Dim) * .5f * w + .25f;
         Glow(held.r, g, 0);
         held.light.intensity = g;
@@ -67,9 +71,31 @@ public class Bombs : MonoBehaviour
         float n = Mathf.Max(1e-3f, w.magnitude);
         Let(w / n * Speed + Vector3.up * (Lift * Mathf.Min(1, n / Far)));
     }
+    // out of a car's window: from outside it, with the speed it has
+    public void Sling(Vector3 at, Vector3 way, Vector3 carry)
+    {
+        Hold(true);
+        held.t.position = at;
+        Let(way * Speed + Vector3.up * Lift + carry);
+    }
+    // somebody else's: it flies here as it does there
+    public void Comes(Vector3 at, Vector3 vel)
+    {
+        var b = new Bomb { vel = vel, theirs = true };
+        b.t = Ball("Bomb", out b.r, out b.light, 1.6f);
+        b.t.position = at;
+        alive.Add(b);
+    }
+    readonly Wire said = new Wire(32);
     void Let(Vector3 vel)
     {
         held.vel = vel;
+        if (Online.Main)
+        {
+            said.Clear(); said.Byte(2); said.Byte(Online.Bomb); said.Place(held.t.position);
+            for (int i = 0; i < 3; i++) said.Part(vel[i], 120);
+            Online.Main.Event(said);
+        }
         alive.Add(held);
         held = null;
         rest = Rest;
@@ -77,7 +103,7 @@ public class Bombs : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!player.Down) Hold(player.body.moves.ThrowStage is 1 or 2);
+        if (!player.Down) Hold(player.body.moves.ThrowStage is 1 or 2 || player.Flings);
         Tick(Time.deltaTime);
     }
 

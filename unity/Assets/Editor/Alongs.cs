@@ -16,6 +16,7 @@ static partial class Build
         if (who.car) who.car.gameObject.SetActive(false);
         bool cat_ = who.tiger.gameObject.activeSelf; who.tiger.gameObject.SetActive(false);
         Weapon(false);
+        var him_bombs = who.bombs;
         var lane = on.player.body.world.lane;
         Vector3 from = new Vector3(lane.x, 0, lane.y), way = (new Vector3(lane.z, 0, lane.w) - from).normalized, at = from + way * 3.2f;
         World.Main.Fill(at, him.moves);
@@ -79,6 +80,45 @@ static partial class Build
             for (int i = 0; i < 30; i++) { Step(); off = Mathf.Max(off, Vector3.Distance(sits, o.car.transform.InverseTransformPoint(him.Pose_.Hips))); }
             t.on -= t.onSpeed * .5f; t.onSpeed = Vector3.zero; Step();
             Need(off < .01f && Vector3.Distance(him.CarryGoing, Vector3.zero) < .01f, $"driving, seat {place} slides {off * 1000:0} mm under him");
+            // the window goes down, and a grenade goes out through it while the car drives
+            int win = (int)part;
+            who.Pane(1);
+            for (int i = 0; i < 70; i++) { Step(); who.Fling(Fixed); }
+            Need(o.car.Down_(win) > .99f && o.car.Lowered(win), $"window {win} does not go down: {o.car.Down_(win):0.00}");
+            See($"97-window{place}-down", side * 3.1f, .95f, z + .1f, side * .3f, .4f, z, 34);
+            int before = him_bombs.Flying;
+            t.onSpeed = o.car.transform.forward * 15;
+            who.aimAt = o.car.transform.TransformPoint(new Vector3(side * 14, .3f, 8));
+            who.Sling();
+            float reach = 9; int let = -1;
+            for (int i = 0; i < 60; i++)
+            {
+                Step(); who.Fling(Fixed);
+                if (who.Flings) reach = Mathf.Min(reach, Vector3.Distance(him.arms.Hands.Palm(place % 2), o.car.frame.TransformPoint(o.car.Opening(win) + new Vector3(side * .1f, .06f, 0))));
+                if (i == 14) See($"97-window{place}-winds", side * 2.6f, 1.0f, z + 1.1f, side * .5f, .55f, z, 40);
+                if (him_bombs.Flying > before && let < 0)
+                {
+                    let = i;
+                    See($"97-window{place}-throws", side * 2.6f, 1.0f, z + 1.1f, side * .5f, .55f, z, 40);
+                    Vector3 local = o.car.frame.InverseTransformPoint(him_bombs.Last);
+                    Need(local.x * side > 1, $"the grenade of seat {place} starts inside the car, at {local}");
+                }
+                if (let >= 0 && i < let + 20) him_bombs.Tick(Fixed);
+            }
+            Need(let >= 0, "no grenade leaves seat " + place);
+            if (let >= 0)
+            {
+                Vector3 local = o.car.frame.InverseTransformPoint(him_bombs.Last);
+                Need(local.x * side > 2.5f, $"the grenade of seat {place} does not get away from the car: {local}");
+            }
+            Need(reach < .16f, $"his hand comes no nearer than {reach * 1000:0} mm to the open window at seat {place}");
+            Debug.Log($"AXE along: seat {place}, window {win} down, grenade after {let * Fixed:0.00} s, hand {reach * 1000:0} mm from the opening");
+            who.aimAt = null;
+            for (int i = 0; i < 400 && him_bombs.Flying > before; i++) him_bombs.Tick(Fixed);
+            t.onSpeed = Vector3.zero;
+            who.Pane(0);
+            for (int i = 0; i < 70; i++) { Step(); who.Fling(Fixed); }
+            Need(o.car.Down_(win) < .01f, $"window {win} does not come up again");
             Need(who.GetOut(), "he cannot get out of seat " + place);
             for (n = 0; n < 60 * 8 && who.trip != Player.Trip.None; n++) Step();
             Need(who.trip == Player.Trip.None && !him.car && who.place == 0, $"he never gets out of seat {place}");

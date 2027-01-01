@@ -240,6 +240,7 @@ public partial class Car : MonoBehaviour
         if (exhaust) exhaust.Show(this, dt);
         Heard_(dt);
         Swing(dt);
+        Windows(dt);
         Light(dt);
     }
     // how the steering wheel is tipped (sit.py measured it), and how far it is turned

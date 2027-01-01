@@ -94,6 +94,10 @@ public partial class Wear
     int sitsAt;
     int Near_ => sitsAt % 2;
     public void Doorside(int place) => sitsAt = place;
+    // his hand by the window throwing out of it: how long already (under 0: not), and where it goes, inside and out (the car's own metres)
+    float flung = -1;
+    Vector3 flingIn, flingOut;
+    public void Flings(float at, Vector3 inside, Vector3 outside) { flung = at; flingIn = inside; flingOut = outside; }
     Vector3 reachAt;
     public void Reaches(Hands hands, float dt)
     {
@@ -142,7 +146,20 @@ public partial class Wear
             // riding along his hands lie on his thighs
             Vector3 leg_ = shin[i].position - thigh[i].position, up = Vector3.ProjectOnPlane(c * Vector3.up, leg_).normalized;
             Vector3 lap = thigh[i].position + leg_ * .62f + up * (.085f * Car.Big);
-            hands.Reach(i, lap - leg_.normalized * .05f, hands.Turned(i, (leg_.normalized - up * .12f).normalized, c * Vector3.right * -s), c * new Vector3(s * .8f, -.5f, -.4f), k);
+            Vector3 wrist = lap - leg_.normalized * .05f, elbow = c * new Vector3(s * .8f, -.5f, -.4f);
+            Quaternion lies = hands.Turned(i, (leg_.normalized - up * .12f).normalized, c * Vector3.right * -s);
+            if (i == Near_ && flung >= 0)
+            {
+                // up beside his head, out through the window, and back the same way
+                float lift = Ik.Smooth(Mathf.Clamp01(flung / .24f)) * (1 - Ik.Smooth(Mathf.Clamp01((flung - .6f) / .3f)));
+                float goes = Ik.Smooth(Mathf.Clamp01((flung - .24f) / .18f)) * (1 - Ik.Smooth(Mathf.Clamp01((flung - .46f) / .18f)));
+                Vector3 to = car.frame.TransformPoint(Vector3.Lerp(flingIn, flingOut, goes));
+                wrist = Vector3.Lerp(wrist, to, lift);
+                Vector3 points = c * Vector3.Lerp(new Vector3(s * .25f, 1, -.2f), new Vector3(s, .25f, .1f), goes).normalized;
+                lies = Quaternion.Slerp(lies, hands.Turned(i, points, c * new Vector3(0, .2f, 1)), lift);
+                elbow = Vector3.Lerp(elbow, c * new Vector3(s * .2f, -.35f, -1), lift);
+            }
+            hands.Reach(i, wrist, lies, elbow, k);
             return;
         }
         // twenty to four, as low as his arms like it; past a twelfth of a turn the wheel slips through the hands

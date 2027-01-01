@@ -132,6 +132,16 @@ public static partial class Build
         Debug.Log($"AXE car: glass of {of.Count} corners, {wide} at the edges of panes made as clear as their middle, {dull} on thin rims");
     }
 
+    // the side windows go down: which of them a corner belongs to (1 to 4), and how high it lies above its door's sill. (The mirrors' small glass is
+    // on the other side of the door's hinge.)
+    static Vector2 Sill(string sub, string name, Vector3 p)
+    {
+        int door = Array.IndexOf(CarLeaves, name);
+        if (sub != "glass" || door < 0 || door > 3 || p.x * (door < 2 ? 1 : -1) < .05f) return Vector2.zero;
+        bool front = name.EndsWith("_f");
+        return new Vector2(door + 1, p.y - (front ? .367f + (-.17f - p.z) * .0464f : .413f + (-.12f - p.z) * .0286f));
+    }
+
     static Car Drivable(Vector3 at, float yaw)
     {
         var b = File.ReadAllBytes(CarAt + "car.bytes");
@@ -169,7 +179,7 @@ public static partial class Build
         foreach (var part in head.parts.GroupBy(p => (p.name, p.lod)))
         {
             var mesh = new Mesh { name = $"car_{part.Key.name}_{part.Key.lod}", indexFormat = IndexFormat.UInt32 };
-            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector4>(); var c = new List<Color32>();
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector4>(); var c = new List<Color32>(); var sill = new List<Vector2>();
             var idx = new List<int[]>(); var use = new List<Material>();
             foreach (var p in part.OrderBy(x => x.sub))
             {
@@ -179,7 +189,7 @@ public static partial class Build
                 {
                     v.Add(new Vector3(F(i, 0), F(i, 1), F(i, 2))); n.Add(new Vector3(F(i, 3), F(i, 4), F(i, 5)));
                     uv.Add(new Vector4(F(i, 6), F(i, 7), F(i, 8), F(i, 9)));
-                    c.Add(new Color(F(i, 10), F(i, 11), 0, 1));
+                    c.Add(new Color(F(i, 10), F(i, 11), 0, 1)); sill.Add(Sill(p.sub, part.Key.name, v[v.Count - 1]));
                 }
                 var t = new int[p.faces * 3];
                 Buffer.BlockCopy(b, o + p.verts * 48, t, 0, t.Length * 4);
@@ -188,6 +198,7 @@ public static partial class Build
                 idx.Add(t); use.Add(CarMat(p.sub));
             }
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetColors(c);
+            if (sill.Any(x => x.x > 0)) mesh.SetUVs(1, sill);
             mesh.subMeshCount = idx.Count;
             for (int i = 0; i < idx.Count; i++) mesh.SetTriangles(idx[i], i);
             mesh.RecalculateTangents(); mesh.RecalculateBounds();
