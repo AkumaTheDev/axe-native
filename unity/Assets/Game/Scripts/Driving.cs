@@ -3,8 +3,27 @@ using UnityEngine;
 // Going up to the car, opening its door, getting in, driving, and getting out again.
 public partial class Player
 {
-    // the one there is in this world, if the game was built with it
+    // those that are his, if the game was built with them: one of each kind, in the order of their kinds
+    public Car[] cars = new Car[0];
+    // the one he has to do with: the nearest of them, until he is in it
     public Car car;
+    // the one he drove last: that is what the others are told of with him
+    Car used_;
+    public Car used { get => used_ ? used_ : cars.Length > 0 && cars[0] ? cars[0] : car; set => used_ = value; }
+    public void Choose()
+    {
+        if (cars.Length < 2 || trip != Trip.None || body.car || rides) return;
+        Car best = null;
+        float near = 1e9f;
+        foreach (var c in cars)
+        {
+            if (!c || !c.gameObject.activeSelf) continue;
+            Vector3 p = c.frame.InverseTransformPoint(transform.position);
+            float far = new Vector2(Mathf.Max(0, Mathf.Abs(p.x) - c.sheet.half.x), Mathf.Max(0, Mathf.Abs(p.z) - c.sheet.half.y)).magnitude + (c == car ? 0 : .25f);
+            if (far < near) { near = far; best = c; }
+        }
+        if (best) car = best;
+    }
     // the one he gets into or sits in, and where: 0 at the wheel, 1 beside it, 2 behind it, 3 behind the one beside it (Passenger.cs)
     Car rides;
     Car ride => rides ? rides : car;
@@ -21,9 +40,12 @@ public partial class Player
     static readonly Vector3 PullsAt_ = new Vector3(-1.19f, 0, -.34f), Clear_ = new Vector3(-1.34f, 0, -.66f), StepsAt_ = new Vector3(-1.32f, 0, -.06f);
     static readonly Vector3 PullsBack = new Vector3(-1.19f, 0, -1.245f), ClearBack = new Vector3(-1.34f, 0, -1.57f), StepsBack = new Vector3(-1.32f, 0, -1.14f);
     static Vector3 Turned_(int place, Vector3 p) => place % 2 == 1 ? new Vector3(-p.x, p.y, p.z) : p;
-    Vector3 PullsAt => Turned_(place, place < 2 ? PullsAt_ : PullsBack);
-    Vector3 Clear => Turned_(place, place < 2 ? Clear_ : ClearBack);
-    Vector3 StepsAt => Turned_(place, place < 2 ? StepsAt_ : StepsBack);
+    Vector3 PullsAt => Pulls(ride, place);
+    static Vector3 Pulls(Car c, int place) => Turned_(place, (place < 2 ? PullsAt_ : PullsBack) + c.sheet.handle);
+    Vector3 Clear => Turned_(place, (place < 2 ? Clear_ : ClearBack) + ride.sheet.handle);
+    Vector3 StepsAt => Turned_(place, (place < 2 ? StepsAt_ : StepsBack) + new Vector3(ride.sheet.steps.x, 0, ride.sheet.steps.z));
+    // where the hint stands over the driver's door
+    static Vector3 Over(Car c) => c.frame.TransformPoint(new Vector3(-.95f, .62f, -.1f) + c.sheet.handle);
     // the right side is the left one in a mirror
     float Facing => place % 2 == 1 ? -62 : 62;
     Car.Part DoorIs => DoorOf(place);
@@ -36,7 +58,7 @@ public partial class Player
         return hit;
     }
 
-    public bool Drivable => ride && trip == Trip.None && seat == Seat.None && !Laden && !body.Down && !body.moves.Holds && !body.flight.Airborne && body.moves.ThrowStage == 0
+    public bool Drivable => ride && (ride == used || !Online.Main || !Online.Main.Shared) && trip == Trip.None && seat == Seat.None && !Laden && !body.Down && !body.moves.Holds && !body.flight.Airborne && body.moves.ThrowStage == 0
         && Mathf.Abs(ride.Speed) < .6f && ride.transform.up.y > .75f && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Reach_ && Free(Beside_(StepsAt), body.moves.At.y, out _);
 
     // another door, the bonnet or the boot, when he stands nearer to that than to the driver's door
@@ -74,12 +96,12 @@ public partial class Player
                 // out of the way of what comes round, his hand on it at first
                 bool near = from.magnitude < l.sweep + .34f;
                 Vector3 back = Vector3.Dot(away, ride.transform.right) * ride.transform.right;
-                if (lid >= 4) back = Vector3.Dot(away, ride.transform.forward) * ride.transform.forward;
+                if (lid >= 4 || l.rear) back = Vector3.Dot(away, ride.transform.forward) * ride.transform.forward;
                 back.y = 0;
                 Vector3 look = grip - m.At;
                 m.Tell(tripAt > .26f && near ? (back.normalized + from.normalized * .7f).normalized * 1.9f : Vector3.zero, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg + 14);
                 body.wear_.grabs = tripAt < .62f ? grip : (Vector3?)null;
-                if (tripAt > .28f && tripAt - dt <= .28f) ride.Move((Car.Part)lid, l.want > .5f ? 0 : 1);
+                if (tripAt > .28f && tripAt - dt <= .28f) { if (l.rear) ride.Back(l.want > .5f ? 0 : 1); else ride.Move((Car.Part)lid, l.want > .5f ? 0 : 1); }
                 if (tripAt > .85f) { body.wear_.grabs = null; Next(Trip.None); }
                 break;
             }
@@ -129,6 +151,7 @@ public partial class Player
         on = 0;
         ground = body.moves.At;
         turned = body.moves.Yaw;
+        if (place == 0) used = ride;
         body.Board(ride, place);
         Next(Trip.In);
     }
@@ -221,7 +244,7 @@ public partial class Player
 
     void Inside()
     {
-        Vector3 at = ride.frame.TransformPoint(Wear.SeatAt(on, place));
+        Vector3 at = ride.frame.TransformPoint(Wear.SeatAt(ride.sheet, on, place));
         float k = Ik.Smooth(on * 4);
         transform.SetPositionAndRotation(Vector3.Lerp(ground, at - Vector3.up * .5f, k), Quaternion.Euler(0, Mathf.LerpAngle(turned, ride.Yaw, k), 0));
     }
@@ -246,10 +269,10 @@ public partial class Player
     {
         at = Vector3.zero;
         if (!ride) return null;
-        if (WheelNear() is Online.Other own) { at = own.car.frame.TransformPoint(new Vector3(-.95f, .62f, -.1f)); return "Drive"; }
+        if (WheelNear() is Online.Other own) { at = Over(taken); return "Drive"; }
         if (WithHint(out at) is string with) return with;
-        if (trip == Trip.Sits && Mathf.Abs(ride.Speed) < .5f && !hud.Held("cross")) { at = ride.At + Vector3.up * 1.75f; return "Get out"; }
-        at = ride.frame.TransformPoint(new Vector3(-.95f, .62f, -.1f));
+        if (trip == Trip.Sits && Mathf.Abs(ride.Speed) < .5f && !hud.Held("cross")) { at = ride.At + Vector3.up * (ride.sheet.half.y > 3 ? 2.9f : 1.75f); return "Get out"; }
+        at = Over(ride);
         int near = Lid();
         if (near > 0) { var l = ride.leaves[near]; at = l.t.TransformPoint(l.outer) + Vector3.up * .12f; return l.want > .5f ? "Shut" : "Open"; }
         return Drivable ? "Drive" : null;

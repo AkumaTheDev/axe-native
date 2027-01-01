@@ -26,8 +26,7 @@ public partial class FollowCam
         if (body.car) mine.Add(Shell.Of(body.car, body.car.frame));
         var t = player.tiger;
         if (t && t != body.mount && t.isActiveAndEnabled && (t.At - pivot).sqrMagnitude < 100) others.Add(Shell.Of(t, t.transform));
-        var c = player.car;
-        if (c && c != body.car && c.isActiveAndEnabled && (c.At - pivot).sqrMagnitude < 144) others.Add(Shell.Of(c, c.frame));
+        foreach (var c in player.cars) if (c && c != body.car && c.isActiveAndEnabled && (c.At - pivot).sqrMagnitude < 144) others.Add(Shell.Of(c, c.frame));
         foreach (var p in Person.all) if (p && p.Ready && p.isActiveAndEnabled && p.skin.enabled && (p.Middle - pivot).sqrMagnitude < 36) others.Add(Shell.Of(p, p.model));
         foreach (var s in mine) s.Add(cubes, Room);
         foreach (var s in others) s.Add(cubes, Room);

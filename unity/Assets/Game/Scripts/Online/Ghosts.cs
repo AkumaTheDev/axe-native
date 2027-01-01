@@ -22,7 +22,7 @@ public partial class Car
     public void Tell(Told t)
     {
         t.on = transform.position; t.onTurn = transform.rotation; t.onSpeed = Going;
-        t.steer = Steer / 40; t.revs = motor.Revs; t.gas = Gas; t.brake = Brake; t.wheels = 0; t.lights = 0;
+        t.steer = Steer / 40; t.revs = motor.Revs; t.gas = Gas; t.brake = Brake; t.wheels = 0; t.lights = sheet.kind << 4;
         for (int i = 0; i < 4; i++) if (Lowered(i)) t.lights |= 1 << i;
         t.open = 0;
         for (int i = 0; i < leaves.Length; i++) if (leaves[i].want > .5f) t.open |= 1 << i;

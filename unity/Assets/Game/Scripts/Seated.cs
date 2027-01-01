@@ -37,6 +37,14 @@ public partial class Wear
     static Quaternion Round_(float d) => Quaternion.AngleAxis(-d, Vector3.up);
     static Quaternion Tip(float d) => Quaternion.AngleAxis(-d, Vector3.forward);
     public static Vector3 SeatAt(float on, int place = 0) { var q = Key(on, place); return new Vector3(q[0], q[2], q[1]); }
+    public static Vector3 SeatAt(Sheet s, float on, int place = 0) => SeatAt(on, place) + Shift(s, on, place);
+    // the way in was found in the Audi: another one's seat lies elsewhere, and he climbs up to it before he slides across
+    static Vector3 Shift(Sheet s, float on, int place)
+    {
+        float u = Ik.Smooth(Mathf.Clamp01(on * 1.7f));
+        Vector3 v = new Vector3(Mathf.Lerp(s.steps.x, s.sits.x, on), Mathf.Lerp(s.steps.y, s.sits.y, u), Mathf.Lerp(s.steps.z, s.sits.z, u));
+        return place % 2 == 1 ? new Vector3(-v.x, v.y, v.z) : v;
+    }
 
     float gazeIn, driveLean;
     readonly float[] held = new float[2];
@@ -64,7 +72,7 @@ public partial class Wear
 
         Quaternion hip = c * Round_(q[3]) * Tip(q[5]) * Ahead(-q[4]);
         hips.rotation = hip * straight[hips];
-        hips.position = car.frame.TransformPoint(new Vector3(q[0], q[2], q[1]));
+        hips.position = car.frame.TransformPoint(new Vector3(q[0], q[2], q[1]) + Shift(car.sheet, on, place));
         Quaternion trunk = hip * Quaternion.AngleAxis(-driveLean, Vector3.forward);
         spine.rotation = trunk * straight[spine]; chest.rotation = trunk * straight[chest]; upper.rotation = trunk * straight[upper];
         Quaternion nape = trunk * Quaternion.AngleAxis(driveLean * .5f, Vector3.forward) * Ahead(-q[6] * .4f) * Tip(q[7] * .4f);
@@ -166,8 +174,8 @@ public partial class Wear
         }
         // twenty to four, as low as his arms like it; past a twelfth of a turn the wheel slips through the hands
         float turn = Mathf.Clamp(car.WheelTurn, -Seated.Most, Seated.Most), a = (s < 0 ? 180 : 0) + s * Seated.High - turn;
-        Vector3 r = car.wheel.parent.rotation * Car.Rim * new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0), n = car.wheel.parent.rotation * Car.Rim * Vector3.forward;
-        Vector3 mid = car.wheel.position + r * (Seated.RimRound * Car.Big), along = Vector3.Cross(n, r) * s;
+        Vector3 r = car.wheel.parent.rotation * car.Rim * new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0), n = car.wheel.parent.rotation * car.Rim * Vector3.forward;
+        Vector3 mid = car.wheel.position + r * (car.sheet.rim * Car.Big), along = Vector3.Cross(n, r) * s;
         hands.Rim(i, mid, r, n, along, k, out float off);
         Short = Mathf.Max(Short, off);
     }
@@ -179,5 +187,5 @@ public static partial class Seated
     // x, ahead, up, turned, leaning, tipped, nod, head tipped; the left thigh up, out, its knee; the right one's
     public const int Wide = 14;
     // how far his eyes turn his head in the car, how far the wheel takes his hands along, how high on it they lie, and the wheel itself
-    public const float Turns = 14, Most = 22, High = -20, RimRound = .172f;
+    public const float Turns = 14, Most = 22, High = -20;
 }

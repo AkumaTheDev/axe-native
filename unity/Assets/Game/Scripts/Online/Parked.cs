@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 // The cars and tigers that stand about. Everybody has one of each, and all of them are seen by all: the one that is used is told of twenty times
@@ -22,7 +23,7 @@ public partial class Online
     }
     const float Beside = 4.4f, BesideCat = 2.4f;
     // would it stand in this car (side by side they may)
-    static bool Within(Car c, Vector3 at) { Vector3 p = Quaternion.Inverse(c.transform.rotation) * (at - c.At); return Mathf.Abs(p.x) < 2.3f && Mathf.Abs(p.z) < 5.8f && Mathf.Abs(p.y) < 2.5f; }
+    static bool Within(Car c, Vector3 at) { Vector3 p = Quaternion.Inverse(c.transform.rotation) * (at - c.At); return Mathf.Abs(p.x) < 2.3f && Mathf.Abs(p.z) < c.sheet.half.y * 2.4f && Mathf.Abs(p.y) < 2.5f; }
     readonly Told still = new Told();
     readonly Wire parks = new Wire(96);
     double parksAt;
@@ -32,12 +33,13 @@ public partial class Online
     {
         if (!In || !Company || now < parksAt) return;
         parksAt = now + 1;
-        if (Parks_(parks)) Event(parks);
+        foreach (var c in player.cars.Length > 0 ? player.cars : new[] { player.car }) if (Parks_(parks, c)) Event(parks);
     }
     // (what he drives or rides is told of with himself)
-    public bool Parks_(Wire w)
+    public bool Parks_(Wire w, Car c)
     {
-        Car c = player.car; Tiger t = player.tiger;
+        // (the tiger with the first of them)
+        Tiger t = !c || c.sheet.kind == 0 ? player.tiger : null;
         bool car = c && c.gameObject.activeSelf && !c.Driven && c.Going.sqrMagnitude < 1, cat = t && t.gameObject.activeSelf && !t.Rider && !t.Airborne;
         w.Clear(); w.Byte(2); w.Byte(Parks); w.Byte((car ? 1 : 0) | (cat ? 2 : 0));
         if (car) { c.Tell(still); w.Place(still.on); w.Turn(still.onTurn); w.Byte(still.open); w.Byte(still.lights); }
@@ -51,27 +53,34 @@ public partial class Online
         if ((has & 1) != 0) { a = wire.Place(); p = wire.Turn(); open = wire.Byte(); lights = wire.Byte(); }
         if ((has & 2) != 0) { b = wire.Place(); q = wire.Turn(); }
         if (wire.Broken || !others.TryGetValue(who, out var o)) return;
-        if ((has & 1) != 0 && !o.parked.Old(a, now)) o.parked.Set(a, p, open, lights);
+        var at_ = o.spots[lights >> 4 & 15];
+        if ((has & 1) != 0 && !at_.Old(a, now)) at_.Set(a, p, open, lights);
         if ((has & 2) != 0) o.lies.Set(b, q);
     }
 
     // ---- showing the others'
     // tells: he tells of it with himself at this moment
-    void Car_(Other o, bool tells, bool rides, float dt, double now, ref int made)
+    void Cars_(Other o, bool tells, bool rides, float dt, double now, ref int made)
     {
-        var s = o.parked;
+        for (int k = 0; k < carsLike.Length; k++) Car_(o, k, tells && k == o.kind, rides, dt, now, ref made);
+    }
+    void Car_(Other o, int kind, bool tells, bool rides, float dt, double now, ref int made)
+    {
+        var s = o.spots[kind];
+        var car = o.cars[kind];
+        var mine = player.cars.Length > kind ? player.cars[kind] : kind == 0 ? player.car : null;
         if (tells && s.Old(o.Now.on, now)) tells = false;
         if (tells) { s.Set(o.Now.on, o.Now.onTurn, o.Now.open, o.Now.lights); s.known = !rides && o.Now.onSpeed.sqrMagnitude < 1; }
         bool on = tells || s.known;
         // never into this phone's own: whoever came later moves his away, and so does he whose own is not used while the other one's is
-        if (on && player.car && player.car.gameObject.activeSelf && Within(player.car, s.at) && !player.car.Driven && !(o.car && o.car.gameObject.activeSelf))
-            on = (Me > o.id || tells) && Aside(player.car);
-        if (on && !o.car && carLike) { if (made++ > 0) on = false; else { o.car = Instantiate(carLike); o.car.name = "Car of " + o.id; o.car.gameObject.SetActive(true); o.car.Ghost(); } }
-        if (!o.car) return;
-        if (o.car.gameObject.activeSelf != on) o.car.gameObject.SetActive(on);
+        if (on && mine && mine.gameObject.activeSelf && Within(mine, s.at) && !mine.Driven && !(car && car.gameObject.activeSelf))
+            on = (Me > o.id || tells) && Aside(mine);
+        if (on && !car) { if (made++ > 0) on = false; else { car = o.cars[kind] = Instantiate(carsLike[kind]); car.name = "Car of " + o.id; car.gameObject.SetActive(true); car.Ghost(); } }
+        if (!car) return;
+        if (car.gameObject.activeSelf != on) car.gameObject.SetActive(on);
         if (!on) return;
-        if (!tells) { Still(s); still.open = s.open; still.lights = s.lights; if (o.car.At == s.at && (s.at - player.transform.position).sqrMagnitude > 3600) return; }
-        o.car.Follow(tells ? o.Now : still, tells && rides, dt);
+        if (!tells) { Still(s); still.open = s.open; still.lights = s.lights; if (car.At == s.at && (s.at - player.transform.position).sqrMagnitude > 3600) return; }
+        car.Follow(tells ? o.Now : still, tells && rides, dt);
     }
     void Cat_(Other o, bool tells, bool rides, float dt, ref int made)
     {
@@ -96,7 +105,7 @@ public partial class Online
     // ---- his own to a free place by the same road: only when nobody has to do with it just now
     bool Aside(Car c)
     {
-        if (!player.Spares(c) || Ridden(Me, "car")) return false;
+        if (!player.Spares(c) || c == player.used && Shared) return false;
         Vector3 from = c.At;
         for (int k = 1; k <= 24; k++)
         {
@@ -134,38 +143,44 @@ public partial class Online
     {
         bool Near_(Vector3 p) => (p - at).sqrMagnitude < far * far;
         if (Near_(player.transform.position)) return false;
-        foreach (var o in others.Values) if (o.parked.known && Near_(o.parked.at) || o.lies.known && Near_(o.lies.at) || o.car && o.car.gameObject.activeSelf && Near_(o.car.At) || o.cat && o.cat.gameObject.activeSelf && Near_(o.cat.At)) return false;
-        return !(player.car && player.car.gameObject.activeSelf && Near_(player.car.At)) && !(player.tiger && player.tiger.gameObject.activeSelf && Near_(player.tiger.At));
+        foreach (var o in others.Values) if (o.spots.Any(s => s.known && Near_(s.at)) || o.lies.known && Near_(o.lies.at) || o.cars.Any(c => c && c.gameObject.activeSelf && Near_(c.At)) || o.cat && o.cat.gameObject.activeSelf && Near_(o.cat.At)) return false;
+        return !player.cars.Any(c => c && c.gameObject.activeSelf && Near_(c.At)) && !(player.tiger && player.tiger.gameObject.activeSelf && Near_(player.tiger.At));
     }
 
     // ---- taking the wheel of somebody else's empty car
-    public bool Empty_(Other o) => o.car && o.car.gameObject.activeSelf && !o.car.Driven && Mathf.Abs(o.car.Speed) < .6f && o.car.transform.up.y > .75f && !Ridden(o.id, "car") && Line.Clock - o.heard < 3 && Line.Clock > o.parked.until;
-    public bool Change(Other o)
+    public bool Empty_(Other o, Car c) => c && c.gameObject.activeSelf && !c.Driven && Mathf.Abs(c.Speed) < .6f && c.transform.up.y > .75f && !(c == o.car && Ridden(o.id, "car")) && Line.Clock - o.heard < 3 && Line.Clock > o.parked.until;
+    // somebody sits in the one he used last
+    public bool Shared => Ridden(Me, "car");
+    // his own of that kind for the other one's
+    public bool Change(Other o, Car his)
     {
-        Car c = player.car;
-        if (!c || !Empty_(o) || Ridden(Me, "car")) return false;
-        Vector3 at = o.car.At, was = c.At; Quaternion turn = o.car.transform.rotation, had = c.transform.rotation;
-        parks.Clear(); parks.Byte(2); parks.Byte(Swaps); parks.Short(o.id); parks.Place(was); parks.Turn(had); parks.Place(at); parks.Turn(turn);
+        int kind = his.sheet.kind;
+        Car c = player.cars.Length > kind ? player.cars[kind] : player.car;
+        if (!c || !Empty_(o, his) || Shared) return false;
+        Vector3 at = his.At, was = c.At; Quaternion turn = his.transform.rotation, had = c.transform.rotation;
+        parks.Clear(); parks.Byte(2); parks.Byte(Swaps); parks.Short(o.id); parks.Place(was); parks.Turn(had); parks.Place(at); parks.Turn(turn); parks.Byte(kind);
         Event(parks);
-        c.Trade(o.car);
-        o.parked.Set(was, had); o.parked.until = Line.Clock + 1.5;
+        c.Trade(his);
+        player.car = c;
+        o.spots[kind].Set(was, had); o.spots[kind].until = Line.Clock + 1.5;
         Physics.SyncTransforms();
         return true;
     }
     void Changed(int who, double now)
     {
         int of = wire.UShort();
-        Vector3 to = wire.Place(); Quaternion toTurn = wire.Turn(); Vector3 at = wire.Place(); Quaternion turn = wire.Turn();
+        Vector3 to = wire.Place(); Quaternion toTurn = wire.Turn(); Vector3 at = wire.Place(); Quaternion turn = wire.Turn(); int kind = wire.Byte() & 15;
         if (wire.Broken || !others.TryGetValue(who, out var o)) return;
         if (of == Me)
         {
             // (he is in it himself, or about to: then it stays his, and the other one is told so by what comes next)
-            if (!player.car || !player.Spares(player.car) || Ridden(Me, "car") || (player.car.At - at).sqrMagnitude > 9) return;
-            player.car.Settle(to, toTurn);
+            var c = player.cars.Length > kind ? player.cars[kind] : player.car;
+            if (!c || !player.Spares(c) || c == player.used && Shared || (c.At - at).sqrMagnitude > 9) return;
+            c.Settle(to, toTurn);
             parksAt = 0;
         }
-        else if (others.TryGetValue(of, out var h)) { h.parked.Set(to, toTurn); h.parked.until = now + 1.5; }
-        o.parked.Set(at, turn); o.parked.until = now + 1.5;
+        else if (others.TryGetValue(of, out var h)) { h.spots[kind].Set(to, toTurn); h.spots[kind].until = now + 1.5; }
+        o.spots[kind].Set(at, turn); o.spots[kind].until = now + 1.5;
         Physics.SyncTransforms();
     }
 }
@@ -173,20 +188,25 @@ public partial class Online
 public partial class Player
 {
     // nobody has to do with his own car or tiger just now
-    public bool Spares(Car c) => !c.Driven && !(body.car == c) && (trip == Trip.None || rides) && !Laden;
+    public bool Spares(Car c) => !c.Driven && !(body.car == c) && (trip == Trip.None || rides || c != car) && !Laden;
     public bool Spares(Tiger t) => !t.Rider && (seat == Seat.None || behind);
 
     // the empty car of somebody else whose wheel is nearer than any other door, his own car's too
+    Car taken;
     Online.Other WheelNear()
     {
+        taken = null;
         if (!Online.Main || !car || !Free_) return null;
         Online.Other best = null;
         float near = Doorway;
         foreach (var o in Online.Main.others.Values)
         {
-            if (!o.car || !Online.Main.Empty_(o)) continue;
-            float far = ToDoor(o.car, 0);
-            if (far < near) { near = far; best = o; }
+            foreach (var c in o.cars)
+            {
+                if (!c || !Online.Main.Empty_(o, c)) continue;
+                float far = ToDoor(c, 0);
+                if (far < near) { near = far; best = o; taken = c; }
+            }
         }
         if (best == null || Drivable && ToDoor(car, 0) < near) return null;
         var with = DoorNear(out int at);
@@ -194,7 +214,7 @@ public partial class Player
     }
     float ToDoor(Car c, int at)
     {
-        Vector3 p = c.frame.TransformPoint(Turned_(at, at < 2 ? PullsAt_ : PullsBack));
+        Vector3 p = c.frame.TransformPoint(Pulls(c, at));
         return Mathf.Abs(p.y - .5f - body.moves.At.y) > 1.2f ? 99 : Vector3.Distance(new Vector3(p.x, body.moves.At.y, p.z), body.moves.At);
     }
     // (for the checks: he lets go of whatever he was about to get into)
@@ -202,7 +222,7 @@ public partial class Player
     bool TakeWheel()
     {
         var o = WheelNear();
-        if (o == null || !Online.Main.Change(o)) return false;
+        if (o == null || !Online.Main.Change(o, taken)) return false;
         Next(Trip.Walks);
         return true;
     }

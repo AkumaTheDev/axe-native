@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -14,7 +15,9 @@ public partial class Online : MonoBehaviour
     public Wardrobe wardrobe;
     // one of each, put away, to be copied (Editor/Crowd.cs)
     public Guest guestLike;
-    public Car carLike;
+    // (one of each kind of car, in the order of their kinds)
+    public Car[] carsLike = new Car[0];
+    public Car carLike => carsLike.Length > 0 ? carsLike[0] : null;
     public Tiger tigerLike;
 
     // what happens once (the second byte of an event)
@@ -25,6 +28,7 @@ public partial class Online : MonoBehaviour
     [Serializable] class Sitting { public int id, on; public string kind; public int place; }
     [Serializable] class Words { public int you, gone, up; public string name; public One[] here; public One come, look; public Sitting sits; public Place sat, full; }
 
+    public const int Kinds = 16;
     public class Other
     {
         public int id;
@@ -32,12 +36,17 @@ public partial class Online : MonoBehaviour
         // his seat as the server has it, and as this phone shows it: what is shown is a moment old, so he keeps it until he is seen to get up
         public Place sits, seat;
         public Guest g;
-        public Car car;
+        // his cars by their kinds as far as they have been seen, and the one he used last
+        public readonly Car[] cars = new Car[Kinds];
+        public int kind;
+        public Car car { get => cars[kind]; set => cars[kind] = value; }
         public Tiger cat;
         public bool dressed;
         public double heard = -99;
         // his car and his tiger where they stand about (Parked.cs)
-        public readonly Stood parked = new Stood(), lies = new Stood();
+        public readonly Stood[] spots = Enumerable.Range(0, Kinds).Select(_ => new Stood()).ToArray();
+        public Stood parked => spots[kind];
+        public readonly Stood lies = new Stood();
         public Told Now => g.now;
         public bool Rides => g && g.Shown && (g.now.has & Told.Has.Rides) != 0;
     }
@@ -66,7 +75,7 @@ public partial class Online : MonoBehaviour
     static void Clear(Other o)
     {
         if (o.g) Destroy(o.g.gameObject);
-        if (o.car) Destroy(o.car.gameObject);
+        foreach (var c in o.cars) if (c) Destroy(c.gameObject);
         if (o.cat) Destroy(o.cat.gameObject);
     }
 
@@ -152,7 +161,7 @@ public partial class Online : MonoBehaviour
         {
             int of = wire.UShort();
             Vector3 at = wire.Near(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
-            Car from = of == Me ? player.car : others.TryGetValue(of, out var h) ? h.car : null;
+            Car from = of == Me ? player.used : others.TryGetValue(of, out var h) ? h.car : null;
             if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going, who, true);
         }
         if (kind is Door or Window)
@@ -160,9 +169,9 @@ public partial class Online : MonoBehaviour
             int of = wire.UShort(), part = wire.Byte(), open = wire.Byte();
             if (wire.Broken || part < 1 || part > 3) return;
             // only who sits by it may open it, and the owner's own car alone is moved: everybody else sees that on his
-            if (of == Me && player.car && others.TryGetValue(who, out var o) && o.sits != null && o.sits.on == Me && o.sits.kind == "car" && (int)Player.DoorOf(o.sits.place) == part) 
+            if (of == Me && player.used && others.TryGetValue(who, out var o) && o.sits != null && o.sits.on == Me && o.sits.kind == "car" && (int)Player.DoorOf(o.sits.place) == part) 
             {
-                if (kind == Door) player.car.Move((Car.Part)part, open); else player.car.Window(part, open);
+                if (kind == Door) player.used.Move((Car.Part)part, open); else player.used.Window(part, open);
             }
         }
     }
@@ -192,11 +201,12 @@ public partial class Online : MonoBehaviour
             bool here = now - o.heard < 6 && o.g.play.Show(now, dt, o.g.play.Gap, o.g.now);
             if (now - o.heard < 2) Company = true;
             // (he is too far off to be heard of: what he left here still stands here)
-            if (!here) { o.g.Hide(); Car_(o, false, false, dt, now, ref made); Cat_(o, false, false, dt, ref made); continue; }
+            if ((o.Now.has & Told.Has.Car) != 0) o.kind = o.Now.lights >> 4 & 15;
+            if (!here) { o.g.Hide(); Cars_(o, false, false, dt, now, ref made); Cat_(o, false, false, dt, ref made); continue; }
             // what he drives or has left standing; only one new thing in a picture, so that nobody's coming is felt
             if (o.sits != null) o.seat = o.sits; else if ((o.Now.has & Told.Has.Rides) == 0) o.seat = null;
             bool rides = (o.Now.has & Told.Has.Rides) != 0 && o.seat == null, car = (o.Now.has & Told.Has.Car) != 0, cat = (o.Now.has & Told.Has.Tiger) != 0;
-            Car_(o, car, rides, dt, now, ref made);
+            Cars_(o, car, rides, dt, now, ref made);
             Cat_(o, cat, rides, dt, ref made);
         }
         foreach (var o in others.Values)
@@ -216,7 +226,7 @@ public partial class Online : MonoBehaviour
         if ((o.Now.has & Told.Has.Rides) == 0) return null;
         if (o.seat == null) return (o.Now.has & Told.Has.Car) != 0 ? o.car ? o.car.transform : null : o.cat ? o.cat.transform : null;
         bool inCar = o.seat.kind == "car";
-        if (o.seat.on == Me) return inCar ? player.car.transform : player.tiger.transform;
+        if (o.seat.on == Me) return inCar ? player.used.transform : player.tiger.transform;
         if (!others.TryGetValue(o.seat.on, out var h)) return null;
         return inCar ? h.car ? h.car.transform : null : h.cat ? h.cat.transform : null;
     }

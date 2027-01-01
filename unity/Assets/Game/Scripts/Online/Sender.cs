@@ -29,8 +29,8 @@ public class Sender : MonoBehaviour
         t.at = (uint)(long)(now * 1000);
         t.health = Mathf.RoundToInt(p.Health);
         Teller.Take(b, p, t);
-        if (b.car && b.car == p.car) his = Told.Has.Car; else if (b.mount && b.mount == p.tiger) his = Told.Has.Tiger;
+        if (b.car && b.car == p.used) his = Told.Has.Car; else if (b.mount && b.mount == p.tiger) his = Told.Has.Tiger;
         t.has |= his;
-        if (his == Told.Has.Car) p.car.Tell(t); else if (his == Told.Has.Tiger) p.tiger.Tell(t);
+        if (his == Told.Has.Car) p.used.Tell(t); else if (his == Told.Has.Tiger) p.tiger.Tell(t);
     }
 }

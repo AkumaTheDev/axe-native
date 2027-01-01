@@ -19,7 +19,7 @@ public partial class FollowCam : MonoBehaviour
     const float RideDistance = 5.7f, RideHeight = 2.05f, RideTime = .6f, Rush = 8;
     // behind the car: further off still, and it swings round behind it by itself when nobody turns it
     const float CarDistance = 7.4f, CarHeight = 1.55f, Patience = 1.1f;
-    float drives, untouched;
+    float drives, untouched, long_ = 2.42f;
     static int Solid => Feet.World & ~(1 << Car.Layer);
     float ride, rush;
     float shake, near = 3.4f, side, ads, kickPitch, round;
@@ -46,6 +46,7 @@ public partial class FollowCam : MonoBehaviour
         side = To(side, armed, ShoulderTime, dt);
         ads = To(ads, armed && aiming, AimTime, dt);
         ride = To(ride, body.Carried, RideTime, dt);
+        if (body.car) long_ = body.car.sheet.half.y;
         drives = To(drives, body.car, RideTime, dt);
         rush += (Mathf.Clamp01((body.CarrySpeed - 5) / (body.car ? 22 : 6)) * (body.car ? 1.5f : 1) - rush) * Ik.Ease(.35f, dt);
     }
@@ -93,7 +94,7 @@ public partial class FollowCam : MonoBehaviour
     void Follow(float dt, bool now)
     {
         Vector3 from = body.Down ? body.doll.Pelvis.position : target.position + Vector3.up * .6f;
-        Vector3 want = (body.Down ? from + Vector3.up * .45f : target.position + Vector3.up * Mathf.Lerp(height, Mathf.Lerp(RideHeight, CarHeight, Ik.Smooth(drives)), Ik.Smooth(ride)));
+        Vector3 want = (body.Down ? from + Vector3.up * .45f : target.position + Vector3.up * Mathf.Lerp(height, Mathf.Lerp(RideHeight, CarHeight + Mathf.Max(0, long_ - 2.42f) * .55f, Ik.Smooth(drives)), Ik.Smooth(ride)));
         focus = now ? want : Vector3.Lerp(focus, want, 1 - Mathf.Exp((body.armed ? -22 : Mathf.Lerp(-12, Mathf.Lerp(-16, -30, drives), ride)) * dt));
         int solid = body.car ? Solid : Feet.World;
         // it trails behind him: a trunk or a corner he has just passed must not come in between
@@ -106,7 +107,7 @@ public partial class FollowCam : MonoBehaviour
             float room = Physics.SphereCast(focus, Ball, right, out var w, Shoulder * s + .06f, solid, QueryTriggerInteraction.Ignore) ? Mathf.Clamp(w.distance - .06f, 0, Shoulder * s) : Shoulder * s;
             pivot += right * room;
         }
-        float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, Mathf.Lerp(RideDistance, CarDistance, Ik.Smooth(drives)), Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
+        float far = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(distance, Mathf.Lerp(RideDistance, CarDistance + Mathf.Max(0, long_ - 2.42f) * 1.6f, Ik.Smooth(drives)), Ik.Smooth(ride)), ShoulderDistance, s), AimDistance, a * s);
         Settle(pivot, far, dt, now);
     }
 }

@@ -57,7 +57,7 @@ public partial class Car : MonoBehaviour
     public void Setup()
     {
         if (tyres != null) return;
-        if (!ghost) Main = this;
+        if (!ghost && sheet.kind == 0) Main = this;
         motor = new Motor(sheet);
         tyres = new Tyre[4];
         for (int i = 0; i < 4; i++)
@@ -72,7 +72,8 @@ public partial class Car : MonoBehaviour
         body.maxAngularVelocity = 12;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        Tables();
+        if (sheet.kind == 0) Tables();
+        Rim = Quaternion.LookRotation(sheet.faces, new Vector3(0, sheet.faces.z, -sheet.faces.y));
         Doors();
         Lamps();
         if (Application.isPlaying) voice.Read();
@@ -249,7 +250,7 @@ public partial class Car : MonoBehaviour
         Light(dt);
     }
     // how the steering wheel is tipped (sit.py measured it), and how far it is turned
-    public static readonly Quaternion Rim = Quaternion.LookRotation(new Vector3(0, -.371f, .929f), new Vector3(0, .929f, .371f));
+    public Quaternion Rim { get; private set; }
     // what the bends and the pedals do to what sits in it (m/s2, in its own directions)
     public Vector3 Pull { get; private set; }
     Vector3 wentAt;

@@ -41,4 +41,28 @@ public class Sheet
     public float upAt = 2350, downAt = 1250, kickAt = 4300;
     // fire in the pipes
     public bool bangs = true;
+    [Header("who sits in it")]
+    // its number: what the others are told of it by (0 to 15)
+    public int kind;
+    public int seats = 4;
+    // how far from where they are in the Audi: the handle of the front door, where he steps beside the seat, and the seat (the left side's)
+    public Vector3 handle, steps, sits;
+    // the steering wheel: which way it faces, and how round it is where he holds it
+    public Vector3 faces = new Vector3(0, -.371f, .929f);
+    public float rim = .172f;
+    // a side window goes down this far, and in towards the middle
+    public Vector2 pane = new Vector2(.1745f, .4f);
+    // brake lights that are the tail lights, burning brighter
+    public bool oneLamp;
+    [Header("its shape")]
+    // half its width and length
+    public Vector2 half = new Vector2(.9f, 2.42f);
+    // its top as he climbs on it: from the middle outwards, from behind forwards (CarTop.cs); none: the Audi's
+    public float[] topOut, top;
+    public float topBack;
+    // the load space behind: its floor, its lip, how high it is, and half its width; two doors that open together
+    public float floor = .24f, lip = -2.24f, roof = .6f, side = .5f;
+    public bool twin, walkIn;
+    // where the boxes in it lie, in the order they are put in
+    public Vector3[] berths;
 }

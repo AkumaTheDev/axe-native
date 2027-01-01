@@ -24,9 +24,9 @@ public partial class Player
         foreach (var o in Online.Main.others.Values)
         {
             if (!o.car || !o.car.gameObject.activeSelf || o.seat != null || Mathf.Abs(o.car.Speed) > .6f || o.car.transform.up.y < .75f) continue;
-            for (int i = 1; i < 4; i++)
+            for (int i = 1; i < o.car.sheet.seats; i++)
             {
-                Vector3 p = o.car.frame.TransformPoint(Turned_(i, i < 2 ? PullsAt_ : PullsBack));
+                Vector3 p = o.car.frame.TransformPoint(Pulls(o.car, i));
                 float far = Vector3.Distance(new Vector3(p.x, body.moves.At.y, p.z), body.moves.At);
                 if (far > near || Mathf.Abs(p.y - .5f - body.moves.At.y) > 1.2f || Online.Main.Taken(o.id, "car", i)) continue;
                 near = far; best = o; at = i;
@@ -38,7 +38,7 @@ public partial class Player
     bool GetInWith()
     {
         var o = DoorNear(out int at);
-        if (o == null || Drivable && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Vector3.Distance(body.moves.At, o.car.frame.TransformPoint(Turned_(at, at < 2 ? PullsAt_ : PullsBack)))) return false;
+        if (o == null || Drivable && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Vector3.Distance(body.moves.At, o.car.frame.TransformPoint(Pulls(o.car, at)))) return false;
         if (wantsOf != null && Time.time - wantsSince < 1.5f) return true;
         wantsOf = o; wantsPlace = at; wantsCat = false; wantsSince = Time.time;
         Online.Main.Ask($"{{\"sit\":{{\"on\":{o.id},\"kind\":\"car\",\"place\":{at}}}}}");

@@ -26,8 +26,8 @@ public class Gatso : MonoBehaviour
 
     void Update()
     {
-        Look(Car.Main);
-        if (Online.Main) foreach (var o in Online.Main.others.Values) Look(o.car);
+        if (Player.Main) foreach (var c in Player.Main.cars) Look(c);
+        if (Online.Main) foreach (var o in Online.Main.others.Values) foreach (var c in o.cars) Look(c);
         Show(Time.deltaTime);
     }
     void OnDisable() { if (lit == this) Dark(); }

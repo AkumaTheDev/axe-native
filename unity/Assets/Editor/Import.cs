@@ -47,7 +47,7 @@ public class Import : AssetPostprocessor
     // the car's pictures: each sheet is a pile of equal squares, so that one material can wear them all
     void Sheet(TextureImporter t)
     {
-        int side = assetPath.EndsWith("car_fine.png") ? 3 : 5;
+        int side = assetPath.EndsWith("van_fine.png") ? 1 : assetPath.EndsWith("car_fine.png") || assetPath.EndsWith("van_wide.png") ? 3 : 5;
         bool bumps = assetPath.EndsWith("car_bump.png");
         t.sRGBTexture = !bumps;
         t.textureShape = TextureImporterShape.Texture2DArray;

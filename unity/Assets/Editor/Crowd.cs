@@ -32,7 +32,7 @@ static partial class Build
 
         var on = new GameObject("Online", typeof(Online)).GetComponent<Online>();
         on.player = pl; on.wardrobe = pl.GetComponent<Wardrobe>(); on.guestLike = g;
-        if (pl.car) { on.carLike = UnityEngine.Object.Instantiate(pl.car); on.carLike.name = "Car to copy"; on.carLike.gameObject.SetActive(false); }
+        on.carsLike = pl.cars.Select(c => { var l = UnityEngine.Object.Instantiate(c); l.name = $"{c.sheet.name} to copy"; l.gameObject.SetActive(false); return l; }).ToArray();
         on.tigerLike = UnityEngine.Object.Instantiate(pl.tiger); on.tigerLike.name = "Tiger to copy"; on.tigerLike.gameObject.SetActive(false);
         Debug.Log($"AXE guest: {p.GetComponentsInChildren<Renderer>(true).Length} pieces");
     }

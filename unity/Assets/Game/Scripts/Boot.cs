@@ -6,9 +6,11 @@ public partial class Delivery
 {
     // in the car's own metres: the boot's floor, where the rows lie (the one behind the seats first), and its lip
     public const int Berths = 9;
-    const float Floor = .24f, Lip = -2.24f, Close = 1.25f, Throws = 3.4f;
+    const float Close = 1.25f, Throws = 3.4f;
     static readonly float[] rows = { -1.45f, -1.72f, -1.99f };
-    public static Vector3 Berth(int k) => new Vector3(new[] { 0f, -.29f, .29f }[k % 3], Floor + Half / Car.Big + .004f, rows[k / 3]);
+    public static Vector3 Berth(int k) => new Vector3(new[] { 0f, -.29f, .29f }[k % 3], .24f + Half / Car.Big + .004f, rows[k / 3]);
+    static int Berths_(Car c) => c.sheet.berths != null && c.sheet.berths.Length > 0 ? c.sheet.berths.Length : Berths;
+    static Vector3 Berth(Car c, int k) => c.sheet.berths != null && c.sheet.berths.Length > 0 ? c.sheet.berths[k] + Vector3.up * (Half / Car.Big + .004f) : Berth(k);
 
     Car Behind(out float off, out Vector3 own)
     {
@@ -16,14 +18,14 @@ public partial class Delivery
         var car = player.car;
         if (!car || !car.gameObject.activeInHierarchy || car.Driven || Mathf.Abs(car.Speed) > .3f || car.frame.up.y < .8f) return null;
         own = car.frame.InverseTransformPoint(M.At);
-        off = (Lip - own.z) * Car.Big;
+        off = (car.sheet.lip - own.z) * Car.Big;
         if (off < .1f || off > Throws || Mathf.Abs(own.x) * Car.Big > .75f + off * .25f) return null;
         // he looks at it
         return Vector3.Dot(Quaternion.Euler(0, M.Yaw, 0) * Vector3.forward, car.frame.forward) > .7f ? car : null;
     }
     int Empty(Car car)
     {
-        for (int k = 0; k < Berths; k++) if (!all.Exists(c => c.home == car && c.berth == k)) return k;
+        for (int k = 0; k < Berths_(car); k++) if (!all.Exists(c => c.home == car && c.berth == k)) return k;
         return -1;
     }
     Crate Last(Car car)
@@ -42,7 +44,7 @@ public partial class Delivery
         {
             if (M.Carrying != Moves.Carry.Hold || setting > 0) return null;
             // his hands are full: it opens by itself
-            if (lid.want < .5f) { if (off > Close + .6f) return null; if (now) car.Move(Car.Part.Boot, 1); return "Open the boot"; }
+            if (lid.want < .5f) { if (off > Close + .6f) return null; if (now) car.Back(1); return car.sheet.twin ? "Open the doors" : "Open the boot"; }
             int k = Empty(car);
             if (k < 0) return null;
             if (now && lid.open > .7f)
@@ -62,13 +64,13 @@ public partial class Delivery
                 c.body.detectCollisions = false;
                 c.body.interpolation = RigidbodyInterpolation.None;
             }
-            return off < Close ? "Put in the boot" : "Throw in the boot";
+            return car.sheet.twin ? off < Close ? "Put in the van" : "Throw in the van" : off < Close ? "Put in the boot" : "Throw in the boot";
         }
         // beside its middle he is at the lid
         if (lid.open < .7f || lid.want < .5f || off > Close || Mathf.Abs(own.x) > .42f || player.Laden) return null;
         var last = Last(car);
         if (last == null || all.Exists(c => c.home && c.comes)) return null;
-        if (now) { last.comes = true; last.flies = 0; last.long_ = .5f; last.from = Berth(last.berth); last.t.SetParent(player.world.transform, true); }
+        if (now) { last.comes = true; last.flies = 0; last.long_ = .5f; last.from = Berth(car, last.berth); last.t.SetParent(player.world.transform, true); }
         return "Take a box out";
     }
 
@@ -83,7 +85,9 @@ public partial class Delivery
             if (c.flies >= 1) continue;
             c.flies = Mathf.Min(1, c.flies + dt / c.long_);
             var f = c.home.frame;
-            Vector3 berth = Berth(c.berth), door = new Vector3(berth.x, berth.y + .035f, Lip - .03f);
+            float Lip = c.home.sheet.lip;
+            Vector3 berth = Berth(c.home, c.berth), door = new Vector3(berth.x * .8f, c.home.sheet.twin ? Mathf.Max(berth.y, .5f) : berth.y + .035f, Lip - .03f);
+            if (!c.home.sheet.twin) door.x = berth.x;
             Quaternion flat = Quaternion.Inverse(c.lie);
             if (c.comes)
             {

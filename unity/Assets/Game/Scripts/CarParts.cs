@@ -17,6 +17,10 @@ public partial class Car
         public Vector3 outer, inner;
         // how far from its hinges its edge goes round (m)
         public float sweep;
+        // one that does not turn but slides: how far, and how far out of its frame first; one at its back end
+        public Vector3 slides;
+        public bool rear;
+        [System.NonSerialized] public Vector3 home;
         [System.NonSerialized] public float open, want, speed;
         [System.NonSerialized] public bool shut = true;
         public float Degrees => open * most;
@@ -38,9 +42,11 @@ public partial class Car
         for (int i = 0; i < leaves.Length; i++) { Vector3 d = leaves[i].t.TransformPoint(leaves[i].outer) - p; d.y *= .4f; if (d.magnitude < far) { far = d.magnitude; best = i; } }
         return best;
     }
+    // the two doors behind, or the one lid
+    public void Back(float to) { Move(Part.Boot, to); if (sheet.twin) Move(Part.BackLeft, to); }
     public void ShutAll() { for (int i = 0; i < leaves.Length; i++) if (!leaves[i].shut) Move((Part)i, 0); }
-    void Doors() { foreach (var l in leaves) { l.open = l.want = l.speed = 0; l.shut = true; } Lids(); }
-    void Lids() { bool shut = leaves[(int)Part.Boot].open < .02f; foreach (var b in lids) if (b.enabled != shut) b.enabled = shut; }
+    void Doors() { foreach (var l in leaves) { l.open = l.want = l.speed = 0; l.shut = true; l.home = l.t.localPosition; } Lids(); }
+    void Lids() { bool shut = leaves[(int)Part.Boot].open < .02f && !(sheet.twin && leaves[(int)Part.BackLeft].open >= .02f); foreach (var b in lids) if (b.enabled != shut) b.enabled = shut; }
 
     // opens or shuts it by itself, as far as this
     public void Move(Part p, float to) { var l = leaves[(int)p]; l.want = Mathf.Clamp01(to); if (l.shut && to > 0) { l.shut = false; Sound(Heard.Catch, l.t.position); } }
@@ -59,7 +65,8 @@ public partial class Car
                 l.open = Mathf.Clamp01(l.open + l.speed * dt);
                 Latch(l);
             }
-            l.t.localRotation = Quaternion.AngleAxis(l.Degrees, l.axis);
+            if (l.slides == Vector3.zero) l.t.localRotation = Quaternion.AngleAxis(l.Degrees, l.axis);
+            else l.t.localPosition = l.home + new Vector3(l.slides.x * Mathf.Clamp01(l.open * 6), 0, l.slides.z * Mathf.Clamp01((l.open - .1f) / .9f));
         }
         Lids();
     }
@@ -132,7 +139,14 @@ public partial class Car
     readonly float[] told = new float[8];
     static readonly int LampId = Shader.PropertyToID("_CarLamp");
     public float Lamp(int i) => lamp[i];
-    void Lamps() { block = new MaterialPropertyBlock(); Light(0); }
+    void Lamps()
+    {
+        block = new MaterialPropertyBlock();
+        // (every kind has its own list of what it is made of)
+        if (sheet.kind != 0) { block.SetVectorArray("_CarLook", look); block.SetVectorArray("_CarWork", work); block.SetFloatArray("_CarPaint", paint); }
+        block.SetVector("_CarPane", sheet.pane);
+        Light(0);
+    }
     void Light(float dt)
     {
         bool on = motor != null && motor.On, open = false;
@@ -143,7 +157,7 @@ public partial class Car
         float blink = Mathf.Repeat(blinks, .74f) < .40f ? 1.3f : 0;
         void To(int i, float v, float fade) => lamp[i] = dt <= 0 ? v : Mathf.MoveTowards(lamp[i], v, dt / fade);
         To(1, on ? 1.25f : open ? .5f : 0, .12f);
-        To(2, on ? .55f : open ? .3f : 0, .12f);
+        To(2, on && sheet.oneLamp && (Brake > .05f || HandOn) ? 1.7f : on ? .55f : open ? .3f : 0, sheet.oneLamp ? .05f : .12f);
         To(3, on && (Brake > .05f || HandOn) ? 1.7f : 0, .05f);
         To(4, turned < 0 ? blink : 0, .06f);
         To(5, turned > 0 ? blink : 0, .06f);

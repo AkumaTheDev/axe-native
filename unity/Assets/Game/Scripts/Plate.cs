@@ -12,6 +12,8 @@ public class Plate : MonoBehaviour
     // the first letter says where: not every one is in use (DVLA's list); I, Q and Z never stand in the first two, I and Q nowhere
     const string Places = "ABCDEFGHKLMNOPRSVWY", Second = "ABCDEFGHJKLMNOPRSTUVWXY", Any = "ABCDEFGHJKLMNOPRSTUVWXYZ";
     public Renderer front, back;
+    // under what name its number is kept: every vehicle has its own
+    public string key = "plate";
     public string Number { get; private set; }
     Texture2D ink;
     static byte[] font;
@@ -37,8 +39,8 @@ public class Plate : MonoBehaviour
 
     void Start()
     {
-        string n = PlayerPrefs.GetString("plate", "");
-        if (!Good(n)) { n = New(System.DateTime.Now, new System.Random()); PlayerPrefs.SetString("plate", n); PlayerPrefs.Save(); }
+        string n = PlayerPrefs.GetString(key, "");
+        if (!Good(n)) { n = New(System.DateTime.Now, new System.Random()); PlayerPrefs.SetString(key, n); PlayerPrefs.Save(); }
         Say(n);
     }
     void OnDestroy() { Gone(ink); }

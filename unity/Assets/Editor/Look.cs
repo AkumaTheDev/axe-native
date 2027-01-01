@@ -356,6 +356,8 @@ public static partial class Build
             few = app && !parts.Contains(part.Key);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             // the parked car stands in the lane that the tiger and he run along: it is there only where it is wanted
+            who.car = who.cars.Length > 0 ? who.cars[0] : who.car;
+            foreach (var c in who.cars.Skip(1)) c.gameObject.SetActive(part.Key is "first" or "van");
             if (who.car) who.car.gameObject.SetActive(part.Key is "first" or "fine" or "button" or "car" or "sit" or "road" or "boot" or "mway");
             // one that breaks off does not keep the others from being looked at; there is no app then either
             try { part.Value(); } catch (Exception e) { Debug.LogException(e); Need(false, $"part {part.Key} broke off: {e.Message}"); Physics.simulationMode = calm; Player.Main = null; }
@@ -363,18 +365,18 @@ public static partial class Build
             UnityEditor.EditorUtility.UnloadUnusedAssetsImmediate();
             Debug.Log($"AXE part {part.Key} took {clock.Elapsed.TotalSeconds:0} s, {held} MB held, {Held()} after tidying");
         }
-        if (who.car) who.car.gameObject.SetActive(true);
+        foreach (var c in who.cars) c.gameObject.SetActive(true);
         Need(worstDrift < 40 && worstLean < 30, "the jetpack moves about on his back");
         Debug.Log("AXE " + heaviest);
         Debug.Log($"AXE checked {needs} times, {Directory.GetFiles(shots).Length} pictures");
     }
 
     // which of the cloud's four machines looks at a part: about as long for each, and the last has whatever is not named here
-    static string ShareOf(string part) => part is "road" or "rush" or "eggs" or "coins" or "ware" ? "1" : part is "speed" or "view" or "store" or "sit" ? "2" : part is "mway" or "shop" or "desk" ? "3" : "4";
+    static string ShareOf(string part) => part is "road" or "rush" or "eggs" or "coins" or "ware" ? "1" : part is "speed" or "view" or "store" or "sit" ? "2" : part is "mway" or "shop" or "desk" or "van" ? "3" : "4";
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
-        ["online"] = Lines, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
+        ["online"] = Lines, ["van"] = Vanned, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
         ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["boot"] = Booted, ["mway"] = Highway, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 

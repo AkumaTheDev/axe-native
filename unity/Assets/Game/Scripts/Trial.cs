@@ -27,7 +27,7 @@ public class Trial : MonoBehaviour
         var soft = sun.shadows;
         Renderer[] Of(IEnumerable<Component> from) => from.Where(c => c).SelectMany(c => c.GetComponentsInChildren<Renderer>()).Where(r => r.enabled).ToArray();
         Renderer[] sites = Of(FindObjectsByType<Site>(FindObjectsSortMode.None)), people = Of(FindObjectsByType<Person>(FindObjectsSortMode.None)), him = Of(new Component[] { player.body }),
-            rides = Of(new Component[] { player.car, player.tiger }), trees = Of(FindObjectsByType<ChopTree>(FindObjectsSortMode.None)),
+            rides = Of(player.cars.Append<Component>(player.tiger)), trees = Of(FindObjectsByType<ChopTree>(FindObjectsSortMode.None)),
             floor = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name == "Ground").ToArray();
         void Show(Renderer[] l, bool on) { foreach (var r in l) if (r) r.enabled = on; }
         int mask = cam.cullingMask, lights = QualitySettings.pixelLightCount;

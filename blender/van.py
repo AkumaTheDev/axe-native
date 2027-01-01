@@ -45,6 +45,9 @@ def part(i):
         if name[i] in MOVES: return name[i]
         i=B[i][1]
     return 'body'
+# the switch a lamp hangs on (Car.shader has the list)
+LAMP={};SWITCH=dict(headlight=1,taillight=2,brakelight=3,indicator_l=4,indicator_r=5,reversinglight=6)
+def switch(i): return next((v for k,v in SWITCH.items() if name[i].startswith(k)),0)
 for k in range(J['n']):
     tex=J['shaders'][z[f'{k}_s'][0]]['tex'];t=(tex or ['none'])[0];t=tex[1] if t=='vehicle_generic_smallspecmap' and tex[1].startswith('23') else t;f=z[f'{k}_f'].astype(int);v=z[f'{k}_pos'][:,:3].astype(float);n=z[f'{k}_nor'][:,:3].astype(float);u=z[f'{k}_uv0'].astype(float);tag=str(z[f'{k}_t'])
     if t.startswith('prop_weed') or t in('none','vehicle_genericmud_car'): gone+=len(f);continue
@@ -70,7 +73,9 @@ for k in range(J['n']):
         if not keep.all(): print('P badge or holder gone',t,(~keep).sum());f=f[keep]
     if tag=='body':
         w=z[f'{k}_bw'];bone=z[f'{k}_ids'][z[f'{k}_bi'][np.arange(len(w)),w.argmax(1)]] if f'{k}_ids' in z.files else np.zeros(len(v),int);own=np.array([part(b) for b in range(len(B))])[bone[f[:,0]]]
-        for p_ in np.unique(own): OUT.append((t,J['shaders'][z[f'{k}_s'][0]]['bucket'],v,n,u,f[own==p_]));PART.append(str(p_))
+        lit=np.array([switch(b) for b in range(len(B))])[bone[f[:,0]]]
+        for p_ in np.unique(own):
+            for g_ in np.unique(lit[own==p_]): OUT.append((t,J['shaders'][z[f'{k}_s'][0]]['bucket'],v,n,u,f[(own==p_)&(lit==g_)]));PART.append(str(p_));LAMP[len(OUT)-1]=int(g_)
         continue
     if tag=='part13': continue        # both are the same wheel
     for h,turn in hubs:
@@ -107,7 +112,7 @@ assert len(PART)==len(OUT)
 T_={}
 for p_,o_ in zip(PART,OUT): T_[p_]=T_.get(p_,0)+len(o_[5])
 print('P parts',T_)
-np.savez(O+'van.npz',n=len(OUT),part=np.array(PART),hinge=json.dumps({k:world(name.index(k)).tolist() for k in MOVES}),**{f'{i}_{k}':x for i,o in enumerate(OUT) for k,x in zip(('t','b','v','n','u','f'),o)});print('P van',sum(len(o[5]) for o in OUT),'triangles')
+np.savez(O+'van.npz',n=len(OUT),part=np.array(PART),lamp=np.array([LAMP.get(i,0) for i in range(len(OUT))]),bones=json.dumps({b[0]:world(i).tolist() for i,b in enumerate(B)}),hinge=json.dumps({k:world(name.index(k)).tolist() for k in MOVES}),**{f'{i}_{k}':x for i,o in enumerate(OUT) for k,x in zip(('t','b','v','n','u','f'),o)});print('P van',sum(len(o[5]) for o in OUT),'triangles')
 # where the plates go: how the bodywork lies there, and how far it bulges
 def lies(x0,x1,z0,z1,front):
     best={}

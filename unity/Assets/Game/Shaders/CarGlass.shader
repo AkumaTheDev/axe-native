@@ -11,6 +11,8 @@ Shader "Axe/CarGlass"
         float4 _CarLook[80];
         // how far each side window is down (driver, behind him, beside him, behind that one), 0 to 1
         float4 _CarDrop;
+        // how far in and down such a window goes
+        float4 _CarPane;
         // pane: how clear its edge is, and how high above the door's sill this spot of a side window is
         struct Input { float4 look; float3 viewDir; float3 worldNormal; float2 pane; };
         void vert (inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.look = _CarLook[(int)(v.texcoord.z + .5)]; 
@@ -20,8 +22,8 @@ Shader "Axe/CarGlass"
             {
                 // it slides into the door along its own slant
                 float d = _CarDrop[w - 1];
-                v.vertex.xyz += float3(w <= 2 ? -.1745 : .1745, -.4, 0) * d;
-                o.pane.y = v.texcoord1.y + .01 * (1 - d) - .4 * d;
+                v.vertex.xyz += float3(w <= 2 ? -_CarPane.x : _CarPane.x, -_CarPane.y, 0) * d;
+                o.pane.y = v.texcoord1.y + .01 * (1 - d) - _CarPane.y * d;
             }
         }
         void surf (Input i, inout SurfaceOutputStandard o)

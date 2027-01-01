@@ -105,7 +105,7 @@ static partial class Build
         // and the other way round: somebody takes his, which stands empty; while he sits in it nobody can
         void Takes(Vector3 his, Vector3 that)
         {
-            var e = new Wire(96); e.Byte(2); e.Byte(Online.Swaps); e.Short(5); e.Place(his); e.Turn(exactTurn); e.Place(that); e.Turn(exactTurn);
+            var e = new Wire(96); e.Byte(2); e.Byte(Online.Swaps); e.Short(5); e.Place(his); e.Turn(exactTurn); e.Place(that); e.Turn(exactTurn); e.Byte(0);
             Event_(3, e);
         }
         Vector3 before = who.car.At, his = o.car.At;

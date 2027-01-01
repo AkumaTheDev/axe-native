@@ -22,5 +22,5 @@ public partial class Car
         }
     }
     // the middle of a window in the car's own metres, and the way out through it
-    public Vector3 Opening(int i) => leaves[i].t.localPosition + new Vector3(i < 2 ? .17f : -.17f, .57f, i % 2 == 0 ? -.6f : -.45f);
+    public Vector3 Opening(int i) => leaves[i].t.localPosition + new Vector3(i < 2 ? .17f : -.17f, sheet.pane.y + .17f, i % 2 == 0 ? -.6f : -.45f);
 }

@@ -11,9 +11,8 @@ public class CarVoice : MonoBehaviour
     public Take[] takes { get; private set; }
     public float[][] pops { get; private set; }
     int[] popRate;
-    static Take[] allTakes;
-    static float[][] allPops;
-    static int[] allRates;
+    // those of each kind are read once
+    static readonly System.Collections.Generic.Dictionary<TextAsset, (Take[] takes, float[][] pops, int[] rates)> known = new System.Collections.Generic.Dictionary<TextAsset, (Take[], float[][], int[])>();
     // set by the game, read by the sound's own thread
     volatile float revs, gas, loud, inside;
     volatile int popWant = -1;
@@ -33,8 +32,7 @@ public class CarVoice : MonoBehaviour
     public void Read()
     {
         if (takes != null) return;
-        // every car has the same engine
-        if (allTakes != null) { pops = allPops; popRate = allRates; takes = allTakes; return; }
+        if (known.TryGetValue(file, out var had)) { pops = had.pops; popRate = had.rates; takes = had.takes; return; }
         var b = file.bytes;
         int p = 4, n = BitConverter.ToInt32(b, 4), k = BitConverter.ToInt32(b, 8);
         p = 12;
@@ -52,8 +50,8 @@ public class CarVoice : MonoBehaviour
         }
         pops = new float[k][]; popRate = new int[k];
         for (int i = 0; i < k; i++) { popRate[i] = Int(); int c = Int(); pops[i] = Wave(c); }
-        allPops = pops; allRates = popRate;
-        takes = allTakes = all;
+        known[file] = (all, pops, popRate);
+        takes = all;
     }
 
     // revs: turns a minute; gas 0..1; loud 0..1 by how far off one is; inside: 1 when heard from the driver's seat
