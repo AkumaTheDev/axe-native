@@ -69,11 +69,35 @@ public static partial class Build
                 {
                     string n = greens.kinds[k % greens.kinds.Length].name;
                     kinds.TryGetValue(n, out var t);
-                    kinds[n] = (t.lit + greens.each[k], t.cast + (k < greens.kinds.Length && greens.kinds[k].shadow ? greens.each[k] : 0));
+                    kinds[n] = (t.lit + greens.each[k], t.cast + (k / greens.kinds.Length % 2 == 0 && greens.kinds[k % greens.kinds.Length].shadow ? greens.each[k] : 0));
                 }
             }
         }
         Debug.Log($"AXE speed: thousands of triangles in a picture, and those that throw a shadow: {string.Join(", ", kinds.OrderByDescending(k => k.Value.lit).Select(k => $"{k.Key} {k.Value.lit / views / 1000f:0.0}/{k.Value.cast / views / 1000f:0.0}"))}; all {kinds.Values.Sum(k => k.lit) / views / 1000} / {kinds.Values.Sum(k => k.cast) / views / 1000}");
+        // the forest as it is drawn beside itself with everything at its finest: to look at, and how much they differ
+        int shot = 0;
+        foreach (var p in new[] { home, On(80) + Vector3.right * 12, On(120) + Vector3.right * 14, On(200) + Vector3.left * 20 })
+        {
+            World.Main.Fill(p, him.moves);
+            eye.fieldOfView = 52;
+            eye.transform.position = new Vector3(p.x, Land.H(p.x, p.z) + 1.7f, p.z);
+            eye.transform.rotation = Quaternion.Euler(9, 40 + shot * 90, 0);
+            Color32[] Take(string file, float moved)
+            {
+                eye.transform.Rotate(0, moved * 52f / 1080, 0, Space.World);
+                var t = Photo(1920, 1080);
+                eye.transform.Rotate(0, -moved * 52f / 1080, 0, Space.World);
+                if (file != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, file + ".jpg"), t.EncodeToJPG(95));
+                var c = t.GetPixels32(); UnityEngine.Object.DestroyImmediate(t); return c;
+            }
+            float Off(Color32[] a, Color32[] b) { double s = 0; for (int i = 0; i < a.Length; i++) { int d = a[i].g - b[i].g, e = a[i].r - b[i].r; s += d * d + e * e; } return Mathf.Sqrt((float)(s / a.Length)); }
+            Greens.Whole = true;
+            var real = Take($"91-forest-{shot}-whole", 0); var still = Take(null, .5f); int full = greens.Tris;
+            Greens.Whole = false;
+            var light = Take($"91-forest-{shot}-light", 0);
+            Debug.Log($"AXE speed: forest {shot}: {full / 1000}k triangles at its finest, {greens.Tris / 1000}k as it is drawn; they differ by {Off(real, light):0.0}, half a point moved by {Off(real, still):0.0}");
+            shot++;
+        }
         // and everything else: what stands in the picture as a thing of its own
         var things = new Dictionary<string, (long lit, long cast, int pieces)>();
         foreach (var p in new[] { home, On(80), On(120) + Vector3.right * 14, On(200) + Vector3.left * 20 })

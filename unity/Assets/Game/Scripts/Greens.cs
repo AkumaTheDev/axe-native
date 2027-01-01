@@ -32,6 +32,8 @@ public class Greens : MonoBehaviour
     const int Most = 480;
     // left out for a moment (Trial.cs)
     public static System.Func<string, bool> Hides;
+    // everything at its finest, however far off (for the checks)
+    public static bool Whole;
     // two heaps of each: those near enough for their shadow to be seen, and the rest; and those once more for each lighter version
     const int Levels = 4;
     Matrix4x4[][] at;
@@ -109,7 +111,7 @@ public class Greens : MonoBehaviour
             float throws = k.throws + k.round;
             var use = kinds[as_];
             int level = 0;
-            if (use.from.Length > 0)
+            if (use.from.Length > 0 && !Whole)
             {
                 // a larger one keeps its fineness farther off; and no two change at just the same distance
                 float big = it.m.m00 * it.m.m00 + it.m.m10 * it.m.m10 + it.m.m20 * it.m.m20, odd = Mathf.Repeat(it.m.m03 * 7.3f + it.m.m23 * 3.7f, 1) * .3f + 1;
