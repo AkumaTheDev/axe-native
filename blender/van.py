@@ -19,8 +19,10 @@ while left.any():
     left&=~m;y,x=np.where(m&s);boxes.append((x.min()*q,y.min()*q,(x.max()+1)*q,(y.max()+1)*q))
 print('P old names at',boxes)
 a[...,:3]=paper;mh,mw=WORD.shape
+# which of them is on the back doors: there it may not run over the hinges
+rear=np.median(np.vstack([z[f'{k}_uv0'][(z[f'{k}_nor'][:,1]<-.9)&(np.abs(z[f'{k}_pos'][:,0])<.6)&(z[f'{k}_pos'][:,2]>.6)&(z[f'{k}_pos'][:,2]<1.2)] for k in range(5,12)]),0)*(W,H);rear=min(boxes,key=lambda b:math.hypot((b[0]+b[2])/2-rear[0],(b[1]+b[3])/2-rear[1]));print('P on the back',rear)
 for x0,y0,x1,y1 in boxes:
-    w=(x1-x0)*1.16;h=w*mh/mw;cx,cy=(x0+x1)/2,(y0+y1)/2;X0,Y0,X1,Y1=int(cx-w/2)-4,int(cy-h/2)-4,int(cx+w/2)+4,int(cy+h/2)+4;t=a[Y0:Y1,X0:X1];paint(t,place(t.shape,WORD,4,4,X1-X0-4,Y1-Y0-4),(1,1,1))
+    w=(x1-x0)*(.96 if (x0,y0,x1,y1)==rear else 1.16);h=w*mh/mw;cx,cy=(x0+x1)/2,(y0+y1)/2;X0,Y0,X1,Y1=int(cx-w/2)-4,int(cy-h/2)-4,int(cx+w/2)+4,int(cy+h/2)+4;t=a[Y0:Y1,X0:X1];paint(t,place(t.shape,WORD,4,4,X1-X0-4,Y1-Y0-4),(1,1,1))
 save(O+'sign.png',a)
 # ---- the pieces
 def pieces(f,v):
@@ -46,6 +48,19 @@ for k in range(J['n']):
                 b=v[f[p==i]].reshape(-1,3);lo,hi=b.min(0),b.max(0)
                 if lo[0]>-.115 and hi[0]<.125 and lo[1]>3.15 and hi[2]<.137 and lo[2]>-.0625: keep&=p!=i;print('P leaf gone',k,(p==i).sum())
         f=f[keep]
+    if tag=='body':
+        # the American plates with all that held them, black blocks in front and behind: British ones lie on the paint itself (Plate.cs)
+        c=v[f].mean(1);p=pieces(f,v);keep=np.ones(len(f),bool)
+        near=((abs(c[:,0])<.2)&(c[:,1]>3.19)&(c[:,2]<-.34))|((c[:,0]>-.62)&(c[:,0]<-.26)&(c[:,1]<-3.77)&(c[:,2]>-.27)&(c[:,2]<-.08))
+        for i in np.unique(p[near]):
+            b=v[f[p==i]].reshape(-1,3);lo,hi=b.min(0),b.max(0)
+            if lo[1]>3.19 and lo[0]>-.16 and hi[0]<.16 and hi[2]<-.34 or hi[1]<-3.77 and lo[0]>-.615 and hi[0]<-.265 and lo[2]>-.265 and hi[2]<-.085: keep&=p!=i
+        # nor the maker's star and the two names of the model
+        if t=='rgbab6b6b6ff_dark':
+            for i in np.unique(p):
+                b=v[f[p==i]].reshape(-1,3);lo,hi=b.min(0),b.max(0)
+                if hi[1]<-3.79 and lo[2]>.15 and hi[2]<.46 and (hi[2]<.20 or lo[0]>-.08 and hi[0]<.08): keep&=p!=i
+        if not keep.all(): print('P badge or holder gone',t,(~keep).sum());f=f[keep]
     if tag=='body': OUT.append((t,J['shaders'][z[f'{k}_s'][0]]['bucket'],v,n,u,f));continue
     if tag=='part13': continue        # both are the same wheel
     for h,turn in hubs:
@@ -76,7 +91,33 @@ sp.use_cyclic_u=True;c.extrude=.016;c.bevel_depth=.0035;c.bevel_resolution=2;o=b
 # (it lies in the flat; stood up it looks forward, and is read from in front; the ring's middle is at .0375 and leans back a little)
 me.calc_loop_triangles();V=np.array([v.co for v in me.vertices]);F=np.array([t.vertices for t in me.loop_triangles]);Y=.0375;V=np.stack([-V[:,0],3.222+V[:,2]-V[:,1]*.10,Y+V[:,1]],1);co=V[F].reshape(-1,3)
 N=np.array([me.loops[i].normal if hasattr(me.loops[i],'normal') else (0,0,1) for t in me.loop_triangles for i in t.loops]);N=np.stack([-N[:,0],N[:,2],N[:,1]],1);OUT.append(('cookiesblue',0,co,N,np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)));print('P Z',len(F),'triangles')
+# and once more on the back, on the disc where the star was
+Vb=np.array([v.co for v in me.vertices]);Vb=np.stack([Vb[:,0]*.68,-3.843-Vb[:,2]*.5,.386+Vb[:,1]*.68],1);co=Vb[F].reshape(-1,3);Nb=np.array([me.loops[i].normal for t in me.loop_triangles for i in t.loops]);OUT.append(('cookiesblue',0,co,np.stack([Nb[:,0],-Nb[:,2],Nb[:,1]],1),np.full((len(co),2),.5),np.arange(len(co)).reshape(-1,3)))
 np.savez(O+'van.npz',n=len(OUT),**{f'{i}_{k}':x for i,o in enumerate(OUT) for k,x in zip(('t','b','v','n','u','f'),o)});print('P van',sum(len(o[5]) for o in OUT),'triangles')
+# where the plates go: how the bodywork lies there, and how far it bulges
+def lies(x0,x1,z0,z1,front):
+    best={}
+    for t_,b_,v,n,u,f in OUT:
+        if b_ or t_.startswith('wheel'): continue
+        c=v[f];lo,hi=c.min(1),c.max(1);s=(hi[:,0]>x0)&(lo[:,0]<x1)&(hi[:,2]>z0)&(lo[:,2]<z1)&((lo[:,1]>2.8) if front else (hi[:,1]<-3.4))
+        for a_ in c[s]:
+            d=np.cross(a_[1]-a_[0],a_[2]-a_[0])
+            if abs(d[1])<1e-12: continue
+            for gx in np.linspace(x0,x1,9):
+                for gz in np.linspace(z0,z1,5):
+                    e0,e1,g=a_[1][[0,2]]-a_[0][[0,2]],a_[2][[0,2]]-a_[0][[0,2]],np.array([gx,gz])-a_[0][[0,2]];q=e0[0]*e1[1]-e0[1]*e1[0]
+                    if abs(q)<1e-12: continue
+                    i,j=(g[0]*e1[1]-g[1]*e1[0])/q,(e0[0]*g[1]-e0[1]*g[0])/q
+                    if i<-1e-6 or j<-1e-6 or i+j>1+1e-6: continue
+                    y=a_[0][1]+i*(a_[1][1]-a_[0][1])+j*(a_[2][1]-a_[0][1]);k=(round(gx,3),round(gz,3))
+                    if k not in best or (y>best[k] if front else y<best[k]): best[k]=y
+    return best
+PLATES={}
+for nm,w in (('front',(-.26,.26,-.48,-.369,True)),('back',(-.697,-.177,-.23,-.119,False))):
+    q=lies(*w);print('P',nm,'plate over',len(q),'of 45 spots');zs=sorted({k[1] for k in q});xs=sorted({k[0] for k in q})
+    # flat against what stands out furthest of it
+    P_=np.array([(k[0],y,k[1]) for k,y in q.items()]);s=1 if nm=='front' else -1;k_=np.polyfit(P_[:,2],P_[:,1],1)[0];k_=max(-.35,min(.35,k_));zc=(w[2]+w[3])/2;side=0 if nm=='front' else -.049;y=(s*(P_[:,1]-k_*(P_[:,2]-zc)-side*(P_[:,0]-(w[0]+w[1])/2))).max()*s+s*.003;PLATES[nm]=(((w[0]+w[1])/2,y,zc),-math.atan(k_));print('P plate',nm,np.round(PLATES[nm][0],4),'leans',round(math.degrees(PLATES[nm][1]),1))
+    for z_ in zs[::-1]: print('P  ',z_,[round(float(q.get((x,z_),9)),3) for x in xs])
 if A[0]=='-': sys.exit()
 # ---- to look at
 M={}
@@ -90,6 +131,10 @@ def look(t,b):
     return m
 for t,b,v,n,u,f in OUT:
     me=bpy.data.meshes.new('m');me.from_pydata(v.tolist(),[],f.tolist());me.uv_layers.new().data.foreach_set('uv',np.column_stack([u[f.ravel()][:,0],1-u[f.ravel()][:,1]]).astype(np.float32).ravel());me.materials.append(look(t,b));me.normals_split_custom_set([tuple(x) for x in n[f.ravel()]]);o=bpy.data.objects.new('m',me);sc.collection.objects.link(o)
+def plate(mid,lean,front):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=mid);o=bpy.context.object;o.scale=(.52,.004,.111);o.rotation_euler=(lean,0,0 if front else -.049);m=bpy.data.materials.new('p');m.use_nodes=True;m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.85,.86,.84,1) if front else (1,.55,0,1);o.data.materials.append(m)
+    c=bpy.data.curves.new('t','FONT');c.body='AB76 CDE';c.size=.105;c.align_x='CENTER';c.align_y='CENTER';x=bpy.data.objects.new('t',c);x.location=(mid[0],mid[1]+(.0025 if front else -.0025),mid[2]);x.rotation_euler=(math.pi/2+lean,0,math.pi if front else -.049);m=bpy.data.materials.new('k');m.diffuse_color=(0,0,0,1);m.use_nodes=True;m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.01,.01,.01,1);c.materials.append(m);sc.collection.objects.link(x)
+if len(PLATES)==2: plate(*PLATES['front'],True);plate(*PLATES['back'],False)
 w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.70,.80,.9,1);w.node_tree.nodes['Background'].inputs[1].default_value=.8
 bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,-.84));turn,up=float(A[1]),float(A[2]);far=float(A[3]) if len(A)>3 else 9.5;at=Vector([float(x) for x in A[4:7]]) if len(A)>6 else Vector((0,0,.45))
 x=bpy.data.lights.new('s','SUN');x.energy=3;x.angle=.05;o=bpy.data.objects.new('s',x);o.rotation_euler=(.8,.1,math.radians(turn+40));sc.collection.objects.link(o)
