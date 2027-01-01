@@ -31,6 +31,8 @@ public class Film : MonoBehaviour
 
     // what is seen through the glass of the buttons; a and b are free by now
     static RenderTexture frost;
+    // not drawn anew for a few pictures (Weigh.cs)
+    public static bool Still;
     void Frost(RenderTexture src, RenderTexture a, RenderTexture b)
     {
         if (!frost || frost.width != b.width || frost.height != b.height)
@@ -93,7 +95,7 @@ public class Film : MonoBehaviour
         mat.SetFloat("_Rushes", rushes ? 1 : 0);
         mat.SetTexture("_Rush", rushes ? rushes : Texture2D.blackTexture);
         Graphics.Blit(src, dst, mat, 2);
-        Frost(src, a, b);
+        if (!Still || !frost) Frost(src, a, b);
         if (rushes) RenderTexture.ReleaseTemporary(rushes);
         RenderTexture.ReleaseTemporary(g);
         RenderTexture.ReleaseTemporary(r);

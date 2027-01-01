@@ -31,8 +31,7 @@ public class Speed : MonoBehaviour
         Write($"build {Application.version}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height} at {Screen.currentResolution.refreshRateRatio.value:0} Hz, {SystemInfo.systemMemorySize} MB\n");
         swept = GC.CollectionCount(0);
         Shares.Begin();
-        if (PlayerPrefs.GetString("trial", "") == Application.version) return;
-        var t = gameObject.AddComponent<Trial>();
+        var t = gameObject.AddComponent<Weigh>();
         t.player = player; t.lens = lens; t.write = s => System.Threading.Tasks.Task.Run(() => Write(s));
     }
 
@@ -47,7 +46,7 @@ public class Speed : MonoBehaviour
         foreach (float f in frames) { all += f; if (f > 20) late++; }
         var s = new StringBuilder();
         Vector3 at = player.transform.position;
-        s.Append($"{Time.unscaledTime:0} s: {frames.Count / all * 1000:0.0} a second, late {late} of {frames.Count}, 99th {frames[(int)(frames.Count * .99f)]:0.0}, worst {frames[frames.Count - 1]:0.0} ms | chip {lens.Chip:0.0}, game {lens.Self:0.0} ms, picture {lens.Fine:0.00} | at {at.x:0} {at.y:0} {at.z:0}, hands {player.Weapon}, seat {player.seat} | swept {GC.CollectionCount(0) - swept}, {GC.GetTotalMemory(false) >> 20} MB |");
+        s.Append($"{Time.unscaledTime:0} s: {frames.Count / all * 1000:0.0} a second, late {late} of {frames.Count}, 99th {frames[(int)(frames.Count * .99f)]:0.0}, worst {frames[frames.Count - 1]:0.0} ms | chip {lens.Chip:0.0}, game {lens.Self:0.0}, thread {lens.Thread:0.0}, waits {lens.Waits:0.0} ms, picture {lens.Fine:0.00} | at {at.x:0} {at.y:0} {at.z:0}, hands {player.Weapon}, seat {player.seat} | swept {GC.CollectionCount(0) - swept}, {GC.GetTotalMemory(false) >> 20} MB |");
         swept = GC.CollectionCount(0);
         foreach (var p in longest) s.Append($" {p.Key} {p.Value:0.0}");
         Shares.Tell(s, frames.Count);

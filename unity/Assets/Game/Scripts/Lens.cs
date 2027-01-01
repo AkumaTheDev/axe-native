@@ -14,7 +14,7 @@ public class Lens : MonoBehaviour
     public Camera eye;
     public int At { get; private set; } = First;
     public float Fine => Hold > 0 ? Hold : Steps[At];
-    // Trial.cs: a fineness it is held at, and how often each point at an edge is looked at
+    // a fineness it is held at, and how often each point at an edge is looked at
     public static float Hold;
     // (twice: four times took 25 ms more on a Mali-G615, measured on 31 December, and is hardly told from it)
     public const int Best = 2;
@@ -22,10 +22,14 @@ public class Lens : MonoBehaviour
     // what the chip took for a picture of late, and what the game itself took (ms)
     public float Chip { get; private set; }
     public float Self { get; private set; }
+    // the thread that hands the chip its work, and how long the game waited for the screen; and the last picture by itself (Weigh.cs)
+    public float Thread { get; private set; }
+    public float Waits { get; private set; }
+    public (float chip, float thread) Last { get; private set; }
     RenderTexture whole;
     Material sharp;
     readonly FrameTiming[] took = new FrameTiming[1];
-    float sum, own, since, refused;
+    float sum, own, hands, waited, since, refused;
     int count, refusedAt = -1;
 
     void Start()
@@ -64,10 +68,13 @@ public class Lens : MonoBehaviour
         if (FrameTimingManager.GetLatestTimings(1, took) == 0) return;
         sum += (float)took[0].gpuFrameTime;
         own += (float)took[0].cpuMainThreadFrameTime;
+        hands += (float)took[0].cpuRenderThreadFrameTime;
+        waited += (float)took[0].cpuMainThreadPresentWaitTime;
+        Last = ((float)took[0].gpuFrameTime, (float)took[0].cpuRenderThreadFrameTime);
         count++;
         if ((since += Time.unscaledDeltaTime) < 1 || count < 12) return;
-        Chip = sum / count; Self = own / count;
-        sum = own = since = 0; count = 0;
+        Chip = sum / count; Self = own / count; Thread = hands / count; Waits = waited / count;
+        sum = own = hands = waited = since = 0; count = 0;
         int to = Next(At, Chip, refusedAt, Time.unscaledTime - refused < 45);
         if (to > At) { refusedAt = At; refused = Time.unscaledTime; }
         At = to;

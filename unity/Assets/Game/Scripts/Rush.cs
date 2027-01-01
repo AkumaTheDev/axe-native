@@ -14,6 +14,8 @@ public class Rush : MonoBehaviour
     // how the camera goes through the world now, and how much of it shows; static, for the check pictures are taken by copies of the camera
     public static Vector3 Velocity, Spin;
     public static float Amount;
+    // left out for a few pictures (Weigh.cs)
+    public static bool Off;
     public static readonly List<Renderer> Along = new List<Renderer>();
     // how many pieces each is drawn in (asking a renderer for its materials makes a new list of them every time)
     static readonly List<int> pieces = new List<int>();
@@ -78,7 +80,7 @@ public class Rush : MonoBehaviour
     // the half picture with everything drawn out; its alpha says how much of it to take. Null: nothing rushes
     public RenderTexture Draw(Camera cam, RenderTexture src)
     {
-        if (!mat || Amount < .02f || !World.Main) return null;
+        if (!mat || Off || Amount < .02f || !World.Main) return null;
         int w = src.width / 4, h = src.height / 4;
         var kind = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGHalf) ? RenderTextureFormat.RGHalf : RenderTextureFormat.ARGBHalf;
         var relief = RenderTexture.GetTemporary(w, h, 24, kind, RenderTextureReadWrite.Linear);

@@ -32,7 +32,7 @@ public class Greens : MonoBehaviour
     public Kind[] kinds;
     [System.NonSerialized] public int grass, clump, fern, dry, fir, rock, stone, weed, shroom, tree, picture;
     const int Most = 480;
-    // left out for a moment (Trial.cs)
+    // left out for a moment (to try what they cost)
     public static System.Func<string, bool> Hides;
     // everything at its finest, however far off (for the checks)
     public static bool Whole;

@@ -14,10 +14,12 @@ Shader "Hidden/Axe/Sharp"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
+            half _AxePlain;
             half4 frag (v2f_img i) : SV_Target
             {
                 float2 d = _MainTex_TexelSize.xy;
                 half3 c = tex2D(_MainTex, i.uv).rgb;
+                if (_AxePlain > .5) return half4(c, 1);
                 half3 n = tex2D(_MainTex, i.uv + float2(0, d.y)).rgb, s = tex2D(_MainTex, i.uv - float2(0, d.y)).rgb;
                 half3 e = tex2D(_MainTex, i.uv + float2(d.x, 0)).rgb, w = tex2D(_MainTex, i.uv - float2(d.x, 0)).rgb;
                 half3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
