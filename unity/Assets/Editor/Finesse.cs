@@ -67,6 +67,8 @@ public static partial class Build
         cam.cullingMask = 1 << 30;
         cam.nearClipPlane = .1f; cam.farClipPlane = 80;
         cam.allowHDR = false;
+        string album = System.Environment.GetEnvironmentVariable("SHOTS") ?? "shots";
+        System.IO.Directory.CreateDirectory(album);
         // what was found once is kept beside the code (finesse.txt: name, triangles, distances), and only measured again when the thing changes
         const string file = "Assets/Editor/finesse.txt";
         var known = System.IO.File.Exists(file) ? System.IO.File.ReadAllLines(file).Select(x => x.Split(' ')).Where(x => x.Length > 1).GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.Last()) : new Dictionary<string, string[]>();
@@ -188,7 +190,7 @@ public static partial class Build
                     int n = Mathf.RoundToInt(Mathf.Sqrt(x.Length));
                     var t = new Texture2D(n * 2, n, TextureFormat.RGB24, false);
                     t.SetPixels32(0, 0, n, n, x); t.SetPixels32(n, 0, n, n, y);
-                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, $"92-{k.name}-{l}-from-{from[l - 1]}m.png"), t.EncodeToPNG());
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(album, $"92-{k.name}-{l}-from-{from[l - 1]}m.png"), t.EncodeToPNG());
                     Object.DestroyImmediate(t);
                 }
             foreach (var v in versions) foreach (var m in v) Object.DestroyImmediate(m);
