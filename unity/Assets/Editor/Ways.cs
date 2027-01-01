@@ -69,28 +69,28 @@ public static partial class Build
         Need(step < .07f, $"the pavement lies {step * 1000:0} mm off the ground");
         // the one across the road, as far as the store's step
         {
-            int n = 0, bare = 0, mud = 0; float off = 0;
+            int n_ = 0, bare = 0, mud = 0; float lies = 0;
             for (float z = Roads.FarFrom + .4f; z < Roads.FarTo - .3f; z += .5f)
                 for (float x = Roads.FarEdge(z) + .03f; x < Mathf.Min(Land.Store.at.x - 7.5f, Roads.FarBack(z) - .05f); x += .3f)
                 {
-                    n++;
+                    n_++;
                     float top = -1e9f, soil = -1e9f, h0 = Land.Bare(Mathf.Max(x, Roads.FarEdge(z) + .36f), z);
                     foreach (var h in Physics.RaycastAll(new Vector3(x, h0 + 2, z), Vector3.down, 4, ~0, QueryTriggerInteraction.Ignore))
                         if (h.collider.name == "Ground") { if (Tarmac.Is(h.collider)) top = Mathf.Max(top, h.point.y); else soil = Mathf.Max(soil, h.point.y); }
                     if (top < -1e8f) { if (bare++ < 4) Debug.Log($"AXE pavement across: a hole at ({x:0.0}, {z:0.0})"); }
-                    else { off = Mathf.Max(off, Mathf.Abs(top - h0)); if (soil > top - .005f && mud++ < 4) Debug.Log($"AXE pavement across: soil {(soil - top) * 1000:0} mm over it at ({x:0.0}, {z:0.0})"); }
+                    else { lies = Mathf.Max(lies, Mathf.Abs(top - h0)); if (soil > top - .005f && mud++ < 4) Debug.Log($"AXE pavement across: soil {(soil - top) * 1000:0} mm over it at ({x:0.0}, {z:0.0})"); }
                 }
             float step_ = Land.Store.height + .1f - Land.Bare(Land.Store.at.x - 7.5f, Roads.Crossing) - .004f;
-            Debug.Log($"AXE pavement across: {n} places, {bare} holes, {mud} with soil on it, at most {off * 1000:0} mm off the ground, {Land.Store.at.x - 7.45f - Roads.FarEdge(Roads.Crossing):0.0} m wide before the store, a step of {step_ * 1000:0} mm up to it");
-            Need(n > 500 && bare == 0 && mud == 0 && off < .07f, $"the pavement before the store has {bare} holes, soil on it at {mud} places, lies {off * 1000:0} mm off the ground");
+            Debug.Log($"AXE pavement across: {n_} places, {bare} holes, {mud} with soil on it, at most {lies * 1000:0} mm off the ground, {Land.Store.at.x - 7.45f - Roads.FarEdge(Roads.Crossing):0.0} m wide before the store, a step of {step_ * 1000:0} mm up to it");
+            Need(n_ > 500 && bare == 0 && mud == 0 && lies < .07f, $"the pavement before the store has {bare} holes, soil on it at {mud} places, lies {lies * 1000:0} mm off the ground");
             Need(step_ > 0 && step_ < .035f, $"the store's step is {step_ * 1000:0} mm over the pavement");
-            float e = Roads.FarEdge(Roads.Crossing), y = Land.ShopHeight;
-            Shot("53-far", new Vector3(e - 5, y + 1.9f, Roads.Crossing - 6), new Vector3(e + 3, y + .6f, Roads.Crossing + 2), 62, 1600, 900);
-            Shot("53-far-along", new Vector3(e + 2, y + 1.7f, 36), new Vector3(e + 2.2f, y + .4f, 16), 60, 1600, 900);
-            Shot("53-far-cross", new Vector3(e - 2.4f, y + 1.3f, Roads.Crossing - 2.2f), new Vector3(e + .8f, y, Roads.Crossing + .3f), 56, 1400, 800);
-            Shot("53-far-high", new Vector3(e - 9, y + 13, 2), new Vector3(e + 3, y, 20), 60, 1600, 900);
-            Shot("53-number", new Vector3(2, y + 3.2f, 4), new Vector3(-5, y + 4.4f, 15), 60, 1600, 900);
-            Shot("53-number-road", new Vector3(18, y + 2.2f, 28), new Vector3(6, y + 4.6f, 29), 60, 1600, 900);
+            float e_ = Roads.FarEdge(Roads.Crossing), y_ = Land.ShopHeight;
+            Shot("53-far", new Vector3(e_ - 5, y_ + 1.9f, Roads.Crossing - 6), new Vector3(e_ + 3, y_ + .6f, Roads.Crossing + 2), 62, 1600, 900);
+            Shot("53-far-along", new Vector3(e_ + 2, y_ + 1.7f, 36), new Vector3(e_ + 2.2f, y_ + .4f, 16), 60, 1600, 900);
+            Shot("53-far-cross", new Vector3(e_ - 2.4f, y_ + 1.3f, Roads.Crossing - 2.2f), new Vector3(e_ + .8f, y_, Roads.Crossing + .3f), 56, 1400, 800);
+            Shot("53-far-high", new Vector3(e_ - 9, y_ + 13, 2), new Vector3(e_ + 3, y_, 20), 60, 1600, 900);
+            Shot("53-number", new Vector3(2, y_ + 3.2f, 4), new Vector3(-5, y_ + 4.4f, 15), 60, 1600, 900);
+            Shot("53-number-road", new Vector3(18, y_ + 2.2f, 28), new Vector3(6, y_ + 4.6f, 29), 60, 1600, 900);
         }
         float over = Roads.PaveEdge(Roads.Crossing), shopY = Land.ShopHeight;
         Shot("53-pave", new Vector3(over - 3.4f, shopY + 1.7f, 9), new Vector3(over - 4.4f, shopY + .5f, 24), 62, 1600, 900);
