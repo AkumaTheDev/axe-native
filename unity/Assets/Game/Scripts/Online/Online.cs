@@ -74,6 +74,7 @@ public partial class Online : MonoBehaviour
         if (line != null && line.Now == Line.Is.Shut)
         {
             Debug.Log($"AXE online: the line shut, {line.Why} {line.Trouble}");
+            Speed.Note($"online: the line shut, {line.Why} {line.Trouble}");
             tooOld = line.Why == 409;
             line = null;
             Empty();
@@ -104,7 +105,7 @@ public partial class Online : MonoBehaviour
         {
             Words w;
             try { w = JsonUtility.FromJson<Words>(Encoding.UTF8.GetString(s.b)); } catch (Exception) { return; }
-            if (w.you != 0) { Empty(); Me = w.you; tries = 0; if (w.here != null) foreach (var o in w.here) Join(o.id, o.name, o.look).sits = o.sits != null && o.sits.on != 0 ? o.sits : null; Debug.Log($"AXE online: in as {w.name}, number {Me}, {others.Count} others"); }
+            if (w.you != 0) { Empty(); Me = w.you; tries = 0; Speed.Note($"online: in as number {Me}, {w.here?.Length ?? 0} others here"); if (w.here != null) foreach (var o in w.here) Join(o.id, o.name, o.look).sits = o.sits != null && o.sits.on != 0 ? o.sits : null; Debug.Log($"AXE online: in as {w.name}, number {Me}, {others.Count} others"); }
             if (w.come != null && w.come.id != 0) Join(w.come.id, w.come.name, w.come.look);
             if (w.look != null && w.look.id != 0 && others.TryGetValue(w.look.id, out var l)) { l.look = w.look.look; l.dressed = false; }
             if (w.sits != null && w.sits.id != 0 && others.TryGetValue(w.sits.id, out var q)) q.sits = new Place { on = w.sits.on, kind = w.sits.kind, place = w.sits.place };
