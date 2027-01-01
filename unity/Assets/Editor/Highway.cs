@@ -136,7 +136,7 @@ public static partial class Build
                 foreach (int g in new[] { -1, 1 })
                 {
                     float e = at.x + g * (Motorway.End + .2f), k = Roads.Slope(true, b, e), n = 1 / Mathf.Sqrt(1 + k * k);
-                    for (float s = -5.5f; s <= 5.5f; s += .5f) drop = Mathf.Max(drop, Mathf.Abs(Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n) - Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n, true)));
+                    for (float s = -8; s <= 8; s += .5f) drop = Mathf.Max(drop, Mathf.Abs(Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n) - Land.Bare(e - s * k * n, Roads.Z(b, e) + s * n, true)));
                 }
                 // whatever is drawn of it over the tarmac itself
                 World.Main.Fill(Mid(at.x), him.moves);

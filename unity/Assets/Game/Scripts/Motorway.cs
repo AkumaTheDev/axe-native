@@ -105,15 +105,16 @@ public static class Motorway
         // bridge lies on its wall there is a step down
         if (a > End - 16 && h < wild)
         {
-            int c = Roads.Line(true, x, z);
-            float k = Roads.Slope(true, c, x), aside = Mathf.Max(0, Mathf.Abs(z - Roads.Z(c, x)) / Mathf.Sqrt(1 + k * k) - 9.8f), under = Mathf.Max(0, End - Mathf.Abs(x - Cross(c).at.x));
+            Across(x, z, out float beside, out float under);
+            float aside = Mathf.Max(0, beside - 9.8f);
+            under = Mathf.Max(0, under);
             h = Mathf.Max(h, wild - .67f * Mathf.Sqrt(aside * aside + under * under) - 1.2f * Mathf.Clamp01((under - 1.3f) / .7f));
         }
         if (a > Half + .2f && Slips(off, along, out int b, out int side, out _, out float s, out float e) && s > Roads.Half + Roads.Verge)
         {
             float half = HalfOf(s) + 1, y = HeightOf(s, FootOf(b, side).z, along), d = Mathf.Abs(e) - half;
             // near the road above it lies as that road's own edge does, as far out as the bank at the bridge's end is wide
-            float w = Ease((s - 10.8f) / 10);
+            float w = Ease((s - 13) / 10);
             if (d < 40) h = Mathf.Lerp(h, Cut(h, y, d, .7f), w);
         }
         return h;
@@ -131,8 +132,24 @@ public static class Motorway
     public static bool Led(float x, float z)
     {
         if (Mathf.Abs(x - Middle) > Reach) return false;
-        int c = Roads.Line(true, x, z);
-        return Mathf.Abs(x - Cross(c).at.x) < End + 22 && Mathf.Abs(z - Roads.Z(c, x)) < 11.5f;
+        Across(x, z, out float beside, out float under);
+        return under > -22 && beside < 11.5f;
     }
-    public static bool Spans(float x, float z) => Mathf.Abs(x - Middle) < Reach && Mathf.Abs(x - Cross(Roads.Line(true, x, z)).at.x) < End;
+    public static bool Spans(float x, float z)
+    {
+        if (Mathf.Abs(x - Middle) >= Reach) return false;
+        Across(x, z, out _, out float under);
+        return under > 0;
+    }
+    // how far beside the middle of the road that crosses there, and how far inside the end of its bridge: measured square to that road, as the
+    // bridge ends, for it may cross at a slant
+    static void Across(float x, float z, out float beside, out float under)
+    {
+        int c = Roads.Line(true, x, z);
+        float at = x;
+        for (int i = 0; i < 2; i++) { float s = Roads.Slope(true, c, at); at += ((x - at) + (z - Roads.Z(c, at)) * s) / (1 + s * s); }
+        float dx = x - at, dz = z - Roads.Z(c, at);
+        beside = Mathf.Sqrt(dx * dx + dz * dz);
+        under = End - Mathf.Abs(at - Cross(c).at.x);
+    }
 }
