@@ -113,6 +113,7 @@ public partial class Car
         if (!near) { if (felt != null) { felt.Drop(Id); felt = null; } return; }
         var now = frame.localToWorldMatrix;
         int lids = (Open(Part.Boot) ? 1 : 0) + (Open(Part.Bonnet) ? 2 : 0);
+        bool carried = false;
         if (felt == m && lids == feltLids)
         {
             float moved = 0;
@@ -123,7 +124,7 @@ public partial class Car
             {
                 Vector3 by = (now * feltAt.inverse).MultiplyPoint3x4(m.At) - m.At;
                 by.y = 0;
-                if (by.sqrMagnitude < 4) m.Push(by);
+                if (by.sqrMagnitude < 4) { m.Push(by); carried = true; }
             }
         }
         if (felt != null) felt.Drop(Id);
@@ -135,5 +136,7 @@ public partial class Car
         for (int j = 0, q = 0; j < nx; j++)
             for (int i = 0; i < nz; i++) over[q++] = Top(new Vector3(mid.x + wx - j * Fine_, mid.y, mid.z - wz + i * Fine_), out float y) ? y : float.NaN;
         m.Field(Id, false, mid.x + wx, mid.z - wz, Fine_, nz, nx, over);
+        // 00 looks for the ground anew only where he sets a foot: carried up or down a hill standing still, he is set on it again
+        if (carried && !m.Laden && m.Across.sqrMagnitude < .04f && Top(m.At, out float now_) && Mathf.Abs(m.At.y - now_) > .03f) m.Place(new Vector3(m.At.x, now_ - .48f, m.At.z), m.Yaw);
     }
 }

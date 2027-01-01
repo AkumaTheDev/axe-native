@@ -54,8 +54,8 @@ public partial class Delivery
                 lift = lifting = setting = 0;
                 aside = c.away = Vector3.zero;
                 c.home = car; c.berth = k; c.flies = 0; c.comes = false;
-                c.long_ = off < Close ? .62f : .5f + off * .12f;
-                c.arc = off < Close ? .04f : .16f + off * .1f;
+                c.long_ = off < Close ? .78f : .5f + off * .12f;
+                c.arc = off < Close ? 0 : .16f + off * .1f;
                 c.from = car.frame.InverseTransformPoint(c.t.position);
                 c.turned = Quaternion.Inverse(car.frame.rotation) * c.t.rotation;
                 c.body.isKinematic = true;
@@ -102,7 +102,9 @@ public partial class Delivery
             // through the opening, then along the floor to its place
             const float In = .62f;
             Vector3 p;
-            if (c.flies < In) { float s = c.flies / In; p = Vector3.Lerp(c.from, door, s) + Vector3.up * (c.arc / Car.Big * 4 * s * (1 - s)); }
+            // (close to it straight up first, over the bumper, and then in)
+            if (c.flies < In && c.arc == 0) { float s = c.flies / In, on = Ik.Smooth(Mathf.Clamp01((s - .42f) / .58f)); p = Vector3.Lerp(c.from, door, on); p.y = Mathf.Lerp(c.from.y, door.y + .01f, Ik.Smooth(Mathf.Min(1, s / .45f))); }
+            else if (c.flies < In) { float s = c.flies / In; p = Vector3.Lerp(c.from, door, s) + Vector3.up * (c.arc / Car.Big * 4 * s * (1 - s)); }
             else { float s = (c.flies - In) / (1 - In); s = 1 - (1 - s) * (1 - s); p = Vector3.Lerp(door, berth, s); }
             c.t.SetPositionAndRotation(f.TransformPoint(p), f.rotation * Quaternion.Slerp(c.turned, flat, Mathf.Clamp01(c.flies / In)));
             if (c.flies < 1) continue;
