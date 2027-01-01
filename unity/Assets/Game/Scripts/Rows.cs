@@ -10,7 +10,7 @@ public partial class Tarmac
     // one piece: where it begins and ends, and which way the row runs at either end
     public struct Link { public Vector3 a, b, da, db; }
 
-    class Shape { public Vector3[] v, n; public Vector4[] t; public Vector2[] uv; public Color32[] c; public int[] i; }
+    class Shape { public Vector3[] v, n; public Vector4[] t; public Vector2[] uv; public Color32[] c; public int[] i; public int at, it; }
     Shape[] shapes;
     // (read once: a mesh hands out a copy every time it is asked)
     Shape Shaped(int k)
@@ -31,11 +31,24 @@ public partial class Tarmac
         return Vector3.LerpUnclamped(l.a, l.b, f) + up * (p.y * Big) + left * (p.z * Big);
     }
 
+    // (a row's lists are large, and what is thrown away has to be swept up while he drives: they are used over and over. at, it: how much of them is)
+    static readonly System.Collections.Concurrent.ConcurrentBag<Shape> spare = new System.Collections.Concurrent.ConcurrentBag<Shape>();
+    static Shape Sized(int n, int m)
+    {
+        if (!spare.TryTake(out var s)) s = new Shape { v = new Vector3[0], i = new int[0] };
+        if (s.v.Length < n) { int k = Mathf.NextPowerOfTwo(n); s.v = new Vector3[k]; s.n = new Vector3[k]; s.t = new Vector4[k]; s.uv = new Vector2[k]; s.c = new Color32[k]; }
+        if (s.i.Length < m) s.i = new int[Mathf.NextPowerOfTwo(m)];
+        s.at = n; s.it = m;
+        return s;
+    }
+
     static Shape Bent(Shape s, Link[] at, Vector3 from)
     {
         int n = s.v.Length, m = s.i.Length;
-        var o = new Shape { v = new Vector3[n * at.Length], n = new Vector3[n * at.Length], t = new Vector4[n * at.Length], uv = new Vector2[n * at.Length], c = new Color32[n * at.Length], i = new int[m * at.Length] };
+        var o = Sized(n * at.Length, m * at.Length);
         bool lean = s.t.Length == n, hue = s.c.Length == n;
+        if (!lean) Array.Clear(o.t, 0, o.at);
+        if (!hue) Array.Clear(o.c, 0, o.at);
         for (int k = 0; k < at.Length; k++)
         {
             int q = k * n;
@@ -121,9 +134,10 @@ public partial class Tarmac
     static void Hand(Rowed r, int i, Shape s)
     {
         var m = new Mesh { name = r.on.name + " row" };
-        if (s.v.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-        m.vertices = s.v; m.normals = s.n; m.tangents = s.t; m.uv = s.uv; m.colors32 = s.c;
-        m.SetTriangles(s.i, 0);
+        if (s.at > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        m.SetVertices(s.v, 0, s.at); m.SetNormals(s.n, 0, s.at); m.SetTangents(s.t, 0, s.at); m.SetUVs(0, s.uv, 0, s.at); m.SetColors(s.c, 0, s.at);
+        m.SetTriangles(s.i, 0, s.it, 0);
+        spare.Add(s);
         r.own.meshes.Add(m);
         r.to[i].sharedMesh = m;
         r.group.RecalculateBounds();

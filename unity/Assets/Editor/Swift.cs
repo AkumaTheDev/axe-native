@@ -59,7 +59,7 @@ public static partial class Build
             World.Main.Fill(Up(from), him.moves);
             World.Main.tarmac.Lay(Up(from), true);
             took.Clear();
-            int hole = 0, looked = 0, deep = 0; float least = 999;
+            int hole = 0, looked = 0, deep = 0, swept = GC.CollectionCount(0); float least = 999;
             for (int f = 0; f < 15 * Rate; f++)
             {
                 // (it gets there in some twenty seconds: here in three)
@@ -84,6 +84,7 @@ public static partial class Build
                 }
                 while (whole.Elapsed.TotalMilliseconds < 1000 / Rate) System.Threading.Thread.Sleep(1);
             }
+            Debug.Log($"AXE speed: rubbish is swept {GC.CollectionCount(0) - swept} times on the way");
             took.Sort();
             Debug.Log($"AXE speed: up the motorway at {Flat / 1.3f * 2.237f:0} mph on its clock with {Rate} pictures a second: the world takes {took.Average():0.0} ms of one, {took[(int)(took.Count * .99f)]:0.0} at the 99th, {took[took.Count - 1]:0.0} at most; within 100 m the road is missing {hole} of {looked} times, the ground under him {deep}; nearest gap {(least > 900 ? "none" : least + " m ahead")}");
             Need(hole == 0 && deep == 0, $"at full speed the motorway is missing {hole} of {looked} times, the ground {deep} times");
