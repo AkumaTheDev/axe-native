@@ -52,13 +52,16 @@ public partial class Tarmac : MonoBehaviour
     }
 
     // lays what is missing round this place: one length at a time, or all of it at once
-    public bool Lay(Vector3 at, bool all)
+    // (on: where he will be in a moment. The road itself comes before all that stands beside it: at 90 miles an hour the barriers and signs of one
+    // length took so many steps that the next one was not there yet)
+    public bool Lay(Vector3 at, bool all, Vector3 on = default)
     {
+        float Far(Vector2 p) { float d = Vector2.Distance(new Vector2(at.x, at.z), p); return on == default ? d : Mathf.Min(d, Mathf.Min(Vector2.Distance(new Vector2(at.x + on.x / 2, at.z + on.z / 2), p), Vector2.Distance(new Vector2(at.x + on.x, at.z + on.z), p))); }
         whole = all; Step = "road";
         if (all) { while (jobs.Count > 0) { foreach (var j in jobs) { j.heap.Wait(); j.bake?.Wait(); } Next(); } while (Later()) { } }
-        else { if (Later() || Next()) return true; if (jobs.Count > 1) return false; }
+        else { if (Next()) return true; if (jobs.Count > (on == default ? 1 : 4)) return Later(); }
         gone.Clear();
-        foreach (var p in laid) if (!p.Value || (p.Value.transform.position - at).sqrMagnitude > (Seen + 60) * (Seen + 60)) gone.Add(p.Key);
+        foreach (var p in laid) if (!p.Value || p.Value.transform.position is var w && Far(new Vector2(w.x, w.z)) > Seen + 60) gone.Add(p.Key);
         foreach (long k in gone) { if (laid[k]) { if (laid[k].TryGetComponent(out MeshFilter f)) Gone(f.sharedMesh); Gone(laid[k]); } laid.Remove(k); }
         // the nearest first
         while (true)
@@ -71,10 +74,11 @@ public partial class Tarmac : MonoBehaviour
                 int near = Roads.Line(east, at.x, at.z);
                 float t = east ? at.x : at.z, far = Mathf.Abs((east ? at.z : at.x) - Roads.Middle(east, near, t));
                 if (far > Seen) continue;
-                int k0 = Mathf.FloorToInt((t - Seen) / Length), k1 = Mathf.FloorToInt((t + Seen) / Length);
+                float go = east ? on.x : on.z;
+                int k0 = Mathf.FloorToInt((t - Seen + Mathf.Min(0, go)) / Length), k1 = Mathf.FloorToInt((t + Seen + Mathf.Max(0, go)) / Length);
                 for (int k = k0; k <= k1; k++)
                 {
-                    float c = (k + .5f) * Length, m = Roads.Middle(east, near, c), d = Vector2.Distance(new Vector2(at.x, at.z), east ? new Vector2(c, m) : new Vector2(m, c));
+                    float c = (k + .5f) * Length, m = Roads.Middle(east, near, c), d = Far(east ? new Vector2(c, m) : new Vector2(m, c));
                     if (d < best && !Has(Key(e, near, k))) { best = d; kind = e; line = near; part = k; }
                 }
             }
@@ -86,20 +90,20 @@ public partial class Tarmac : MonoBehaviour
             // the motorway, and the bridges over it
             if (Mathf.Abs(at.x - Motorway.X(at.z)) < Seen)
             {
-                int k0 = Mathf.FloorToInt((at.z - Seen) / Length), k1 = Mathf.FloorToInt((at.z + Seen) / Length);
+                int k0 = Mathf.FloorToInt((at.z - Seen + Mathf.Min(0, on.z)) / Length), k1 = Mathf.FloorToInt((at.z + Seen + Mathf.Max(0, on.z)) / Length);
                 for (int k = k0; k <= k1; k++)
                 {
-                    float c = (k + .5f) * Length, d = Mathf.Max(0, Vector2.Distance(new Vector2(at.x, at.z), new Vector2(Motorway.X(c), c)) - Motorway.Half);
+                    float c = (k + .5f) * Length, d = Mathf.Max(0, Far(new Vector2(Motorway.X(c), c)) - Motorway.Half);
                     if (d < best && !Has(Key(4, 0, k))) { best = d; kind = 4; line = 0; part = k; }
                 }
             }
             {
-                int b = Roads.Line(true, at.x, at.z);
+                int b = Roads.Line(true, at.x + on.x, at.z + on.z);
                 var over = Motorway.Cross(b).at;
-                if (!Has(Key(5, 0, b)) && Vector2.Distance(new Vector2(at.x, at.z), over) < Mathf.Min(best, Seen)) { Step = "bridge"; laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
+                if (!Has(Key(5, 0, b)) && Far(over) < Mathf.Min(best, Seen)) { Step = "bridge"; laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
             }
             for (int side = 0; side < 2; side++) if (!Has(Key(3, 0, side)) && Vector2.Distance(new Vector2(at.x, at.z), side == 0 ? Roads.PaveMid : Roads.FarMid) < best) { best = 0; kind = 3; line = 0; part = side; }
-            if (kind < 0) { if (all) while (Later()) { } return false; }
+            if (kind < 0) { if (!all) return Later(); while (Later()) { } return false; }
             if (!all) { Send(kind, line, part); return true; }
             laid[Key(kind, line, part)] = Put(Sheet(Plan(kind, line, part), kind, line, part), kind, line, part);
         }

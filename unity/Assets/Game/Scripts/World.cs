@@ -124,6 +124,7 @@ public partial class World : MonoBehaviour
         gone.Clear();
     }
     void Send(long k, int x, int z) => coming[k] = Task.Run(() => Plan(x, z));
+    bool rush;
     bool Work(Vector3 at, bool whole)
     {
         if (coming.Count > 2) Unneeded();
@@ -144,7 +145,7 @@ public partial class World : MonoBehaviour
                     {
                         if (whole) { squares[k] = Make(k, cx + i, cz + j); return true; }
                         if (coming.TryGetValue(k, out var c)) { if (c.IsCompleted) { did = "square"; squares[k] = Make(k, cx + i, cz + j); return true; } }
-                        else if (coming.Count < 3) Send(k, cx + i, cz + j);
+                        else if (coming.Count < (rush ? 6 : 3)) Send(k, cx + i, cz + j);
                         continue;
                     }
                     if (r <= Solid && !s.solid) { if (!whole && !s.firm.IsCompleted) continue; did = "solid"; Harden(s); return true; }
@@ -551,14 +552,17 @@ public partial class World : MonoBehaviour
         Car car = Player.Main ? Player.Main.body.car : null;
         Vector3 on = car && car.Driven ? Vector3.ClampMagnitude(Vector3.ProjectOnPlane(car.Going, Vector3.up) * .8f, Size * .92f) : Vector3.zero;
         long since = Shares.Clock;
-        Tend(at, on, Time.frameCount % 3 == 0);
+        // (on foot the road is looked after in every third picture, in a car in every one, and further ahead the faster it goes)
+        Vector3 road = car && car.Going.sqrMagnitude > 64 ? Vector3.ClampMagnitude(Vector3.ProjectOnPlane(car.Going, Vector3.up), 80) : Vector3.zero;
+        Tend(at, on, road != Vector3.zero || Time.frameCount % 3 == 0, road);
         Spores(at);
         Shares.Add("world", since);
     }
     // the world made round him, as much of it as one picture has time for
-    public void Tend(Vector3 at, Vector3 on, bool roads)
+    public void Tend(Vector3 at, Vector3 on, bool roads, Vector3 road = default)
     {
         at += on;
+        rush = on.sqrMagnitude > 150;
         Centre(at);
         clock.Restart();
         // the ground he is about to stand on cannot wait; the rest a little at a time
@@ -574,7 +578,11 @@ public partial class World : MonoBehaviour
         Speed.Took("ground", had);
         while (clock.Elapsed.TotalMilliseconds < (on.sqrMagnitude > 60 ? 3.2 : 2.2) && Work(at, false)) { double now = clock.Elapsed.TotalMilliseconds; Speed.Took(did, now - had); had = now; }
         at -= on;
-        if (tarmac && roads) { had = clock.Elapsed.TotalMilliseconds; if (tarmac.Lay(at, false)) Speed.Took(tarmac.Step, clock.Elapsed.TotalMilliseconds - had); }
+        if (tarmac && roads)
+        {
+            double until = clock.Elapsed.TotalMilliseconds + (road == default ? 0 : 2);
+            do { had = clock.Elapsed.TotalMilliseconds; if (!tarmac.Lay(at, false, road)) break; Speed.Took(tarmac.Step, clock.Elapsed.TotalMilliseconds - had); } while (clock.Elapsed.TotalMilliseconds < until);
+        }
         Apron(at, false);
     }
 

@@ -31,7 +31,7 @@ public static partial class Build
             float z = 60 + f * Fast / 60;
             Vector3 at = On(z), going = (On(z + 1) - at).normalized * Fast;
             clock.Restart();
-            World.Main.Tend(at, Vector3.ClampMagnitude(new Vector3(going.x, 0, going.z) * .8f, 14.7f), f % 3 == 0);
+            World.Main.Tend(at, Vector3.ClampMagnitude(new Vector3(going.x, 0, going.z) * .8f, 14.7f), true, new Vector3(going.x, 0, going.z));
             took.Add(clock.Elapsed.TotalMilliseconds);
             if (!World.Main.Firm(at)) soft++;
             if (f % 10 == 0)
@@ -50,6 +50,44 @@ public static partial class Build
         took.Sort();
         Debug.Log($"AXE speed: {13 * Fast:0} m of road at {Fast * 3.6f:0} km/h: the world takes {took.Average():0.0} ms of a picture, {took[(int)(took.Count * .99f)]:0.0} at the 99th, {took[took.Count - 1]:0.0} at most; the ground missing {soft} times, the road {bare} of {asked} times");
         Need(soft == 0 && bare == 0, $"driving on, the ground under him is missing {soft} times and the road {bare} of {asked} times");
+
+        // up the motorway at the fastest it goes, with no more pictures a second than the phone makes in there: what one can see of it is always there
+        {
+            const float Flat = 89, Rate = 45;
+            float from = Motorway.Cross(1).at.y - 500, north = -(Motorway.Lanes + Motorway.Lane * 1.5f);
+            Vector3 Up(float z) { Vector2 p = Motorway.At(z, north); return new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y); }
+            World.Main.Fill(Up(from), him.moves);
+            World.Main.tarmac.Lay(Up(from), true);
+            took.Clear();
+            int hole = 0, looked = 0, deep = 0; float least = 999;
+            for (int f = 0; f < 15 * Rate; f++)
+            {
+                // (it gets there in some twenty seconds: here in three)
+                float s = f / Rate, v = Mathf.Min(Flat, s * 30), z = from + (s < Flat / 30 ? s * s * 15 : Flat * Flat / 60 + (s - Flat / 30) * Flat);
+                Vector3 at = Up(z), going = (Up(z + 1) - at).normalized * v;
+                going.y = 0;
+                var whole = System.Diagnostics.Stopwatch.StartNew();
+                World.Main.Tend(at, Vector3.ClampMagnitude(going * .8f, 14.7f), true, v > 8 ? Vector3.ClampMagnitude(going, 80) : Vector3.zero);
+                took.Add(whole.Elapsed.TotalMilliseconds);
+                if (!World.Main.Firm(at)) deep++;
+                if (f % 5 == 0)
+                {
+                    Physics.SyncTransforms();
+                    for (float ahead = 0; ahead <= 140; ahead += 20)
+                    {
+                        Vector3 p = Up(z + ahead);
+                        looked++;
+                        if (Physics.RaycastAll(p + Vector3.up * 2, Vector3.down, 3).Any(h => Tarmac.Is(h.collider) && Mathf.Abs(h.point.y - p.y) < .08f)) continue;
+                        least = Mathf.Min(least, ahead);
+                        if (ahead <= 100) hole++;
+                    }
+                }
+                while (whole.Elapsed.TotalMilliseconds < 1000 / Rate) System.Threading.Thread.Sleep(1);
+            }
+            took.Sort();
+            Debug.Log($"AXE speed: up the motorway at {Flat / 1.3f * 2.237f:0} mph on its clock with {Rate} pictures a second: the world takes {took.Average():0.0} ms of one, {took[(int)(took.Count * .99f)]:0.0} at the 99th, {took[took.Count - 1]:0.0} at most; within 100 m the road is missing {hole} of {looked} times, the ground under him {deep}; nearest gap {(least > 900 ? "none" : least + " m ahead")}");
+            Need(hole == 0 && deep == 0, $"at full speed the motorway is missing {hole} of {looked} times, the ground {deep} times");
+        }
 
         // what the plants cost, seen along the road and in the forest
         var greens = World.Main.greens;
