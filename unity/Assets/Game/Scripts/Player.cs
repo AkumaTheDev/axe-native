@@ -106,6 +106,7 @@ public partial class Player : MonoBehaviour
             return;
         }
         if (place > 0 && trip != Trip.None && !rides) Spill();
+        if (behind && !Held_) Lost();
         if (Aboard) { Driving(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         if (Rides) { Riding(Mathf.Min(Time.deltaTime, 1f / 20)); return; }
         var s = body.swing;

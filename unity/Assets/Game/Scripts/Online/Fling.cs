@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // What a passenger does on his seat: the window by him goes down and up (circle), and a grenade goes out through it (the bomb button or the
-// square). If the window is still up it goes down first. The hand goes out through the opening, and the grenade starts outside the car with its speed.
+// square). If the window is still up it goes down first. It leaves his hand, goes through the opening, and has the car's speed besides its own.
 public partial class Player
 {
     float flung = -1;
@@ -47,17 +47,18 @@ public partial class Player
             if (was < Lets && flung >= Lets) Lose(i);
             if (flung > Flung) flung = -1;
         }
-        Vector3 mid = ride.Opening(i), side = Vector3.right * (place % 2 == 1 ? 1 : -1);
-        body.wear_.Flings(flung, mid - side * .2f + Vector3.up * .06f, mid + side * .1f + Vector3.up * .06f);
+        body.wear_.Flings(flung, ride.Opening(i));
     }
     void Lose(int i)
     {
-        Vector3 side = ride.frame.right * (place % 2 == 1 ? 1 : -1), mid = ride.Opening(i);
-        mid.x = place % 2 == 1 ? 1.12f : -1.12f;
-        Vector3 at = ride.frame.TransformPoint(mid), way = ((aimAt is Vector3 told ? told : cam.Pivot + cam.Look * Bombs.Far) - at).normalized;
-        // never back through the car
-        float off = Vector3.Dot(way, side);
-        if (off < .15f) way = (way + side * (.15f - off)).normalized;
-        bombs.Sling(at, way, ride.Going);
+        float s = place % 2 == 1 ? 1 : -1;
+        Vector3 at = body.arms.Hands.Palm(place % 2), to = (aimAt is Vector3 told ? told : cam.Pivot + cam.Look * Bombs.Far) - at;
+        // in the car's own directions: so far to the side and so little down that it goes through the opening and not through the door
+        Vector3 way = (Quaternion.Inverse(ride.frame.rotation) * to).normalized;
+        way.y = Mathf.Max(way.y, -.12f);
+        const float Least = .55f;
+        float off = way.x * s;
+        if (off < Least) { Vector3 rest = new Vector3(0, way.y, way.z); way = new Vector3(s * Least, 0, 0) + rest.normalized * Mathf.Min(rest.magnitude, Mathf.Sqrt(1 - Least * Least)); }
+        bombs.Sling(at, way.normalized, ride, hostId);
     }
 }

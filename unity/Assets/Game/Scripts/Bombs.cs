@@ -71,12 +71,16 @@ public class Bombs : MonoBehaviour
         float n = Mathf.Max(1e-3f, w.magnitude);
         Let(w / n * Speed + Vector3.up * (Lift * Mathf.Min(1, n / Far)));
     }
-    // out of a car's window: from outside it, with the speed it has
-    public void Sling(Vector3 at, Vector3 way, Vector3 carry)
+    // out of a car's window, way in the car's own directions. The others are told it from the car: each phone has that a little elsewhere
+    public void Sling(Vector3 at, Vector3 way, Car from, int whose)
     {
         Hold(true);
         held.t.position = at;
-        Let(way * Speed + Vector3.up * Lift + carry);
+        Vector3 own = way * Speed + Vector3.up * Lift;
+        said.Clear(); said.Byte(2); said.Byte(Online.Slung); said.Short(whose); said.Near(from.frame.InverseTransformPoint(at));
+        for (int i = 0; i < 3; i++) said.Part(own[i], 120);
+        if (Online.Main) Online.Main.Event(said);
+        Let(from.frame.rotation * own + from.Going, false);
     }
     // somebody else's: it flies here as it does there
     public void Comes(Vector3 at, Vector3 vel)
@@ -87,10 +91,10 @@ public class Bombs : MonoBehaviour
         alive.Add(b);
     }
     readonly Wire said = new Wire(32);
-    void Let(Vector3 vel)
+    void Let(Vector3 vel, bool tell = true)
     {
         held.vel = vel;
-        if (Online.Main)
+        if (Online.Main && tell)
         {
             said.Clear(); said.Byte(2); said.Byte(Online.Bomb); said.Place(held.t.position);
             for (int i = 0; i < 3; i++) said.Part(vel[i], 120);

@@ -26,7 +26,9 @@ public class Body : MonoBehaviour
     public Tiger mount { get; private set; }
     [System.NonSerialized] public float hop;
     int mountSide;
-    public void Mount(Tiger t, int side) { mount = t; mountSide = side; hop = t ? 0 : hop; if (!t) wear.Off_(); }
+    // the one before him, when he sits behind somebody
+    public Guest front { get; private set; }
+    public void Mount(Tiger t, int side, Guest before = null) { front = before; mount = t; mountSide = side; hop = t ? 0 : hop; if (!t) wear.Off_(); }
     // the car he is in, how far in he is, and how firmly his hands have the wheel
     public Car car { get; private set; }
     [System.NonSerialized] public float on, grip;
@@ -161,7 +163,7 @@ public class Body : MonoBehaviour
             wear.Put(moves);
             if (mount)
             {
-                wear.Astride(mount, arms.Hands, look, hop, mountSide, dt);
+                wear.Astride(mount, arms.Hands, look, hop, mountSide, dt, front);
                 feet.Hide();
             }
             else if (car)

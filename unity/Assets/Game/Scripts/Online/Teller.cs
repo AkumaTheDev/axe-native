@@ -14,7 +14,8 @@ public static class Teller
         var c = b.Carrier;
         t.speed = b.Down ? b.doll.parts["pelvis"].body.linearVelocity : c ? b.CarryGoing : b.flight.across + Vector3.up * b.flight.up;
         t.has = (c ? Told.Has.Rides : 0) | (b.Down ? Told.Has.Down : 0) | (!b.Down && b.flight.thrust ? Told.Has.Jet : 0);
-        Vector3 from = c ? c.transform.position : t.place;
+        // (behind somebody: from the hide under him)
+        Vector3 from = c ? b.mount && b.front ? b.mount.Touch("seat2", out _) : c.transform.position : t.place;
         Quaternion turn = c ? c.transform.rotation : Quaternion.Euler(0, t.yaw, 0), un = Quaternion.Inverse(turn);
         t.hips = un * (bones[0].position - from);
         t.turn[0] = un * bones[0].rotation;

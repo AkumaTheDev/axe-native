@@ -8,6 +8,7 @@ public partial class Player
     // the seat he has asked for and not been given yet
     Online.Other wantsOf;
     int wantsPlace;
+    bool wantsCat;
     float wantsSince;
     const float Doorway = 2.3f;
 
@@ -22,7 +23,7 @@ public partial class Player
         float near = Doorway;
         foreach (var o in Online.Main.others.Values)
         {
-            if (!o.car || !o.car.gameObject.activeSelf || o.sits != null || Mathf.Abs(o.car.Speed) > .6f || o.car.transform.up.y < .75f) continue;
+            if (!o.car || !o.car.gameObject.activeSelf || o.seat != null || Mathf.Abs(o.car.Speed) > .6f || o.car.transform.up.y < .75f) continue;
             for (int i = 1; i < 4; i++)
             {
                 Vector3 p = o.car.frame.TransformPoint(Turned_(i, i < 2 ? PullsAt_ : PullsBack));
@@ -39,9 +40,16 @@ public partial class Player
         var o = DoorNear(out int at);
         if (o == null || Drivable && Vector3.Distance(body.moves.At, Beside_(PullsAt)) < Vector3.Distance(body.moves.At, o.car.frame.TransformPoint(Turned_(at, at < 2 ? PullsAt_ : PullsBack)))) return false;
         if (wantsOf != null && Time.time - wantsSince < 1.5f) return true;
-        wantsOf = o; wantsPlace = at; wantsSince = Time.time;
+        wantsOf = o; wantsPlace = at; wantsCat = false; wantsSince = Time.time;
         Online.Main.Ask($"{{\"sit\":{{\"on\":{o.id},\"kind\":\"car\",\"place\":{at}}}}}");
         return true;
+    }
+
+    // what carries him is somebody else's and has just been moved (Online.cs): he goes with it in this same picture, not in the next one
+    public void Goes_Along()
+    {
+        if (place > 0 && rides && Aboard) Inside();
+        else if (behind && Held_ && Rides) Upon();
     }
 
     // the server's answer
@@ -50,8 +58,9 @@ public partial class Player
         var o = wantsOf;
         wantsOf = null;
         if (!yes) return;
-        if (o == null || s.on != o.id || s.place != wantsPlace || s.kind != "car" || !o.car || !Free_) { Online.Main.Ask("{\"up\":1}"); return; }
-        Sit(o.id, o.car, s.place);
+        bool cat_ = s.kind == "tiger";
+        if (o == null || s.on != o.id || s.place != wantsPlace || cat_ != wantsCat || !(cat_ ? o.cat : o.car) || !Free_) { Online.Main.Ask("{\"up\":1}"); return; }
+        if (cat_) Climb(o.id, o.cat, o.g); else Sit(o.id, o.car, s.place);
     }
     public void Sit(int owner, Car c, int at)
     {

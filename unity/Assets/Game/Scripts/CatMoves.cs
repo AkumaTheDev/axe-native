@@ -16,7 +16,7 @@ public class CatMoves
         // for each key and paw: does it carry weight
         public byte[] down;
     }
-    public class Spot { public float[] share; public Vector3[] at, face; public int[] bone; public float[] weight; }
+    [System.Serializable] public class Spot { public float[] share; public Vector3[] at, face; public int[] bone; public float[] weight; }
     public readonly System.Collections.Generic.Dictionary<string, Clip> clips = new System.Collections.Generic.Dictionary<string, Clip>();
     public readonly System.Collections.Generic.Dictionary<string, Spot> spots = new System.Collections.Generic.Dictionary<string, Spot>();
     readonly Vector4[] turns;

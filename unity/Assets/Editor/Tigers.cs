@@ -61,6 +61,7 @@ public static partial class Build
         t.skin.quality = SkinQuality.Bone4;
         t.skin.updateWhenOffscreen = true;
         t.file = Load<TextAsset>("Resources/tiger/moves.bytes");
+        SecondSeat(t, mesh);
         // what walls and trunks meet: its body, and him sitting on it
         t.trunk = o.AddComponent<CapsuleCollider>();
         t.trunk.isTrigger = true;

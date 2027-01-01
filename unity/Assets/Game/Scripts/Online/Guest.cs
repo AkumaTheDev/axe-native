@@ -50,13 +50,14 @@ public class Guest : MonoBehaviour
     }
 
     // carrier: the car or tiger that he rides on, as it is drawn here in this picture
-    public void Stand(float dt, Transform carrier)
+    // on: the place on it that his hips are told from, when that is not its own middle
+    public void Stand(float dt, Transform carrier, Vector3? on_ = null)
     {
         Told t = now;
         Quaternion turn = Quaternion.Euler(0, t.yaw, 0);
         transform.SetPositionAndRotation(t.place, turn);
         bool rides = (t.has & Told.Has.Rides) != 0 && carrier;
-        Vector3 from = rides ? carrier.position : t.place;
+        Vector3 from = rides ? on_ ?? carrier.position : t.place;
         if (rides) turn = carrier.rotation;
         bones[0].SetPositionAndRotation(from + turn * t.hips, turn * t.turn[0]);
         for (int i = 1; i < bones.Length; i++) bones[i].localRotation = t.turn[i];

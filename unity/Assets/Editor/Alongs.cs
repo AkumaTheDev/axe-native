@@ -87,6 +87,7 @@ static partial class Build
             Need(o.car.Down_(win) > .99f && o.car.Lowered(win), $"window {win} does not go down: {o.car.Down_(win):0.00}");
             See($"97-window{place}-down", side * 3.1f, .95f, z + .1f, side * .3f, .4f, z, 34);
             int before = him_bombs.Flying;
+            Vector3 stood_ = t.on, passes = Vector3.zero, was_ = Vector3.zero;
             t.onSpeed = o.car.transform.forward * 15;
             who.aimAt = o.car.transform.TransformPoint(new Vector3(side * 14, .3f, 8));
             who.Sling();
@@ -94,16 +95,27 @@ static partial class Build
             for (int i = 0; i < 60; i++)
             {
                 Step(); who.Fling(Fixed);
-                if (who.Flings) reach = Mathf.Min(reach, Vector3.Distance(him.arms.Hands.Palm(place % 2), o.car.frame.TransformPoint(o.car.Opening(win) + new Vector3(side * .1f, .06f, 0))));
-                if (i == 14) See($"97-window{place}-winds", side * 2.6f, 1.0f, z + 1.1f, side * .5f, .55f, z, 40);
+                if (who.Flings) reach = Mathf.Min(reach, Vector3.Distance(him.arms.Hands.Palm(place % 2), o.car.frame.TransformPoint(o.car.Opening(win))));
+                if (i == 14) See($"97-window{place}-winds", side * 2.0f, 1.0f, z + .9f, side * .5f, .62f, z, 34);
                 if (him_bombs.Flying > before && let < 0)
                 {
                     let = i;
-                    See($"97-window{place}-throws", side * 2.6f, 1.0f, z + 1.1f, side * .5f, .55f, z, 40);
+                    See($"97-window{place}-throws", side * 2.0f, 1.0f, z + .9f, side * .5f, .62f, z, 34);
                     Vector3 local = o.car.frame.InverseTransformPoint(him_bombs.Last);
-                    Need(local.x * side > 1, $"the grenade of seat {place} starts inside the car, at {local}");
+                    was_ = local;
+                    Need(Vector3.Distance(him_bombs.Last, him.arms.Hands.Palm(place % 2)) < .12f, $"the grenade of seat {place} does not leave his hand but {local}");
                 }
-                if (let >= 0 && i < let + 20) him_bombs.Tick(Fixed);
+                if (let >= 0 && i < let + 20)
+                {
+                    // finely, to see where it goes through the side of the car
+                    for (int q = 0; q < 8; q++)
+                    {
+                        him_bombs.Tick(Fixed / 8);
+                        Vector3 l = o.car.frame.InverseTransformPoint(him_bombs.Last) + Quaternion.Inverse(o.car.frame.rotation) * t.onSpeed * (Fixed * (1 - (q + 1) / 8f) / Car.Big);
+                        if (Mathf.Abs(was_.x) < .78f && Mathf.Abs(l.x) >= .78f) passes = l;
+                        was_ = l;
+                    }
+                }
             }
             Need(let >= 0, "no grenade leaves seat " + place);
             if (let >= 0)
@@ -111,11 +123,14 @@ static partial class Build
                 Vector3 local = o.car.frame.InverseTransformPoint(him_bombs.Last);
                 Need(local.x * side > 2.5f, $"the grenade of seat {place} does not get away from the car: {local}");
             }
-            Need(reach < .16f, $"his hand comes no nearer than {reach * 1000:0} mm to the open window at seat {place}");
-            Debug.Log($"AXE along: seat {place}, window {win} down, grenade after {let * Fixed:0.00} s, hand {reach * 1000:0} mm from the opening");
+            Vector3 open_ = o.car.Opening(win);
+            Need(passes != Vector3.zero && passes.y > .57f && passes.y < .95f && Mathf.Abs(passes.z - open_.z) < .44f, $"the grenade of seat {place} does not go through the open window ({open_}) but at {passes}");
+            Need(reach < .5f, $"his hand comes no nearer than {reach * 1000:0} mm to the open window at seat {place}");
+            Debug.Log($"AXE along: seat {place}, window {win} down, grenade after {let * Fixed:0.00} s, hand {reach * 1000:0} mm from the opening, through it at {passes - open_}");
             who.aimAt = null;
             for (int i = 0; i < 400 && him_bombs.Flying > before; i++) him_bombs.Tick(Fixed);
             t.onSpeed = Vector3.zero;
+            t.on = stood_;
             who.Pane(0);
             for (int i = 0; i < 70; i++) { Step(); who.Fling(Fixed); }
             Need(o.car.Down_(win) < .01f, $"window {win} does not come up again");

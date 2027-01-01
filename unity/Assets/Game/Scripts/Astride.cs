@@ -20,8 +20,10 @@ public partial class Wear
     Transform[] Posed => posed ??= new List<Transform> { hips, spine, chest, upper, neck, head, thigh[0], thigh[1], shin[0], shin[1], foot[0], foot[1], toe[0], toe[1], arm[0], arm[1], fore[0], fore[1], hand[0], hand[1] }.ToArray();
 
     // on: 0 he stands beside it as 00 left him, 1 he sits; side: which side he gets on or off by (-1 left, 1 right)
-    public void Astride(Tiger t, Hands hands, Vector3 look, float on, int side, float dt)
+    // front: the one he sits behind and holds on to, if any
+    public void Astride(Tiger t, Hands hands, Vector3 look, float on, int side, float dt, Guest front = null)
     {
+        before = front;
         if (on >= 1) { Sit(t, hands, look, dt); return; }
         stood ??= new Quaternion[Posed.Length];
         for (int i = 0; i < posed.Length; i++) stood[i] = posed[i].rotation;
@@ -43,13 +45,18 @@ public partial class Wear
         Ik.Turn(thigh[1 - far], Quaternion.AngleAxis((far == 1 ? -1 : 1) * 16 * high, ahead));
     }
 
+    Guest before;
+    static readonly string[] First = { "seat", "ahead", "behind", "footL", "footR" }, Second = { "seat2", "ahead2", "behind2", "footL2", "footR2" };
+    // half as wide as the front one's waist with a palm on it, how far up his trunk the hands lie, and how far round to his front
+    const float Waist = .15f, Girdle = .55f, Round = .03f;
     readonly Vector3[] wrists = new Vector3[2];
     readonly Quaternion[] turns = new Quaternion[2];
     void Sit(Tiger t, Hands hands, Vector3 look, float dt)
     {
         foreach (var s in still) s.Key.localRotation = s.Value;
         Quaternion cat = t.frame.rotation;
-        Vector3 seat = t.Touch("seat", out _), line = (t.Touch("ahead", out _) - t.Touch("behind", out _)).normalized;
+        var spot = before ? Second : First;
+        Vector3 seat = t.Touch(spot[0], out _), line = (t.Touch(spot[1], out _) - t.Touch(spot[2], out _)).normalized;
         Quaternion back = Quaternion.LookRotation(line, Vector3.Cross(line, Vector3.ProjectOnPlane(cat * Vector3.right, line)));
         // his hips go with the back; his trunk only follows slowly, so that he does not nod with every bound
         float pitch = Mathf.DeltaAngle(0, (Quaternion.Inverse(cat) * back).eulerAngles.x) * .75f;
@@ -65,6 +72,14 @@ public partial class Wear
         for (int i = 0; i < 2; i++)
         {
             int s = i == 0 ? -1 : 1;
+            if (before)
+            {
+                // on both sides of the front one's waist, the fingers round to his belly
+                Vector3 low = before.Bone(0).position, trunk = (before.Bone(2).position - low), across = cat * Vector3.right, ahead = Vector3.Cross(across, trunk.normalized);
+                wrist[i] = low + trunk * Girdle + across * (s * Waist) + ahead * (Round - .06f);
+                turn[i] = hands.Turned(i, (ahead - across * (s * .35f)).normalized, trunk.normalized);
+                continue;
+            }
             Vector3 g = t.Touch(i == 0 ? "handL" : "handR", out var face);
             wrist[i] = g + face * Palm + cat * new Vector3(0, .012f, -.05f);
             turn[i] = hands.Turned(i, g + face * (Palm * .835f) + cat * new Vector3(-s * .01f, 0, .03f) - wrist[i], cat * Vector3.left * s);
@@ -95,7 +110,7 @@ public partial class Wear
         for (int i = 0; i < 2; i++)
         {
             int s = i == 0 ? -1 : 1;
-            Vector3 flank = t.Touch(i == 0 ? "footL" : "footR", out var face), ankle = flank + face * Off;
+            Vector3 flank = t.Touch(spot[3 + i], out var face), ankle = flank + face * Off;
             Leg(i, pelvis, ankle, cat * new Vector3(s * .226f, .519f, .14f));
             // the shoe hangs level along the flank, its toes a little out
             Quaternion shoe = Quaternion.LookRotation(cat * new Vector3(s * .2f, -.06f, 1), cat * Vector3.up);

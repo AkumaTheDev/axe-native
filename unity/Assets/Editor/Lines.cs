@@ -7,7 +7,7 @@ using UnityEngine;
 // line that is late, bunched and full of holes.
 static partial class Build
 {
-    static void Lines() { Said_(); Calls(); Meet(); Along(); }
+    static void Lines() { Said_(); Calls(); Meet(); Along(); Both(); }
 
     // the line itself against a small server here: the greeting, words and bytes both ways, a message in two pieces, and the end
     static void Calls()

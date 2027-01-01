@@ -18,7 +18,7 @@ public class Online : MonoBehaviour
     public Tiger tigerLike;
 
     // what happens once (the second byte of an event)
-    public const int Door = 3, Window = 4, Bomb = 5;
+    public const int Door = 3, Window = 4, Bomb = 5, Slung = 6;
 
     [Serializable] public class Place { public int on; public string kind; public int place; }
     [Serializable] class One { public int id; public string name, look; public Place sits; }
@@ -29,7 +29,8 @@ public class Online : MonoBehaviour
     {
         public int id;
         public string name, look;
-        public Place sits;
+        // his seat as the server has it, and as this phone shows it: what is shown is a moment old, so he keeps it until he is seen to get up
+        public Place sits, seat;
         public Guest g;
         public Car car;
         public Tiger cat;
@@ -140,6 +141,13 @@ public class Online : MonoBehaviour
             Vector3 at = wire.Place(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
             if (!wire.Broken && others.ContainsKey(who) && (at - player.transform.position).magnitude < 200) player.bombs.Comes(at, vel);
         }
+        if (kind == Slung)
+        {
+            int of = wire.UShort();
+            Vector3 at = wire.Near(), vel = new Vector3(wire.Part(120), wire.Part(120), wire.Part(120));
+            Car from = of == Me ? player.car : others.TryGetValue(of, out var h) ? h.car : null;
+            if (!wire.Broken && others.ContainsKey(who) && from && from.gameObject.activeSelf) player.bombs.Comes(from.frame.TransformPoint(at), from.frame.rotation * vel + from.Going);
+        }
         if (kind is Door or Window)
         {
             int of = wire.UShort(), part = wire.Byte(), open = wire.Byte();
@@ -178,7 +186,8 @@ public class Online : MonoBehaviour
             if (now - o.heard < 2) Company = true;
             if (!here) { o.g.Hide(); if (o.car) o.car.gameObject.SetActive(false); if (o.cat) o.cat.gameObject.SetActive(false); continue; }
             // what he drives or has left standing; only one new thing in a picture, so that nobody's coming is felt
-            bool rides = (o.Now.has & Told.Has.Rides) != 0 && o.sits == null, car = (o.Now.has & Told.Has.Car) != 0, cat = (o.Now.has & Told.Has.Tiger) != 0;
+            if (o.sits != null) o.seat = o.sits; else if ((o.Now.has & Told.Has.Rides) == 0) o.seat = null;
+            bool rides = (o.Now.has & Told.Has.Rides) != 0 && o.seat == null, car = (o.Now.has & Told.Has.Car) != 0, cat = (o.Now.has & Told.Has.Tiger) != 0;
             if (car && !o.car && carLike && made++ == 0) { o.car = Instantiate(carLike); o.car.name = "Car of " + o.id; o.car.gameObject.SetActive(true); o.car.Ghost(); }
             if (cat && !o.cat && tigerLike && made++ == 0) { o.cat = Instantiate(tigerLike); o.cat.name = "Tiger of " + o.id; o.cat.gameObject.SetActive(true); o.cat.Ghost(); }
             if (o.car) { if (o.car.gameObject.activeSelf != car) o.car.gameObject.SetActive(car); if (car) o.car.Follow(o.Now, rides, dt); }
@@ -189,18 +198,20 @@ public class Online : MonoBehaviour
             if (!o.g || now - o.heard >= 6 || o.g.play.Count == 0) continue;
             if (!o.g.gameObject.activeSelf) o.g.gameObject.SetActive(true);
             if (!o.dressed) { o.dressed = true; o.g.clothes.Wear(o.look); }
-            o.g.Stand(dt, Carrier(o));
+            var on = Carrier(o);
+            o.g.Stand(dt, on, on && o.seat != null && o.seat.kind == "tiger" ? on.GetComponent<Tiger>().Touch("seat2", out _) : (Vector3?)null);
         }
+        player.Goes_Along();
     }
 
     // the car or tiger he sits on: his own, somebody else's, or the one of the player on this phone
     public Transform Carrier(Other o)
     {
         if ((o.Now.has & Told.Has.Rides) == 0) return null;
-        if (o.sits == null) return (o.Now.has & Told.Has.Car) != 0 ? o.car ? o.car.transform : null : o.cat ? o.cat.transform : null;
-        bool inCar = o.sits.kind == "car";
-        if (o.sits.on == Me) return inCar ? player.car.transform : player.tiger.transform;
-        if (!others.TryGetValue(o.sits.on, out var h)) return null;
+        if (o.seat == null) return (o.Now.has & Told.Has.Car) != 0 ? o.car ? o.car.transform : null : o.cat ? o.cat.transform : null;
+        bool inCar = o.seat.kind == "car";
+        if (o.seat.on == Me) return inCar ? player.car.transform : player.tiger.transform;
+        if (!others.TryGetValue(o.seat.on, out var h)) return null;
         return inCar ? h.car ? h.car.transform : null : h.cat ? h.cat.transform : null;
     }
 }

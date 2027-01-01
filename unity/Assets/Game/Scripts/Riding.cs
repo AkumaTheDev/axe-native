@@ -19,6 +19,7 @@ public partial class Player
 
     public bool GetOn()
     {
+        if (GetOnWith()) return true;
         if (!Mountable) return false;
         side = Vector3.Dot(body.moves.At - tiger.At, tiger.transform.right) < 0 ? -1 : 1;
         // no room on that side: the other one
@@ -30,11 +31,11 @@ public partial class Player
         return true;
     }
 
-    Vector3 Side(int s) => tiger.At + Quaternion.Euler(0, tiger.Yaw, 0) * new Vector3(s * Beside, 0, .12f);
+    Vector3 Side(int s) => cat.At + Quaternion.Euler(0, cat.Yaw, 0) * new Vector3(s * Beside, 0, behind ? .12f - Tiger.Second : .12f);
     static readonly Collider[] full = new Collider[8];
     // room for him to stand there, on ground about as high as the tiger's
     bool Free(int s) => Free(Side(s), out _);
-    bool Free(Vector3 at, out Vector3 floor) => Free(at, tiger.At.y, out floor);
+    bool Free(Vector3 at, out Vector3 floor) => Free(at, cat.At.y, out floor);
     // level: how high what he gets on or off stands
     bool Free(Vector3 at, float level, out Vector3 floor)
     {
@@ -52,8 +53,8 @@ public partial class Player
         Vector3 to = Side(side) - m.At;
         to.y = 0;
         went += dt;
-        m.Tell(Vector3.ClampMagnitude(to * 7, 2.9f), tiger.Yaw);
-        if (to.magnitude < .1f && Mathf.Abs(Mathf.DeltaAngle(m.Yaw, tiger.Yaw)) < 25 || went > 1.3f) Leap();
+        m.Tell(Vector3.ClampMagnitude(to * 7, 2.9f), cat.Yaw);
+        if (to.magnitude < .1f && Mathf.Abs(Mathf.DeltaAngle(m.Yaw, cat.Yaw)) < 25 || went > 1.3f) Leap();
     }
 
     void Leap()
@@ -67,20 +68,20 @@ public partial class Player
         axe.enabled = false;
         body.bare = false;
         body.Take(-1);
-        body.Mount(tiger, side);
-        tiger.Mount(this);
+        body.Mount(cat, side, before);
+        if (!behind) tiger.Mount(this);
     }
 
     public bool GetOff()
     {
-        if (seat != Seat.Sits || tiger.Airborne || tiger.Speed > Tiger.Trot + .3f) return false;
-        Vector3 back = Quaternion.Euler(0, tiger.Yaw, 0) * Vector3.back;
+        if (seat != Seat.Sits || cat.Airborne || cat.Speed > Tiger.Trot + .3f) return false;
+        Vector3 back = Quaternion.Euler(0, cat.Yaw, 0) * Vector3.back;
         if (Free(Side(-1), out ground)) side = -1;
         else if (Free(Side(1), out ground)) side = 1;
-        else if (Free(tiger.At + back * 2.3f, out ground)) side = -1;
+        else if (Free(cat.At + back * 2.3f, out ground)) side = -1;
         else return false;
         seat = Seat.Off;
-        turned = tiger.Yaw;
+        turned = cat.Yaw;
         // 00 stands there already; the picture of him follows
         body.moves.Place(ground, turned);
         body.flight.Read(body.moves);
@@ -94,13 +95,15 @@ public partial class Player
         if (seat == Seat.None) return;
         bool on = Rides;
         seat = Seat.None;
-        tiger.Leave();
+        if (!behind) tiger.Leave();
         body.Mount(null, side);
+        OffBehind();
         if (on) Hold(holds);
     }
 
     void Riding(float dt)
     {
+        if (behind) { RidingBehind(dt); return; }
         bool sits = seat == Seat.Sits;
         Steer(sits ? hud.Stick : Vector2.zero, cam.Yaw, sits && hud.Held("cross"), dt);
         if (!sits || seat != Seat.Sits) return;
@@ -114,23 +117,30 @@ public partial class Player
 
     public void Steer(Vector2 stick, float yaw, bool jump, float dt)
     {
-        tiger.Go(Quaternion.Euler(0, yaw, 0) * new Vector3(stick.x, 0, stick.y), Pace(stick.magnitude), jump, dt);
+        if (!behind) tiger.Go(Quaternion.Euler(0, yaw, 0) * new Vector3(stick.x, 0, stick.y), Pace(stick.magnitude), jump, dt);
         if (seat == Seat.Up && (hop += dt / HopUp) >= 1) { hop = 1; seat = Seat.Sits; }
         if (seat == Seat.Off && (hop -= dt / HopOff) <= 0) { Land_(); return; }
         body.hop = hop;
-        float on = Ik.Smooth(hop);
-        transform.SetPositionAndRotation(Vector3.Lerp(ground, tiger.At, on), Quaternion.Euler(0, Mathf.LerpAngle(turned, tiger.Yaw, on), 0));
+        Upon();
         var f = body.flight;
-        Vector3 v = tiger.Going;
+        Vector3 v = cat.Going;
         f.across = new Vector3(v.x, 0, v.z); f.up = v.y; f.thrust = false; f.Airborne = false; f.fell = 0;
+    }
+
+    void Upon()
+    {
+        float on = Ik.Smooth(hop);
+        Vector3 at = behind ? cat.At - Quaternion.Euler(0, cat.Yaw, 0) * Vector3.forward * Tiger.Second : cat.At;
+        transform.SetPositionAndRotation(Vector3.Lerp(ground, at, on), Quaternion.Euler(0, Mathf.LerpAngle(turned, cat.Yaw, on), 0));
     }
 
     void Land_()
     {
         seat = Seat.None;
         hop = 0;
-        tiger.Leave();
+        if (!behind) tiger.Leave();
         body.Mount(null, side);
+        OffBehind();
         body.flight.Read(body.moves);
         transform.SetPositionAndRotation(body.moves.At, Quaternion.Euler(0, body.moves.Yaw, 0));
         Hold(holds);
@@ -140,6 +150,8 @@ public partial class Player
     public string TigerHint(out Vector3 at)
     {
         at = Vector3.zero;
+        if (behind) { at = cat ? cat.Over + Vector3.up * .95f : at; return cat && seat == Seat.Sits && cat.Speed < .1f ? "Get off" : null; }
+        if (BehindHint(out at) is string with) return with;
         if (!tiger || trip != Trip.None) return null;
         at = tiger.Over;
         if (seat == Seat.Sits && tiger.Speed == 0 && tiger.Doing == null) { at += Vector3.up * .95f; return "Get off"; }

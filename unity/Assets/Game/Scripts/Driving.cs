@@ -213,12 +213,17 @@ public partial class Player
         var pull = Door_.t.TransformPoint(Door_.inner);
         body.wear_.grabs = trip is Trip.Shuts or Trip.Opens && Door_.open < .42f ? pull : (Vector3?)null;
         body.grip = place == 0 && trip == Trip.Sits && tripAt > .15f ? 1 : 0;
-        Vector3 at = ride.frame.TransformPoint(Wear.SeatAt(on, place));
-        float k = Ik.Smooth(on * 4);
-        transform.SetPositionAndRotation(Vector3.Lerp(ground, at - Vector3.up * .5f, k), Quaternion.Euler(0, Mathf.LerpAngle(turned, ride.Yaw, k), 0));
+        Inside();
         var f = body.flight;
         Vector3 v = ride.Going;
         f.across = new Vector3(v.x, 0, v.z); f.up = v.y; f.thrust = false; f.Airborne = false; f.fell = 0;
+    }
+
+    void Inside()
+    {
+        Vector3 at = ride.frame.TransformPoint(Wear.SeatAt(on, place));
+        float k = Ik.Smooth(on * 4);
+        transform.SetPositionAndRotation(Vector3.Lerp(ground, at - Vector3.up * .5f, k), Quaternion.Euler(0, Mathf.LerpAngle(turned, ride.Yaw, k), 0));
     }
 
     void Stands()

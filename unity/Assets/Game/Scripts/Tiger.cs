@@ -10,6 +10,9 @@ public partial class Tiger : MonoBehaviour
     public SkinnedMeshRenderer skin;
     public Transform shade;
     public TextAsset file;
+    // where a second rider touches it (Editor/Pillions.cs); the first one's places are in the file
+    public string[] moreNames;
+    public CatMoves.Spot[] more;
     public CapsuleCollider trunk, sitter;
 
     // as large as Axe's (blender/tiger.py makes it so); what is measured on its body goes by this
@@ -57,6 +60,7 @@ public partial class Tiger : MonoBehaviour
         if (moves != null) return;
         if (!ghost) Main = this;
         moves = new CatMoves(file.bytes, bones.Length);
+        for (int i = 0; more != null && i < more.Length; i++) moves.spots[moreNames[i]] = more[i];
         binds = skin.sharedMesh.bindposes;
         jaw = B("c_jaw_00"); head = B("c_head_00");
         spine = new[] { B("c_spine_00"), B("c_spine_01"), B("c_spine_02"), B("c_spine_03") };
@@ -98,6 +102,8 @@ public partial class Tiger : MonoBehaviour
 
     // ---- getting on and off
     public bool Near(Vector3 p) { Vector3 d = p - At; float up = Mathf.Abs(d.y); d.y = 0; return !Rider && up < 1.2f && d.magnitude < Reach; }
+    // how far behind the first rider the second one sits (m)
+    public const float Second = .46f;
     public Vector3 Over => At + Vector3.up * 2.05f;
     public void Mount(Player p) { Rider = p; since = 0; waits = false; }
     public void Leave() { Rider = null; waits = false; }
