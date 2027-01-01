@@ -200,7 +200,7 @@ public static partial class Build
         van.Driven = false;
 
         // on a long flat strip of tarmac, by its own handling file
-        var strip = Strip(new Vector3(home.x, home.y + 60, home.z + 2000), 4200, 60);
+        var strip = Strip(new Vector3(home.x, home.y + 60, home.z + 2000), 4200, 400);
         van.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0);
         van.Driven = true; van.motor.Start(true);
         void Goes(int n, float go, float steer = 0, Action<int> each = null) { for (int i = 0; i < n; i++) { van.Drive(go, steer, false); van.Tick(Fixed); Physics.Simulate(Fixed); van.Show(Fixed); each?.Invoke(i); } }
@@ -221,7 +221,9 @@ public static partial class Build
         van.Place(new Vector3(home.x, home.y + 60.6f, home.z), 0);
         Goes(420, .7f);
         float lean = 1, turned = van.Yaw;
-        Goes(240, .3f, 1, i => lean = Mathf.Min(lean, van.transform.up.y));
+        var leans = new List<string>();
+        Goes(240, .3f, 1, i => { lean = Mathf.Min(lean, van.transform.up.y); if (i % 20 == 19) leans.Add($"{Mathf.Acos(Mathf.Min(1, van.transform.up.y)) * Mathf.Rad2Deg:0.0} at {Kmh():0} on {van.Standing}"); });
+        Debug.Log("AXE van: leans in the bend " + string.Join(", ", leans));
         Debug.Log($"AXE van: full lock at speed turns it {Mathf.Abs(Mathf.DeltaAngle(turned, van.Yaw)):0} degrees in 4 s, it leans {Mathf.Acos(lean) * Mathf.Rad2Deg:0.0} at most");
         Need(lean > .9f, "the van falls over in a bend");
         UnityEngine.Object.DestroyImmediate(strip);

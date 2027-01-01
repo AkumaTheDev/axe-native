@@ -306,6 +306,17 @@ public static partial class Build
             {
                 Vector3 from = W(a * 1.85f + .35f, .05f, b * 1.9f + .3f);
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .32f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
+                // nor from within a solid block, which a mesh does not notice by itself: from above one goes into more of them than comes out again
+                if (mark == "__two_")
+                {
+                    int into = 0;
+                    for (int way = 0; way < 2; way++)
+                    {
+                        Vector3 p = from + Vector3.up * (way == 0 ? 14 : .5f), to_ = from + Vector3.up * (way == 0 ? .5f : 14);
+                        for (int guard = 0; guard < 60 && Physics.Linecast(p, to_, out var h, Feet.World, QueryTriggerInteraction.Ignore); guard++) { into += way == 0 ? 1 : -1; p = h.point + (to_ - p).normalized * .002f; }
+                    }
+                    if (into > 0) { shut++; continue; }
+                }
                 // not from the inside of something hollow and closed, where nobody can be: its top is met from above, but not from below
                 if (Physics.Linecast(from + Vector3.up * 3.1f, from + Vector3.up * .5f, out var top, Feet.World, QueryTriggerInteraction.Ignore) && !Physics.Raycast(from + Vector3.up * .5f, Vector3.up, top.point.y - from.y - .4f, Feet.World, QueryTriggerInteraction.Ignore)) { shut++; continue; }
                 for (int k = 0; k < 4; k++)

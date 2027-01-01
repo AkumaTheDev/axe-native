@@ -61,7 +61,7 @@ public static class Land
     public static readonly Spot Grounds = new Spot { place = Place.Yard, at = new Vector2(-11.5f, -32), half = new Vector2(22.5f, 28), turn = 0, height = WareHeight, edge = 11, id = Key(1 << 20, 1) };
     // the second Zabubus shop: a corner house by the crossroads far up the road (blender/two.py), its doors to the crossing; paving goes from it
     // to both roads (Paving.cs). The roads run level past it, a kerb's height under it
-    public static readonly Vector2 TwoAt = new Vector2(-130.9f, 711.3f), TwoHalf = new Vector2(16.5f, 12.7f);
+    public static readonly Vector2 TwoAt = new Vector2(-129.4f, 712.8f), TwoHalf = new Vector2(16.5f, 12.7f);
     public static readonly float TwoRoad = Roads.Low(TwoAt);
     public static readonly Spot Two = new Spot { place = Place.Two, at = TwoAt, half = TwoHalf, turn = 0, height = TwoRoad + Roads.Kerb, edge = 12, id = Key(1 << 20, 2) };
     public const float Slab = .1f, WayIn = -50.5f, WayOut = -8.5f;

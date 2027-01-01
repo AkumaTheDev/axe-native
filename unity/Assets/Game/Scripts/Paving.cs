@@ -111,7 +111,7 @@ public partial class Tarmac
             }
             if (i == 0) continue;
             int a = (i - 1) * (Deep + 1), c = a + Deep + 1;
-            for (int j = 0; j < Deep; j++) h.Quad(a + j, a + j + 1, c + j, c + j + 1);
+            for (int j = 0; j < Deep; j++) h.Quad(a + j, c + j, a + j + 1, c + j + 1);
         }
         // and all round the house, flat
         float y = Land.Two.height + .006f;
