@@ -59,7 +59,7 @@ public partial class Player
         wantsOf = null;
         if (!yes) return;
         bool cat_ = s.kind == "tiger";
-        if (o == null || s.on != o.id || s.place != wantsPlace || cat_ != wantsCat || !(cat_ ? o.cat : o.car) || !Free_) { Online.Main.Ask("{\"up\":1}"); return; }
+        if (o == null || s.on != o.id || s.place != wantsPlace || cat_ != wantsCat || (cat_ ? !o.cat : !o.car) || !Free_) { Online.Main.Ask("{\"up\":1}"); return; }
         if (cat_) Climb(o.id, o.cat, o.g); else Sit(o.id, o.car, s.place);
     }
     public void Sit(int owner, Car c, int at)
