@@ -186,7 +186,7 @@ public static partial class Build
     // he walks up to the box by himself and his finger is on the button; then the lights change for him, and the others are told
     static void Pushed_(Tarmac tar, Tarmac.Spot spot)
     {
-        var on = Online.Main; Online.Main = null;
+        var on = Online.Main; Online.Main = null; Tarmac.Main = tar;
         spot.man = spot.before = spot.asked = -1e9;
         Player.Main = who;
         var b = tar.Before_(Beside(Roads.Crossing, -(Roads.Wide(99) + .8f), 0), 2.5f);

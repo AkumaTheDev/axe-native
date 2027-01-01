@@ -5,8 +5,9 @@ public partial class Player
 {
     Tarmac.Button goes;
     float goesFor, pushes;
-    // where he stands for it: an arm's length off, his left shoulder before it
-    const float Off_Box = .36f, Beside_Box = .13f;
+    // where he stands for it: the button is a quarter of a metre over his shoulder and his arm is 42 cm long, so close to it, and a little to
+    // its right, so that his cap is not in the box
+    const float Off_Box = .26f, Beside_Box = .22f;
     public bool Pushing => goes != null;
 
     Tarmac.Button Pushable()

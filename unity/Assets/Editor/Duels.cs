@@ -82,7 +82,7 @@ static partial class Build
         Need(who.Health == Player.Whole, $"he starts with {who.Health}");
         // the other one pushes the button of some lights: what is sent is what is understood
         {
-            var tar = World.Main.tarmac; heard.Clear();
+            var tar = World.Main.tarmac; heard.Clear(); Tarmac.Main = tar;
             on.Pushed(false, 7, -4, 12.34f);
             var lit = tar.SpotOf(false, 7, -4); lit.man = lit.before = lit.asked = -1e9;
             byte[] said_ = heard[heard.Count - 1];
