@@ -28,6 +28,7 @@ public static partial class Build
             Directory.CreateDirectory(Out);
             Settings();
             MakeScene();
+            Shades();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) throw new Exception("no graphics, no check pictures");
             Look();
             // "look ..." in ci/stage: only the checks and their pictures; "app": the app follows if all is right; "app wear": the same, with every picture of that part
@@ -40,6 +41,35 @@ public static partial class Build
             Debug.LogException(e);
             EditorApplication.Exit(1);
         }
+    }
+
+    // every drawing of ours is put into the phones' own language before anything else: what does not go into it is drawn wrong there and nowhere else
+    static void Shades()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int many = 0; var bad = new List<string>();
+        string[][] sets = { new[] { "DIRECTIONAL" }, new[] { "DIRECTIONAL", "FOG_EXP2", "SHADOWS_SCREEN" }, new[] { "DIRECTIONAL", "FOG_EXP2", "VERTEXLIGHT_ON" } };
+        foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/Game/Shaders" }))
+        {
+            var s = AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid));
+            var knows = new HashSet<string>(s.keywordSpace.keywordNames);
+            var data = ShaderUtil.GetShaderData(s);
+            for (int k = 0; k < data.SubshaderCount; k++)
+                for (int p = 0; p < data.GetSubshader(k).PassCount; p++)
+                    foreach (var set in sets)
+                        foreach (string own in new[] { null, "SLABS" })
+                        {
+                            if (own != null && !knows.Contains(own)) continue;
+                            var words = new List<string>();
+                            foreach (string w in set) if (knows.Contains(w)) words.Add(w);
+                            if (own != null) words.Add(own);
+                            var made = data.GetSubshader(k).GetPass(p).CompileVariant(UnityEditor.Rendering.ShaderType.Fragment, words.ToArray(), UnityEditor.Rendering.ShaderCompilerPlatform.Vulkan, BuildTarget.Android);
+                            many++;
+                            foreach (var m in made.Messages) if (m.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error) bad.Add($"{s.name} [{string.Join(" ", words)}]: {m.message} at line {m.line}");
+                        }
+        }
+        Debug.Log($"AXE drawings: {many} tried for the phone in {clock.Elapsed.TotalSeconds:0} s, {bad.Count} do not go");
+        if (bad.Count > 0) throw new Exception("drawings that no phone can use: " + string.Join("; ", bad));
     }
 
     // Unity's own build servers call this first, then build the app themselves
@@ -362,6 +392,6 @@ public static partial class Build
         string apk = Environment.GetEnvironmentVariable("APK") ?? "schizo-axe.apk";
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = apk, target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC });
         Debug.Log($"AXE app {r.summary.result} {r.summary.totalErrors} errors, {r.summary.totalSize >> 20} MB");
-        if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("app build failed");
+        if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded || r.summary.totalErrors > 0) throw new Exception("app build failed");
     }
 }

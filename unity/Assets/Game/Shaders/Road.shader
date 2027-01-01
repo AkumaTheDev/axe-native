@@ -63,18 +63,20 @@ Shader "Axe/Road"
             float Dash (float v, float mark, float gap, float e) { float p = mark + gap, f = abs(frac(v / p) * p - p * .5); return lerp(saturate((mark * .5 - f) / max(e, 1e-4) + .5), mark / p, saturate(e / p * 1.5 - .5)); }
             half4 frag (Way i) : SV_Target
             {
-                half kind = i.what.x;
+                // (what is made of steps is worked out in full precision: the phones' compiler breaks on them in half)
+                float kind = i.what.x;
                 // a kerb stands up: its stone is laid round it and not seen through from above
                 float2 w = kind > 2.5 && kind < 3.5 ? i.uv.yx * float2(1, 1.7) : i.at.xz;
                 float Tar = abs(i.uv.w);
-                half kerb = saturate(kind - 2), eye = saturate(kind - 3);
+                float kerb = saturate(kind - 2), eye = saturate(kind - 3);
                 kerb = kerb - eye;
-                half mark_ = step(4.5, kind);
+                float mark_ = step(4.5, kind);
                 // (the glass of a stud: white, red or amber)
-                half3 glow = i.what.y < .5 ? half3(.9, .92, .85) : i.what.y < 1.5 ? half3(1, .05, .03) : half3(1, .45, .03);
+                float part_ = i.what.y;
+                float3 glow = lerp(lerp(float3(.9, .92, .85), float3(1, .05, .03), step(.5, part_)), float3(1, .45, .03), step(1.5, part_));
                 eye *= 1 - mark_;
                 // 6 the motorway, 7 its slip roads
-                half mway = step(5.5, kind) * step(kind, 6.5), slip = step(6.5, kind);
+                float mway = step(5.5, kind) * step(kind, 6.5), slip = step(6.5, kind);
                 mark_ *= 1 - mway - slip;
                 #ifdef SLABS
                 // slabs 1.1 m long, their long joints across the way one walks (the scan has them upright: 6 beside each other, 3 in a row)
@@ -118,23 +120,24 @@ Shader "Axe/Road"
                 c = lerp(c, tex2D(_Worn, w * .256).rgb, old * .85) * (.50 + .26 * far.x) * half3(.96, 1, 1.05);
                 half rough = lerp(.80, .92, d.r) , stand = d.g, bump = lerp(2.2, 1.4, old);
                 float u = i.uv.x, v = i.uv.y, eu = max(fwidth(u), 1e-4), ev = max(fwidth(v), 1e-4), a = abs(u);
-                half ring = step(1.5, kind) * step(kind, 2.5), road = step(kind, 1.5);
+                float ring = step(1.5, kind) * step(kind, 2.5), road = step(kind, 1.5);
                 // where the tyres go it is darker and smoother, and oil drips between them
                 half lane = abs(a - Tar * .5), track = exp(-(lane - .98) * (lane - .98) * 9) * (road + mark_), oil = exp(-lane * lane * 7) * road;
                 half go = track + ring * (exp(-(a - 11) * (a - 11) * .5) + exp(-(a - 14) * (a - 14) * .5)) * .8;
                 // three lanes: two tracks in each, hardly any on the shoulder
                 float ml = (a - 3.58) / 4.87, mf = abs(frac(ml) - .5) * 4.87;
-                half on_ = step(0, ml) * step(ml, 3);
+                float on_ = step(0, ml) * step(ml, 3);
                 go += mway * on_ * exp(-(mf - 1.05) * (mf - 1.05) * 7) * .9 + slip * exp(-(a - 1.05) * (a - 1.05) * 6) * .8;
                 oil += mway * on_ * exp(-mf * mf * 6) * .8;
                 // each lane was laid on its own and in lengths, with a sealed joint between them; the shoulder is older, grit lies along it and the barrier
-                float2 bit = float2(floor(ml) + (u < 0 ? 7 : 0), floor((v + floor(ml) * 17.3) / 60));
+                float left_ = step(u, 0);
+                float2 bit = float2(floor(ml) + 7 * left_, floor((v + floor(ml) * 17.3) / 60));
                 c *= 1 + mway * on_ * (.22 * frac(sin(dot(bit, float2(12.9898, 78.233)) * .37) * 4375.85) - .16);
                 c = lerp(c, half3(.008, .008, .008), mway * .7 * (Stripe(a - 8.67, .05, eu) + Stripe(a - 13.54, .05, eu) + Stripe(a - 18.47, .05, eu)));
                 // (a motorway is laid with a darker, closer stone)
-                c *= half3(1, 1, 1) - (mway * .40 + slip * .30) * half3(.94, 1, 1.03);
+                c *= 1 - (mway * .40 + slip * .30) * float3(.94, 1, 1.03);
                 c *= 1 + mway * step(3, ml) * .24;
-                half grit = mway * (smoothstep(21.2, 22.5, a + far.y * 1.3) + smoothstep(1.3, .5, a - far.y * .9));
+                float grit = mway * (smoothstep(21.2, 22.5, a + far.y * 1.3) + smoothstep(1.3, .5, a - far.y * .9));
                 c = lerp(c, half3(.070, .062, .050) * (.5 + d.g), grit * .55);
                 c *= 1 - .17 * go - .10 * oil;
                 rough -= .16 * go;
@@ -156,11 +159,11 @@ Shader "Axe/Road"
                 white += his * Dash(u, .78, .39, eu) * (Stripe(i.uv.z - .30, .26, ez) + Stripe(i.uv.z - .82, .26, ez));
                 // edge lines 200 wide on the motorway, lane lines two metres long and seven apart, all a third larger
                 // its left line is broken where one may leave or join, and where the slip road has parted chevrons lie between the two lines
-                float out_ = i.what.y, broken = 1 - step(17, out_), parted = step(18.45, out_), cd = abs(a - (18.19 + out_) * .5);
-                float cf = abs(frac((v * (u < 0 ? 1 : -1) - cd * 1.7) / 5.5) - .5);
-                white += mway * parted * (Stripe(a - out_, .26, eu) + saturate((out_ - 18.19) * .5 - .32 - cd > 0 ? 1 : 0) * saturate((.13 - cf) / max(ev * .4, .004) + .5));
+                float out_ = part_, broken = 1 - step(17, out_), parted = step(18.45, out_), cd = abs(a - (18.19 + out_) * .5);
+                float cf = abs(frac((v * (2 * left_ - 1) - cd * 1.7) / 5.5) - .5);
+                white += mway * parted * (Stripe(a - out_, .26, eu) + step(cd, (out_ - 18.19) * .5 - .32) * saturate((.13 - cf) / max(ev * .4, .004) + .5));
                 white += mway * (Stripe(a - 18.19, .26, eu) * lerp(1, Dash(v, 1.3, 1.3, ev), broken) + Stripe(a - 3.58, .26, eu) + (Stripe(a - 8.45, .15, eu) + Stripe(a - 13.32, .15, eu)) * Dash(v, 2.67, 9.33, ev));
-                white += slip * (Stripe(u - Tar + .45, .20, eu) + Stripe(u + Tar - .45, .20, eu) * i.what.y);
+                white += slip * (Stripe(u - Tar + .45, .20, eu) + Stripe(u + Tar - .45, .20, eu) * part_);
                 half worn = saturate((far.x - .30) * 1.6 + .55 - go * .22 + (.5 - stand) * .9);
                 half2 paint = saturate(half2(white, yellow)) * lerp(.35, .97, worn);
                 c = lerp(c, half3(.60, .60, .57) * (.82 + .3 * stand), paint.x);
