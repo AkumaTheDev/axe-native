@@ -103,7 +103,7 @@ public partial class Tiger : MonoBehaviour
     // ---- getting on and off
     public bool Near(Vector3 p) { Vector3 d = p - At; float up = Mathf.Abs(d.y); d.y = 0; return !Rider && up < 1.2f && d.magnitude < Reach; }
     // how far behind the first rider the second one sits (m)
-    public const float Second = .46f;
+    public const float Second = .56f;
     public Vector3 Over => At + Vector3.up * 2.05f;
     public void Mount(Player p) { Rider = p; since = 0; waits = false; }
     public void Leave() { Rider = null; waits = false; }

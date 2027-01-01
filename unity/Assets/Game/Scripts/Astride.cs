@@ -48,7 +48,7 @@ public partial class Wear
     Guest before;
     static readonly string[] First = { "seat", "ahead", "behind", "footL", "footR" }, Second = { "seat2", "ahead2", "behind2", "footL2", "footR2" };
     // half as wide as the front one's waist with a palm on it, how far up his trunk the hands lie, and how far round to his front
-    const float Waist = .15f, Girdle = .55f, Round = .03f;
+    const float Waist = .15f, Girdle = .35f, Round = 0;
     readonly Vector3[] wrists = new Vector3[2];
     readonly Quaternion[] turns = new Quaternion[2];
     void Sit(Tiger t, Hands hands, Vector3 look, float dt)
@@ -62,7 +62,8 @@ public partial class Wear
         float pitch = Mathf.DeltaAngle(0, (Quaternion.Inverse(cat) * back).eulerAngles.x) * .75f;
         if (!sat) { steady = pitch; nod = gaze = 0; sat = true; }
         steady += (pitch - steady) * Ik.Ease(.28f, dt);
-        Quaternion pelvis = Quaternion.Slerp(cat, back, .75f) * Quaternion.AngleAxis(Tuck, Vector3.right);
+        // (behind, over the haunches, the back rocks far more than he does)
+        Quaternion pelvis = Quaternion.Slerp(cat, back, before ? .35f : .75f) * Quaternion.AngleAxis(Tuck, Vector3.right);
         hips.rotation = pelvis * straight[hips];
         hips.position = seat + back * Vector3.up * Over + pelvis * overThighs;
         float ease = (steady - pitch) * .6f;
@@ -96,10 +97,15 @@ public partial class Wear
             lean = Mathf.Min(MostLean, lean + far / .22f * Mathf.Rad2Deg);
         }
         Leans = lean;
+        // where the front one is thrown too far ahead for a moment, the hands give way along his sides instead of letting go in the air
+        if (before && Short > 0)
+            for (int i = 0; i < 2; i++) { Vector3 to_ = wrist[i] - arm[i].position; float over_ = to_.magnitude - hands.ArmLength(i) * .985f; if (over_ > 0) wrist[i] -= to_.normalized * over_; }
 
         // he looks where the camera does, as far as a neck turns
         Vector3 flat = Quaternion.Inverse(Quaternion.Euler(0, t.Yaw, 0)) * look;
         float to = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, tip = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(flat.y, -1, 1)) * Mathf.Rad2Deg * .5f, -14, 8);
+        // (behind somebody he looks past his head, a little up, or the peak of his cap is in the other's hair)
+        if (before) tip = Mathf.Min(tip, 0) - 10;
         // behind him: straight ahead rather than from one shoulder to the other
         to = Mathf.Abs(to) > 130 ? 0 : Mathf.Clamp(to, -48, 48);
         gaze += (to - gaze) * Ik.Ease(.16f, dt); nod += (tip - nod) * Ik.Ease(.16f, dt);
