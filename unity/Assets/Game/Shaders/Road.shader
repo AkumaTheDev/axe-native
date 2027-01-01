@@ -133,7 +133,7 @@ Shader "Axe/Road"
                 yellow += road * (1 - bare) * i.what.y * saturate(i.uv.z * .2 - 4) * (Stripe(a - Tar + .26, .10, eu) + Stripe(a - Tar + .52, .10, eu));
                 // give way: two broken lines across the half that drives up
                 float ez = max(fwidth(i.uv.z), 1e-4);
-                half his = road * saturate(u * sign(i.uv.w) / eu + .5);
+                half his = road * step(kind, 1.05) * saturate(u * sign(i.uv.w) / eu + .5);
                 white += his * Dash(u, .78, .39, eu) * (Stripe(i.uv.z - .30, .26, ez) + Stripe(i.uv.z - .82, .26, ez));
                 half worn = saturate((far.x - .30) * 1.6 + .55 - go * .22 + (.5 - stand) * .9);
                 half2 paint = saturate(half2(white, yellow)) * lerp(.35, .97, worn);

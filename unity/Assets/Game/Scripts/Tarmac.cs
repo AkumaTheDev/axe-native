@@ -144,7 +144,7 @@ public partial class Tarmac : MonoBehaviour
         c.sharedMaterial = hard;
         c.sharedMesh = m;
         if (kind < 2) { Signs(o.transform, kind == 1, line, part * Length); Street(o.transform, kind == 1, line, part * Length); }
-        if (kind == 2) { Arrows(o.transform, line, part); Plaques(o.transform, line, part); }
+        if (kind == 2) { if (Roads.Lit(line, part)) Junction(o.transform, line, part); else Arrows(o.transform, line, part); Plaques(o.transform, line, part); }
         if (kind == 0 && line == 0 && part == Mathf.FloorToInt(Roads.Crossing / Length)) Crossing_(o.transform);
         return o;
     }
@@ -171,12 +171,13 @@ public partial class Tarmac : MonoBehaviour
             // how sharply it bends: a warning line in the middle there, and before a roundabout
             float bend = Mathf.Abs(Roads.Slope(east, line, t + 6) - Roads.Slope(east, line, t - 6)) / 12;
             inside[i] = r < Roads.Ring - 1.3f;
+            bool lit = Roads.Lit(ring);
             for (int j = 0; j < w; j++)
             {
                 float off = Over[j] * half;
                 Vector2 p = mid + right * off;
-                float round = Vector2.Distance(p, ring);
-                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(Controlled(east, line, t) ? 1.4f : bend > .011f || r < Roads.Ring + 48 ? 1 : 0, round - Roads.Ring, towards * half, kerb));
+                float round = Before(p, ring);
+                int q = h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + Roads.Over, p.y), Up(p.x, p.y), new Vector2(off, t), new Vector4(Controlled(east, line, t) ? 1.4f : bend > .011f || r < Roads.Ring + 48 ? lit ? 1.1f : 1 : 0, round, towards * half, kerb));
                 if (j == 0) first[i] = q;
             }
             // its broken edge goes under the grass
@@ -222,6 +223,8 @@ public partial class Tarmac : MonoBehaviour
         return Done(h, "road", new Vector3(c.x, Land.Bare(c.x, c.y), c.y));
     }
     static Vector2 At_(bool east, int line, float t) { float m = Roads.Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
+    // how far before the line this is where a road ends: to give way at a roundabout, to stop at the lights
+    static float Before(Vector2 p, Vector2 ring) => Vector2.Distance(p, ring) - Roads.Size(ring) - (Roads.Lit(ring) ? Roads.Walk + JunctionStop - .95f : 0);
     static Vector2 Cross_(Vector2 p) { Roads.Round(p.x, p.y, out var mid); return mid; }
 
     // one more joint of a kerb: its face, its top, and its back that goes into the ground
@@ -278,7 +281,7 @@ public partial class Tarmac : MonoBehaviour
         for (int n = 0; n < 60; n++, i += way)
         {
             Joint(east, line, i, s, out var p, out _);
-            if (Vector2.Distance(p, ring) >= Roads.Ring + Roads.Bow && Roads.Mouth(p.x, p.y) > -.02f) break;
+            if (Vector2.Distance(p, ring) >= Roads.Size(ring) + Roads.Bow && Roads.Mouth(p.x, p.y) > -.02f) break;
         }
         return i;
     }
@@ -332,7 +335,7 @@ public partial class Tarmac : MonoBehaviour
                 {
                     Vector2 v = row[i + k, j];
                     Roads.On(its, v.x, v.y, 80, out var q);
-                    h.Add(new Vector3(v.x, Land.Bare(v.x, v.y) + Roads.Over + .009f, v.y), Up(v.x, v.y), new Vector2(q.off, q.along), new Vector4(1, Vector2.Distance(v, ring) - Roads.Ring, towards, 1));
+                    h.Add(new Vector3(v.x, Land.Bare(v.x, v.y) + Roads.Over + .009f, v.y), Up(v.x, v.y), new Vector2(q.off, q.along), new Vector4(Roads.Lit(ring) ? 1.1f : 1, Before(v, ring), towards, 1));
                 }
             for (int j = 0; j < Deep - 1; j++) h.Quad(a + Deep + j + 1, a + j + 1, a + Deep + j, a + j);
         }
@@ -344,7 +347,8 @@ public partial class Tarmac : MonoBehaviour
         var h = New();
         Vector2 mid = Roads.Cross(a, b);
         const int Round = 84;
-        float[] at = { Roads.Isle, Roads.Isle + .6f, 9.5f, 12.4f, 15, Roads.Ring - .7f, Roads.Ring, Roads.Ring + .4f };
+        bool lit = Roads.Lit(a, b);
+        float[] at = lit ? new[] { 0, 1.5f, 3, 4.5f, 6, Roads.Box - .7f, Roads.Box, Roads.Box + .4f } : new[] { Roads.Isle, Roads.Isle + .6f, 9.5f, 12.4f, 15, Roads.Ring - .7f, Roads.Ring, Roads.Ring + .4f };
         for (int i = 0; i <= Round; i++)
         {
             float g = i * 2 * Mathf.PI / Round;
@@ -353,14 +357,14 @@ public partial class Tarmac : MonoBehaviour
             {
                 Vector2 p = mid + out_ * at[j];
                 bool under = j == at.Length - 1;
-                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
+                h.Add(new Vector3(p.x, Land.Bare(p.x, p.y) + (under ? -.05f : Roads.Over + .006f), p.y), under ? Vector3.up : Up(p.x, p.y), new Vector2(lit ? 40 : at[j], g * 12.4f), new Vector4(2, 99, 0, 1));
             }
         }
         for (int i = 0; i < Round; i++)
             for (int j = 0; j < at.Length - 1; j++) { int q = i * at.Length + j, w = q + at.Length; h.Quad(w + 0, q + 0, w + 1, q + 1); }
         // the island's kerb, and the outer one where no road comes in
         int inner = -1;
-        for (int i = 0; i <= Round; i++)
+        for (int i = 0; i <= Round && !lit; i++)
         {
             float g = i * 2 * Mathf.PI / Round;
             Vector2 way = new Vector2(Mathf.Sin(g), Mathf.Cos(g));
@@ -371,7 +375,7 @@ public partial class Tarmac : MonoBehaviour
         Corner(h, mid, true, b, 1, 1, false, a, -1, 1);
         Corner(h, mid, false, a, -1, -1, true, b, -1, 1);
         Corner(h, mid, true, b, -1, -1, false, a, 1, -1);
-        return Done(h, "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
+        return Done(h, lit ? "crossroads" : "roundabout", new Vector3(mid.x, Land.Bare(mid.x, mid.y), mid.y));
     }
     void Arrows(Transform on, int a, int b)
     {
@@ -480,20 +484,21 @@ public partial class Tarmac : MonoBehaviour
                 int here = Roads.Line(!east, east ? t0 + k * 200 : 0, east ? 0 : t0 + k * 200);
                 Vector2 ring = east ? Roads.Cross(here, line) : Roads.Cross(line, here);
                 if (k > -1 && here == Roads.Line(!east, east ? t0 + (k - 1) * 200 : 0, east ? 0 : t0 + (k - 1) * 200)) continue;
-                float c = east ? ring.x : ring.y;
+                float c = east ? ring.x : ring.y, size = Roads.Size(ring);
+                bool lit = Roads.Lit(ring);
                 // before the roundabout: that it comes, then that one gives way; after it how fast one may go
-                Put(c - s * (Roads.Ring + 66), 4, 1, .95f, .95f, 2.1f);
-                Put(c - s * (Roads.Ring + 1.8f), 5, 1, 1.0f, 1.0f, 1.9f);
+                Put(c - s * (size + 66), lit ? 11 : 4, 1, .95f, .95f, 2.1f);
+                if (!lit) Put(c - s * (size + 1.8f), 5, 1, 1.0f, 1.0f, 1.9f);
                 // (a road with street lights is a 30 without being told again; past the shop it is a zone of 20, over both its ends)
                 bool zone = !east && line == 0 && here == 0 && s < 0;
                 // (just before the clothes store, not in its door)
                 if (zone) Put(Roads.Crossing + 9.6f, 10, 2, .62f, .84f, 2.1f);
-                else Put(c + s * (Roads.Ring + 21), 0, 0, .6f, .6f, 2.1f);
+                else Put(c + s * (size + 21), 0, 0, .6f, .6f, 2.1f);
                 if (!east && line == 0 && here == 0) Put(-44, s > 0 ? 10 : 0, s > 0 ? 2 : 0, s > 0 ? .62f : .6f, s > 0 ? .84f : .6f, 2.1f);
                 // a speed camera, told of before one comes to it
                 if (Watched(east, line, here) == s)
                 {
-                    float at = c - s * (Roads.Ring + Watch);
+                    float at = c - s * (size + Watch);
                     Put(at - s * Told, 9, 2, .5f, .83f, 2.1f);
                     if (at >= t0 && at < t0 + Length) Camera_(on, east, line, at, s);
                 }

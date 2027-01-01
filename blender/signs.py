@@ -81,6 +81,11 @@ def zone(im,d,w,h):
     e=w*.02;d.rounded_rectangle((e,e,w-e,h-e),w*.05,outline=BLK,width=int(w*.018))
     roundel(d,w/2,h*.38,w*.40,'20');word('ZONE',w*.17,h*.755,w*.125,h*.125,w*.055,w*.038,d)
 tall(10,1.36,WHT,zone)
+# traffic lights ahead (diagram 543)
+im,d=tri();r=M*.047;x=M*.5
+d.rounded_rectangle((x-r*1.55,M*.385,x+r*1.55,M*.845),M*.03,fill=BLK)
+for i,c in enumerate([(206,24,34),(250,176,0),(0,140,70)]): y=M*(.47+i*.145);d.ellipse((x-r*1.1,y-r*1.1,x+r*1.1,y+r*1.1),fill=c)
+put(11,im)
 # plain colours for what stands by the road, four by four in the thirteenth: yellow, black, white, dark glass / lamp glass, column grey
 im,d=new(GREY)
 for i,c in enumerate([YEL,(20,21,23),WHT,(14,17,22),(206,212,214),(118,123,127)]): x,y=i%4*M/4,i//4*M/4;d.rectangle((x,y,x+M/4-1,y+M/4-1),fill=c)

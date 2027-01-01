@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// What the roads are called: a plate on two short posts on either side of each road where it leaves a roundabout, as British councils put them
+// What the roads are called: a plate on two short posts on either side of each road where it leaves a junction, as British councils put them
 // up (blender/streets.py draws them: black letters 89 mm high on white).
 public partial class Tarmac
 {
@@ -58,7 +58,7 @@ public partial class Tarmac
         return plaques[which] = m;
     }
 
-    public const float NamedAt = 9;
+    public const float NamedAt = 9, NamedLit = 15;
     void Plaques(Transform on, int a, int b)
     {
         if (!names) return;
@@ -66,7 +66,7 @@ public partial class Tarmac
         foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
         {
             int line = east ? b : a, which = Named(east, line);
-            float t = (east ? ring.x : ring.y) + s * (Roads.Ring + NamedAt), k = Roads.Slope(east, line, t);
+            float t = (east ? ring.x : ring.y) + s * (Roads.Size(ring) + (Roads.Lit(ring) ? NamedLit : NamedAt)), k = Roads.Slope(east, line, t);
             Vector2 mid = At_(east, line, t), way = (east ? new Vector2(1, k) : new Vector2(k, 1)).normalized * s, right = new Vector2(way.y, -way.x);
             foreach (int side in new[] { -1, 1 })
             {

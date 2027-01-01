@@ -89,6 +89,7 @@ public static partial class Build
         Rings();
         Streets();
         Lit_();
+        Junctions();
         // along the left lane and clockwise round the roundabout, off again on the other side
         car_.Driven = true; car_.motor.Start(true);
         float jolt = 0, off = -99, far = 0, fast = 0;
@@ -196,7 +197,7 @@ public static partial class Build
             for (float x = -Far; x <= Far; x += .31f)
                 for (float z = -Far; z <= Far; z += .31f)
                 {
-                    float r = Mathf.Sqrt(x * x + z * z), px = c.x + x, pz = c.y + z;
+                    float r = Mathf.Sqrt(x * x + z * z) + Roads.Ring - Roads.Size(c), px = c.x + x, pz = c.y + z;
                     if (r > Far || r < Roads.Isle + .15f) continue;
                     float o = Roads.Off(px, pz);
                     if (o > 1.1f || Mathf.Abs(o) < .08f) continue;
@@ -213,7 +214,7 @@ public static partial class Build
             Debug.Log($"AXE ring {a} {b}: {seen} places, {holes} holes in the tarmac, {bare} in the kerb and footway, soil over {soil}, {off} off their height");
             Need(holes == 0 && bare == 0, $"the roundabout {a} {b} has {holes} holes and {bare} gaps in its kerb");
             Need(soil == 0 && off == 0, $"at the roundabout {a} {b} soil lies over {soil} places and {off} are off their height");
-            Shot($"55-ring-{a}{b}-high", mid + new Vector3(-6, 40, -34), mid + new Vector3(0, 0, -1), 62, 1600, 1000);
+            if (!Roads.Lit(a, b)) Shot($"55-ring-{a}{b}-high", mid + new Vector3(-6, 40, -34), mid + new Vector3(0, 0, -1), 62, 1600, 1000);
             if (a != 0 || b != 0) continue;
             // where he stood when he saw the gap, and the other three corners
             foreach (var (name, x, z, tx, tz) in new[] { ("sw", -27f, -1f, -9f, -15f), ("nw", -17f, 1f, -9f, 16f), ("ne", 17f, 0f, 12f, 17f), ("se", 5f, -29f, 14f, -13f), ("pave", -4f, -21f, -13f, -17f) })

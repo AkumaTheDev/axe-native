@@ -29,35 +29,55 @@ public partial class Tarmac
         return new Burns { red = true, amber = true };
     }
     public static double Clock => (System.DateTime.UtcNow - System.DateTime.UnixEpoch).TotalSeconds;
+    // at a crossroads first those who go north and south, then those who go east and west, then all who walk
+    public const float Go = 18, AllRed = 2, Cycle = 2 * (Both + Go + Amber + AllRed) + Man + Over_ + .5f;
+    public static Burns At(double seconds, bool east)
+    {
+        float t = (float)(seconds - System.Math.Floor(seconds / Cycle) * Cycle), half = Both + Go + Amber + AllRed;
+        if (t >= 2 * half) return new Burns { red = true, man = t < 2 * half + Man };
+        if (east) t -= half;
+        if (t < 0 || t >= half - AllRed) return new Burns { red = true };
+        return t < Both ? new Burns { red = true, amber = true } : t < Both + Go ? new Burns { green = true } : new Burns { amber = true };
+    }
     static readonly int Cars_ = Shader.PropertyToID("_Cars"), Walk_ = Shader.PropertyToID("_Walk");
-    int burns = -1;
+    readonly int[] burns = { -1, -1, -1 };
+    readonly Material[] of_ = new Material[3];
+    // the lamps of the crossing by the shop, and those of each way at the crossroads
+    Material Lamps_(int k) { if (!of_[k]) { of_[k] = k == 0 ? signal : new Material(signal) { name = "signals " + k }; burns[k] = -1; } return of_[k]; }
     void Update() => Light(Clock);
     public void Light(double seconds)
     {
         if (!signal) return;
-        var b = At(seconds);
+        Light(0, At(seconds)); Light(1, At(seconds, false)); Light(2, At(seconds, true));
+    }
+    void Light(int k, Burns b)
+    {
+        var with = Lamps_(k);
         int now = (b.red ? 1 : 0) | (b.amber ? 2 : 0) | (b.green ? 4 : 0) | (b.man ? 8 : 0);
-        if (now == burns) return;
-        burns = now;
-        signal.SetVector(Cars_, new Vector4(b.red ? 1 : 0, b.amber ? 1 : 0, b.green ? 1 : 0, 0));
-        signal.SetVector(Walk_, new Vector4(b.man ? 0 : 1, b.man ? 1 : 0, b.man ? 0 : 1, 0));
+        if (now == burns[k]) return;
+        burns[k] = now;
+        with.SetVector(Cars_, new Vector4(b.red ? 1 : 0, b.amber ? 1 : 0, b.green ? 1 : 0, 0));
+        with.SetVector(Walk_, new Vector4(b.man ? 0 : 1, b.man ? 1 : 0, b.man ? 0 : 1, 0));
     }
 
     // ---- a post with all that hangs on it, in one piece; it looks along the road, and the men look
     // over it, to its left, at the other side
     const float HeadUp = 3.0125f, MenUp = 2.56f, PushUp = 1.17f;
-    readonly Mesh[] posts_ = new Mesh[3];
-    Mesh Post(int detail)
+    // (two: heads for both ways of driving, or for one)
+    readonly Mesh[] posts_ = new Mesh[6];
+    Mesh Post(int detail, bool two)
     {
-        int key = detail;
+        int key = two ? detail : detail + 3;
         if (posts_[key]) return posts_[key];
         CombineInstance One(int what, float up, float turn) => new CombineInstance { mesh = signals[what * 3 + detail], transform = Matrix4x4.TRS(Vector3.up * up, Quaternion.Euler(0, turn, 0), Vector3.one) };
         var m = new Mesh { name = "signal " + key };
-        m.CombineMeshes(new[] { One(3, 0, 0), One(0, HeadUp, 0), One(0, HeadUp, 180), One(1, MenUp, -90), One(2, PushUp, 180) }, true, true);
+        var all = new List<CombineInstance> { One(3, 0, 0), One(0, HeadUp, 0), One(1, MenUp, -90), One(2, PushUp, 180) };
+        if (two) all.Add(One(0, HeadUp, 180));
+        m.CombineMeshes(all.ToArray(), true, true);
         m.RecalculateBounds();
         return posts_[key] = m;
     }
-    void Pole(Transform on, Vector2 at, Vector2 faces)
+    void Pole(Transform on, Vector2 at, Vector2 faces, int with = 0)
     {
         var o = new GameObject("Traffic light", typeof(CapsuleCollider), typeof(LODGroup));
         o.transform.SetParent(on, false);
@@ -69,8 +89,8 @@ public partial class Tarmac
         {
             var d = new GameObject("lod" + i, typeof(MeshFilter), typeof(MeshRenderer));
             d.transform.SetParent(o.transform, false);
-            d.GetComponent<MeshFilter>().sharedMesh = Post(i);
-            d.GetComponent<MeshRenderer>().sharedMaterial = signal;
+            d.GetComponent<MeshFilter>().sharedMesh = Post(i, with == 0);
+            d.GetComponent<MeshRenderer>().sharedMaterial = Lamps_(with);
             // (the full one to about eight metres, the thin one to thirty, then the last as far as a road is laid)
             lods[i] = new LOD(i == 0 ? .45f : i == 1 ? .12f : .004f, new Renderer[] { d.GetComponent<MeshRenderer>() });
         }
@@ -91,9 +111,59 @@ public partial class Tarmac
             Vector2 mid = At_(false, 0, t), way = new Vector2(k, 1).normalized, right = new Vector2(way.y, -way.x);
             Pole(on, Roads.Aside(mid, right * s, .62f), way * s);
         }
-        Put(Painted(c), 2, 0, 0, on, "paint");
+        Put(Painted(false, 0, c, 0), 2, 0, 0, on, "paint");
     }
-    void Put(Heap h, int kind, int line, int part, Transform on, string name)
+
+    // ---- a crossroads: over each of its four roads a way with the men, before it the line where cars stop, and two posts: on the left of those
+    // who come, and behind it on the left of those who come from across
+    const float JunctionStop = HalfWay + 2.3f;
+    void Junction(Transform on, int a, int b)
+    {
+        if (signals == null || signals.Length < 12) return;
+        Vector2 mid = Roads.Cross(a, b);
+        foreach (var (east, s) in new[] { (false, -1), (false, 1), (true, -1), (true, 1) })
+        {
+            int line = east ? b : a;
+            float c = OutAt(east, line, mid, s, Roads.Box + Roads.Walk);
+            Put(Painted(east, line, c, s), 2, a, b, on, "paint");
+            foreach (int e in new[] { s, -s })
+            {
+                float t = c + e * PostAt, k = Roads.Slope(east, line, t);
+                Vector2 m = At_(east, line, t), up = (east ? new Vector2(1, k) : new Vector2(k, 1)).normalized, right = new Vector2(up.y, -up.x);
+                Pole(on, Roads.Aside(m, right * e, .62f), up * e, east ? 2 : 1);
+            }
+            foreach (int e in new[] { -1, 1 }) Put(Blisters(east, line, c, e), 3, a, b, on, "blisters", pave);
+        }
+    }
+    // where along a road it is this far from there
+    static float OutAt(bool east, int line, Vector2 from, int s, float far)
+    {
+        float t = (east ? from.x : from.y) + s * far;
+        for (int i = 0; i < 6; i++) t += s * (far - Vector2.Distance(At_(east, line, t), from));
+        return t;
+    }
+    // the buff slabs with their blisters, behind the kerb where it is let down
+    static Heap Blisters(bool east, int line, float c, int side)
+    {
+        var h = New();
+        const int Long_ = 4;
+        float[] deep = { .19f, .6f, 1.13f };
+        for (int i = 0; i <= Long_; i++)
+        {
+            float t = c + (i / (float)Long_ * 2 - 1) * 1.2f, k = Roads.Slope(east, line, t);
+            Vector2 m = At_(east, line, t), right = (east ? new Vector2(k, -1) : new Vector2(1, -k)) / Mathf.Sqrt(1 + k * k), edge = m + right * (side * Roads.Wide(Roads.Round(m.x, m.y, out _)));
+            float y = Land.Bare(edge.x, edge.y) + Roads.Kerb * Roads.Kerbed(east, line, t, Roads.Round(m.x, m.y, out _)) + .006f;
+            foreach (float d in deep) { Vector2 p = edge + right * (side * d); h.Add(new Vector3(p.x, y, p.y), Vector3.up, new Vector2(p.x, p.y), new Vector4(5, 99, 1, 1)); }
+        }
+        for (int i = 0; i < Long_; i++)
+            for (int j = 0; j < 2; j++)
+            {
+                int q = i * 3 + j, w = q + 3;
+                if (Vector3.Cross(h.v[w] - h.v[q], h.v[q + 1] - h.v[q]).y > 0) h.Quad(q, w, q + 1, w + 1); else h.Quad(w, q, w + 1, q + 1);
+            }
+        return Done(h, "blisters", h.v[0]);
+    }
+    void Put(Heap h, int kind, int line, int part, Transform on, string name, Material with = null)
     {
         Vector3 mid = h.mid;
         var m = Sheet(h, kind, line, part);
@@ -103,15 +173,16 @@ public partial class Tarmac
         o.transform.position = mid;
         o.GetComponent<MeshFilter>().sharedMesh = m;
         var r = o.GetComponent<MeshRenderer>();
-        r.sharedMaterial = road;
+        r.sharedMaterial = with ? with : road;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
     // (painted with the road's own surface, worn where the tyres go: kind 5 in Road.shader)
-    static Heap Painted(float c)
+    // only: 0 the crossing by the shop, with its zig-zags; else the side of it where cars stop
+    static Heap Painted(bool east, int line_, float c, int only)
     {
         var h = New();
-        float Wide(float t) { Vector2 m = At_(false, 0, t); return Roads.Wide(Roads.Round(m.x, m.y, out _)); }
-        Vector2 P(float u, float t) { float k = Roads.Slope(false, 0, t); return At_(false, 0, t) + new Vector2(1, -k) * (u / Mathf.Sqrt(1 + k * k)); }
+        float Wide(float t) { Vector2 m = At_(east, line_, t); return Roads.Wide(Roads.Round(m.x, m.y, out _)); }
+        Vector2 P(float u, float t) { float k = Roads.Slope(east, line_, t); return At_(east, line_, t) + (east ? new Vector2(k, -1) : new Vector2(1, -k)) * (u / Mathf.Sqrt(1 + k * k)); }
         // a mark from one place to another, this wide across the road or along it
         void Mark(float u0, float t0, float u1, float t1, float wide, bool across)
         {
@@ -137,9 +208,11 @@ public partial class Tarmac
             int n = Mathf.FloorToInt((half - .55f) / step);
             for (int i = -n; i <= n; i++) Mark(i * step - .065f, line, i * step + .065f, line, .13f, true);
             // the line where they stop, over their own half: north they drive left of the middle, south right of it
-            float stop = c + s * StopAt;
+            if (only != 0 && s != only) continue;
+            float stop = c + s * (only == 0 ? StopAt : JunctionStop);
             half = Wide(stop);
             Mark(s * .07f, stop, s * (half - .06f), stop, .27f, true);
+            if (only != 0) continue;
             // zig-zags along both edges and the middle, and a short line at their ends
             for (int w = -1; w <= 1; w++)
             {
@@ -155,7 +228,7 @@ public partial class Tarmac
                 Mark(At(end) - .38f, end, At(end) + .38f, end, .2f, true);
             }
         }
-        Vector2 m_ = At_(false, 0, c);
+        Vector2 m_ = At_(east, line_, c);
         return Done(h, "paint", new Vector3(m_.x, Land.Bare(m_.x, m_.y), m_.y));
     }
 }

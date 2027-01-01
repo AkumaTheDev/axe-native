@@ -90,4 +90,59 @@ public static partial class Build
         tar.Lay(him.transform.position, true);
         Physics.SyncTransforms();
     }
+
+    // the crossroads with lights: those of one road never go while the other's may, and every post stands where it belongs
+    static void Junctions()
+    {
+        var tar = World.Main.tarmac;
+        string seen = "";
+        for (float t = 0; t < Tarmac.Cycle; t += .25f)
+        {
+            var n = Tarmac.At(5 * Tarmac.Cycle + t, false); var e = Tarmac.At(5 * Tarmac.Cycle + t, true);
+            bool Goes(Tarmac.Burns b) => b.green || b.amber;
+            Need(!Goes(n) || !Goes(e), $"both roads may go at {t}");
+            Need(n.man == e.man && !(n.man && (Goes(n) || Goes(e))), $"the men and the cars may go at {t}");
+            string now = (n.red ? "R" : "") + (n.amber ? "A" : "") + (n.green ? "G" : "") + "/" + (e.red ? "R" : "") + (e.amber ? "A" : "") + (e.green ? "G" : "") + (e.man ? "m" : "");
+            if (!seen.EndsWith(" " + now)) seen += " " + now;
+        }
+        Need(seen == " RA/R G/R A/R R/R R/RA R/G R/A R/R R/Rm R/R", "the lights of the crossroads change in the wrong order:" + seen);
+        foreach (var (a, b) in new[] { (1, 0), (0, 1) })
+        {
+            Vector2 c = Roads.Cross(a, b);
+            Vector3 mid = new Vector3(c.x, Land.H(c.x, c.y), c.y);
+            World.Main.Fill(mid, him.moves);
+            tar.Lay(mid, true);
+            Physics.SyncTransforms();
+            var posts = tar.GetComponentsInChildren<LODGroup>().Where(g => g.name == "Traffic light" && (g.transform.position - mid).magnitude < 40).Select(g => g.transform).ToArray();
+            Need(posts.Length == 8, $"{posts.Length} posts with lights at the crossroads {a} {b}");
+            foreach (var p in posts)
+            {
+                Vector3 at = p.position;
+                float kerb = Roads.Off(at.x, at.z);
+                Need(kerb > .5f && kerb < .8f, $"a traffic light stands {kerb:0.00} m from the kerb at {at - mid}");
+                var hit = Physics.OverlapCapsule(at + Vector3.up * .5f, at + Vector3.up * 3.6f, .28f).FirstOrDefault(h => h.transform != p && h.name != "Ground");
+                Need(!hit, $"a traffic light stands in {(hit ? hit.name : "")} at {at - mid}");
+            }
+            if (a == 1) foreach (var (name, t) in new[] { ("ns", 10f), ("ew", 30f), ("walk", 53f) })
+            {
+                tar.Light(t);
+                float s = c.y - 27, m = Roads.X(a, s);
+                Vector3 eye = new Vector3(m - 2.2f, Land.H(m, s) + 1.6f, s);
+                Shot("58-cross-" + name, eye, mid + new Vector3(-.5f, 1.3f, 0), 58, 1600, 860);
+                if (name == "ns") continue;
+                float q = c.x - 27, r = Roads.Z(b, q);
+                Shot("58-cross-side-" + name, new Vector3(q, Land.H(q, r) + 1.6f, r + 2.2f), mid + new Vector3(0, 1.3f, .5f), 58, 1600, 860);
+            }
+            tar.Light(10);
+            Shot($"58-cross-above-{a}{b}", mid + new Vector3(-9, 32, -30), mid, 62, 1700, 1100);
+            if (a != 1) continue;
+            var near = posts.OrderBy(p => p.position.x + p.position.z).First();
+            Shot("58-cross-corner", near.position + near.right * -2.5f + near.forward * 6 + Vector3.up * 1.7f, mid + Vector3.up * .6f, 62, 1600, 900);
+            Shot("58-cross-kerb", near.position + near.forward * 4.5f + near.right * .9f + Vector3.up * 1.9f, near.position - near.forward * 1.9f + Vector3.up * .1f, 52, 1300, 900);
+        }
+        tar.Light(Tarmac.Clock);
+        World.Main.Fill(him.transform.position, him.moves);
+        tar.Lay(him.transform.position, true);
+        Physics.SyncTransforms();
+    }
 }

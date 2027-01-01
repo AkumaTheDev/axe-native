@@ -136,8 +136,10 @@ public partial class Tarmac
         {
             int here = Roads.Line(!east, east ? t + k * 200 : 0, east ? 0 : t + k * 200);
             Vector2 ring = east ? Roads.Cross(here, line) : Roads.Cross(line, here);
-            float c = east ? ring.x : ring.y;
-            foreach (float o in new[] { -Roads.Ring - 66, -Roads.Ring - 1.8f, Roads.Ring + 21, -Roads.Ring - Watch, -Roads.Ring - Watch - Told })
+            float c = east ? ring.x : ring.y, size = Roads.Size(ring);
+            // (a crossroads: before its rounded corners and its lights, or behind them)
+            if (Roads.Lit(ring) && Mathf.Abs(t - c) < size + Roads.Walk + 4.6f) return c + (t < c ? -1 : 1) * (size + Roads.Walk + 5);
+            foreach (float o in new[] { -size - 66, -size - 1.8f, size + 21, -size - Watch, -size - Watch - Told })
                 if (Mathf.Abs(t - (c + s * o)) < 2.2f) return c + s * o + (t < c + s * o ? -2.6f : 2.6f);
         }
         return !east && line == 0 && Mathf.Abs(t + 44) < 2.2f ? -47 : t;

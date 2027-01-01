@@ -54,6 +54,14 @@ public static class Roads
         for (int i = 0; i < 24; i++) { z = Z(b, x); x = X(a, z); }
         return rings.GetOrAdd(Land.Key(a, b), new Vector2(x, z));
     }
+    // every other junction is a crossroads with traffic lights (the one by the shop keeps its roundabout): the same as a ring, but that its
+    // middle is small and has no island. What is asked about a ring counts from its edge, so it is told as if it were as large as the others
+    public const float Box = 8;
+    public static bool Lit(int a, int b) => ((a + b) & 1) != 0;
+    public static bool Lit(Vector2 mid) => Lit(Line(false, mid.x, mid.y), Line(true, mid.x, mid.y));
+    public static float Size(Vector2 mid) => Lit(mid) ? Box : Ring;
+    // the ways over its four roads, counted from the edge of its middle
+    public const float Walk = 10.4f;
     // how far it is from the middle of the nearest roundabout
     public static float Round(float x, float z, out Vector2 mid)
     {
@@ -61,17 +69,20 @@ public static class Roads
         mid = Vector2.zero;
         if (Mathf.Abs(z - FirstZ - North * b) > Swing + 90) return 999;
         mid = Cross(a, b);
-        return Mathf.Sqrt((x - mid.x) * (x - mid.x) + (z - mid.y) * (z - mid.y));
+        return Mathf.Sqrt((x - mid.x) * (x - mid.x) + (z - mid.y) * (z - mid.y)) + (Lit(a, b) ? Ring - Box : 0);
     }
     // half the tarmac here: it opens like a trumpet towards a roundabout
     public static float Wide(float round) => Half + 2.4f * S((Ring + 13 - round) / 13);
     // (by the middle of the road beside a place, as its kerbs are laid: by the place itself the ground rose up to 35 cm beside the kerb)
     static float Beside(in Place p) => Round(p.mid.x, p.mid.y, out _);
+    public static Vector2 At(bool east, int line, float t) { float m = Middle(east, line, t); return east ? new Vector2(t, m) : new Vector2(m, t); }
     // (painted: where its yellow lines run, on past where it is let down)
     // is there a kerb: round the roundabouts, and past the shop (0 to 1, let down at its ends)
     public static float Kerbed(bool east, int line, float along, float round, bool painted = false)
     {
         float k = Mathf.Clamp01((Ring + 24 - round) / 2);
+        // (let down where one walks over by the lights)
+        if (!painted && Mathf.Abs(round - Ring - Walk) < 2.6f && Lit(At(east, line, along))) return 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(round - Ring - Walk)) / 1.2f);
         if (!east && line == 0) k = Mathf.Max(k, Mathf.Clamp01((along + 26) / 2) * Mathf.Clamp01((38 - along) / 2)) * (painted ? 1 : 1 - .92f * Mathf.Clamp01((2.6f - Mathf.Abs(along - Crossing)) / 1.2f));
         return k;
     }
@@ -130,7 +141,8 @@ public static class Roads
     public static float Mouth(float x, float z, bool sharp = false)
     {
         float r = Round(x, z, out var mid), least = r > 90 ? 99 : r - Ring;
-        Vector3 ring = r > 90 ? new Vector3(99, 0, 0) : new Vector3(r - Ring, (x - mid.x) / Mathf.Max(r, .001f), (z - mid.y) / Mathf.Max(r, .001f)), road = default;
+        float far = Mathf.Max(.001f, Mathf.Sqrt((x - mid.x) * (x - mid.x) + (z - mid.y) * (z - mid.y)));
+        Vector3 ring = r > 90 ? new Vector3(99, 0, 0) : new Vector3(r - Ring, (x - mid.x) / far, (z - mid.y) / far), road = default;
         bool any = false;
         for (int k = 0; k < 2; k++)
         {
@@ -179,7 +191,7 @@ public static class Roads
     public static float H(float x, float z, float wild, float hold)
     {
         const float Reach = Half + Verge + Ease + 3;
-        float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, beside = r < Ring + 22 ? Mouth(x, z) : 99;
+        float r = Round(x, z, out var mid), sum = 0, all = 0, most = 0, lift = 0, kerb = 1, beside = r < Ring + 22 ? Mouth(x, z) : 99;
         // (a place's plot begins behind the footway, also where that goes round a corner)
         float Bank(float beyond) => (1 - S(beyond / Ease)) * (1 - hold * S(Mathf.Min(beyond, beside - Verge) / 3));
         for (int k = 0; k < 2; k++)
@@ -187,9 +199,9 @@ public static class Roads
             if (!On(k == 1, x, z, Reach, out var p)) continue;
             float near = Beside(p), d = Mathf.Abs(p.off), half = Wide(near), w = Bank(d - half - Verge);
             if (w <= 0) continue;
-            float edge = Kerbed(p.east, p.line, p.along, near) * Kerb * S((Mathf.Min(beside, d - half) + .05f) / .35f);
+            float high = Kerbed(p.east, p.line, p.along, near), edge = high * Kerb * S((Mathf.Min(beside, d - half) + .05f) / .35f);
             sum += Level(p.mid) * w * w; all += w * w;
-            if (w > most) { most = w; lift = edge - Mathf.Min(d, half) * .018f; }
+            if (w > most) { most = w; kerb = high; lift = edge - Mathf.Min(d, half) * .018f; }
         }
         float level = all > 0 ? sum / all + lift : wild;
         if (r < Ring + 22)
@@ -197,7 +209,7 @@ public static class Roads
             // the ring lies level; its island is a low mound
             float w = (1 - S((r - Ring - 1) / 18)) * (1 - hold * S((Mathf.Min(r - Ring, beside) - 1) / 3)), own = Level(mid) - Half * .018f;
             if (r < Isle) own += Kerb * S((Isle - r + .05f) / .35f) + .45f * S((Isle - r) / Isle);
-            else if (beside > 0) own += Kerb * S((beside + .05f) / .35f);
+            else if (beside > 0) own += (Lit(mid) ? kerb : 1) * Kerb * S((beside + .05f) / .35f);
             level = all > 0 ? Mathf.Lerp(level, own, r < Ring ? 1 : w) : own;
             most = Mathf.Max(most, w);
         }
