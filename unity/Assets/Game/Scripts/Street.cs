@@ -104,7 +104,7 @@ public partial class Tarmac
         return w.Done("speed camera");
     }
 
-    void Stand_(Transform on, string name, Mesh mesh, Vector2 at, Vector2 faces, float thick, float high)
+    GameObject Stand_(Transform on, string name, Mesh mesh, Vector2 at, Vector2 faces, float thick, float high)
     {
         var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider));
         o.transform.SetParent(on, false);
@@ -114,6 +114,7 @@ public partial class Tarmac
         var c = o.GetComponent<BoxCollider>();
         c.center = new Vector3(0, high / 2, 0);
         c.size = new Vector3(thick, high, thick);
+        return o;
     }
 
     // where a camera stands on a length of road between two roundabouts, and for those who drive which way; 0: none there
@@ -180,7 +181,10 @@ public partial class Tarmac
         Vector2 way = (east ? new Vector2(1, k) : new Vector2(k, 1)) * (s / Mathf.Sqrt(1 + k * k)), left = new Vector2(-way.y, way.x), mid = At_(east, line, t);
         Vector2 at = mid + left * (Roads.Wide(Roads.Round(mid.x, mid.y, out _)) + 1.15f);
         if (Roads.Off(at.x, at.y) < .5f) return;
-        Stand_(on, "Speed camera", camera_, at, (way - left * .22f).normalized, .4f, 3.2f);
+        var g_ = Stand_(on, "Speed camera", camera_, at, (way - left * .22f).normalized, .4f, 3.2f).AddComponent<Gatso>();
+        g_.way = new Vector3(way.x, 0, way.y); g_.snap = snap;
+        // (as far as the middle of the road)
+        g_.wide = Vector2.Distance(at, mid) + .4f;
         var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var i = new List<int>();
         for (int m = 0; m < 10; m++)
         {

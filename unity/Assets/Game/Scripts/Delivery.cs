@@ -4,7 +4,7 @@ using UnityEngine;
 // The boxes in the shop and the places in the forest they go to. Picking up, carrying and putting down is 00's own (Moves.Carry,
 // games/sandbox/carry.rs): the same button takes the nearest box before him and lets it go. Here is what 00 leaves to its world:
 // a held box is stopped by walls, a loose one falls and lies; and the job: put one down in the light and it is paid.
-public class Delivery : MonoBehaviour
+public partial class Delivery : MonoBehaviour
 {
     // weed weighs little: well under what he can lift (13 kg), so it keeps up with him when he turns
     public const float Edge = .34f, Half = Edge / 2, Mass = 5;
@@ -16,7 +16,9 @@ public class Delivery : MonoBehaviour
     public Material glow;
 
     // lie: which way up it lies, as a turn from standing on its bottom
-    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; public Vector3 away; }
+    public class Crate { public Transform t; public Rigidbody body; public BoxCollider box; public Quaternion lie = Quaternion.identity; public int slot = -1; public bool moved, done, clear = true, hands; public Vector3 away;
+        // in the boot of a car, or on its way there or back (Boot.cs)
+        public Car home; public int berth; public float flies, long_, arc; public bool comes; public Vector3 from; public Quaternion turned; }
     public readonly List<Crate> all = new List<Crate>();
     public Crate Held { get; private set; }
     // the box his button would take now
@@ -42,9 +44,14 @@ public class Delivery : MonoBehaviour
     // ---- his button: true when it was for a box
     public bool Use()
     {
-        if (Held != null) { if (setting <= 0 && M.Laden && !Sets()) M.Release(); return true; }
+        if (Held != null) { if (setting <= 0 && M.Laden && Boots(true) == null && !Sets()) M.Release(); return true; }
+        if (M.Holds) return false;
+        // what lies before him first, then what lies in the boot
         var c = Find();
-        if (c == null || M.Holds) return false;
+        return c != null ? Grabs(c) : Boots(true) != null;
+    }
+    bool Grabs(Crate c)
+    {
         c.lie = Lying(c.t.rotation);
         if (M.Grab(new Moves.Load { at = c.t.position, turn = c.t.rotation * c.lie }, Half, Mass) != 0) return false;
         Held = c;
@@ -89,7 +96,7 @@ public class Delivery : MonoBehaviour
         foreach (var c in all)
         {
             Vector3 p = c.t.position;
-            if (c.done || c.hands || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
+            if (c.done || c.hands || c.home || (p - eye).sqrMagnitude > 9 || !M.Near(p, Half, out float gap) || gap >= least) continue;
             bool under = false;
             foreach (var o in all) { Vector3 d = o.t.position - p; under |= o != c && d.y > Half && d.y < Edge * 1.4f && new Vector2(d.x, d.z).magnitude < Edge * .9f; }
             if (under || Physics.Linecast(eye, p, out var h, Feet.World, QueryTriggerInteraction.Ignore) && h.collider != c.box && !Loose(h.collider)) continue;
@@ -315,6 +322,7 @@ public class Delivery : MonoBehaviour
     public void Tick(float dt)
     {
         Since += dt;
+        Rides_(dt);
         Vector3 me = player.transform.position;
         Site shop = player.world.Shop;
         Site ware = player.world.Ware;
@@ -335,7 +343,7 @@ public class Delivery : MonoBehaviour
         for (int i = all.Count - 1; i >= 0; i--)
         {
             var c = all[i];
-            if (c == Held || c.hands && shop) continue;
+            if (c == Held || c.home || c.hands && shop) continue;
             float far = (c.t.position - me).magnitude;
             if (c.slot >= 0 ? !Here(c.slot) : c.hands ? !shop : far > Lost || c.done && far > Frozen) { if (Application.isPlaying) Destroy(c.t.gameObject); else DestroyImmediate(c.t.gameObject); all.RemoveAt(i); continue; }
             if (c.slot >= 0) continue;
@@ -447,6 +455,7 @@ public class Delivery : MonoBehaviour
     public string Hint(out Vector3 at)
     {
         at = Vector3.zero;
+        if (Offer == null && !player.Rides && !player.Down && !M.Holds && Boots(false) is string boot) { at = player.transform.position + Vector3.up * Over; return boot; }
         if (Offer != null) { at = player.transform.position + Vector3.up * Over; return "Pick up"; }
         if (Held == null || M.Carrying != Moves.Carry.Hold || Cash > 0 && Away > Near) return null;
         at = player.transform.position + Vector3.up * Over;

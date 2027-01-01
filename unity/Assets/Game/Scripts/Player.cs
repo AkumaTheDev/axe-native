@@ -165,6 +165,7 @@ public partial class Player : MonoBehaviour
         if (Laden) boxes.NoLadders(); else world.Ladders(m.At, f.Airborne);
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
+        if (car) car.Feel(m);
         Vector3 was = m.At;
         m.Step(dt);
         Keep(m, was);
@@ -212,7 +213,7 @@ public partial class Player : MonoBehaviour
             for (int i = 0; i < n; i++)
             {
                 var h = met[i];
-                if (h.distance <= 0 || Mathf.Abs(h.normal.y) > .5f || Named.Ground(h.collider) || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.distance <= 0 || Mathf.Abs(h.normal.y) > .5f || Named.Ground(h.collider) || h.collider.transform.IsChildOf(transform) || Car.Under(h.collider, m.At)) continue;
                 if (m.Holds && !Named.Is(h.collider, Named.Of.Pane)) continue;
                 if (first < 0 || h.distance < met[first].distance) first = i;
             }
@@ -239,7 +240,7 @@ public partial class Player : MonoBehaviour
             Vector3 low = at + mover.center - Vector3.up * (mover.height / 2 - mover.radius), high = at + mover.center + Vector3.up * (mover.height / 2 - mover.radius);
             int n = Physics.OverlapCapsuleNonAlloc(low, high, mover.radius, near, Feet.World, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
-                if (!Named.Ground(near[i]) && Physics.ComputePenetration(mover, at, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep))
+                if (!Named.Ground(near[i]) && !Car.Under(near[i], at) && Physics.ComputePenetration(mover, at, Quaternion.identity, near[i], near[i].transform.position, near[i].transform.rotation, out var way, out float deep))
                 {
                     way.y = 0;
                     if (way.sqrMagnitude > .04f) push += way.normalized * deep;

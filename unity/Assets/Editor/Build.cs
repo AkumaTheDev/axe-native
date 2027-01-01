@@ -165,6 +165,7 @@ public static partial class Build
             case "drops": m = New("Drops"); break;
             case "gun": m = New("Gun"); m.SetTexture("_Noise", Noise()); break;
             case "flash": m = New("Flash"); break;
+            case "snap": m = New("Flash"); m.SetColor("_Color", new Color(.92f, .96f, 1)); m.SetColor("_Edge", new Color(.55f, .70f, 1)); m.SetFloat("_Power", 4); break;
             case "tracer": m = New("Flash"); m.SetFloat("_Line", 1); m.SetFloat("_Power", 2.2f); break;
             case "burn": m = New("Burn"); m.SetTexture("_Noise", Noise()); break;
             case "hole": m = New("Scar"); m.SetTexture("_Noise", Noise()); break;

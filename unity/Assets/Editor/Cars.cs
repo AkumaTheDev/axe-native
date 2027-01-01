@@ -256,10 +256,25 @@ public static partial class Build
         AssetDatabase.CreateAsset(slick, Out + "car.physicMaterial");
         car.hull = new[]
         {
-            Box(frame, new Vector3(-.93f, -.20f, -2.28f), new Vector3(.93f, .40f, 2.22f)),
-            Box(frame, new Vector3(-.80f, .40f, -2.10f), new Vector3(.80f, .56f, 1.95f)),
-            Box(frame, new Vector3(-.62f, .56f, -1.75f), new Vector3(.62f, .98f, .35f)),
+            Box(frame, new Vector3(-.93f, -.20f, -1.28f), new Vector3(.93f, .40f, 2.22f)),
+            Box(frame, new Vector3(-.80f, .40f, -1.28f), new Vector3(.80f, .56f, 1.95f)),
+            Box(frame, new Vector3(-.62f, .56f, -1.28f), new Vector3(.62f, .98f, .35f)),
+            // the boot is hollow: its floor, its two sides, the shelf and the roof over that
+            Box(frame, new Vector3(-.93f, -.20f, -2.28f), new Vector3(.93f, .24f, -1.28f)),
+            Box(frame, new Vector3(-.93f, .24f, -2.28f), new Vector3(-.50f, .40f, -1.28f)),
+            Box(frame, new Vector3(.50f, .24f, -2.28f), new Vector3(.93f, .40f, -1.28f)),
+            Box(frame, new Vector3(-.80f, .40f, -2.10f), new Vector3(-.50f, .60f, -1.28f)),
+            Box(frame, new Vector3(.50f, .40f, -2.10f), new Vector3(.80f, .60f, -1.28f)),
+            Box(frame, new Vector3(-.60f, .60f, -2.08f), new Vector3(.60f, .65f, -1.28f)),
+            Box(frame, new Vector3(-.62f, .65f, -1.62f), new Vector3(.62f, .98f, -1.28f)),
         };
+        // the lid itself: its upright part and the back window, told from its hinge at (0, .92, -1.65)
+        car.lids = new[]
+        {
+            Box(at_["boot"], new Vector3(-.62f, -.68f, -.66f), new Vector3(.62f, -.27f, -.53f)),
+            Box(at_["boot"], new Vector3(-.58f, -.27f, -.50f), new Vector3(.58f, -.04f, -.10f)),
+        };
+        car.hull = car.hull.Concat(car.lids).ToArray();
         foreach (var x in car.hull) x.sharedMaterial = slick;
         car.leaves = CarLeaves.Select((n, i) =>
         {
