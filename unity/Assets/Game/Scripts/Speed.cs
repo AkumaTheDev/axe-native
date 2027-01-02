@@ -46,6 +46,7 @@ public class Speed : MonoBehaviour
         foreach (float f in frames) { all += f; if (f > 20) late++; }
         var s = new StringBuilder();
         Vector3 at = player.transform.position;
+        Phone(s);
         s.Append($"{Time.unscaledTime:0} s: {frames.Count / all * 1000:0.0} a second, late {late} of {frames.Count}, 99th {frames[(int)(frames.Count * .99f)]:0.0}, worst {frames[frames.Count - 1]:0.0} ms | chip {lens.Chip:0.0}, game {lens.Self:0.0}, thread {lens.Thread:0.0}, waits {lens.Waits:0.0} ms, picture {lens.Fine:0.00} | at {at.x:0} {at.y:0} {at.z:0}, hands {player.Weapon}, seat {player.seat} | swept {GC.CollectionCount(0) - swept}, {GC.GetTotalMemory(false) >> 20} MB |");
         swept = GC.CollectionCount(0);
         foreach (var p in longest) s.Append($" {p.Key} {p.Value:0.0}");
@@ -56,6 +57,23 @@ public class Speed : MonoBehaviour
         frames.Clear();
         string line = s.ToString();
         System.Threading.Tasks.Task.Run(() => Write(line));
+    }
+
+    // what the phone itself holds it back with: its screen's own pace, its battery saver, how hot it says it is (0 cool, 1 light, 2 moderate, 3 severe)
+    string held;
+    void Phone(StringBuilder s)
+    {
+        try
+        {
+            using var c = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var a = c.GetStatic<AndroidJavaObject>("currentActivity");
+            using var w = a.Call<AndroidJavaObject>("getWindowManager");
+            using var d = w.Call<AndroidJavaObject>("getDefaultDisplay");
+            using var p = a.Call<AndroidJavaObject>("getSystemService", "power");
+            string now = $"screen {d.Call<float>("getRefreshRate"):0} Hz, saver {(p.Call<bool>("isPowerSaveMode") ? "on" : "off")}, heat {p.Call<int>("getCurrentThermalStatus")}";
+            if (now != held) s.Append($"{Time.unscaledTime:0} s: the phone: {held = now}\n");
+        }
+        catch (Exception) { }
     }
 
     static Speed main;

@@ -3,7 +3,7 @@
 set -e; cd "$(dirname "$0")/.."; T=unity/Assets/Game/Car
 if [ "$1" = pack ]; then
   export KEYSTORE_PASS=${KEYSTORE_PASS:-$(cat source/signing/pass.txt)}
-  tar c -C source/car/out car.bytes car_wide.png car_fine.png car_bump.png carsound.bytes -C ../../van/out van.bytes van_wide.png van_fine.png van_top.json vansound.bytes -C ../../store2/out two_props.jpg two_goods.jpg two_floor.jpg two_floor_n.jpg two_wood.jpg two_ceil.jpg -C Models two.fbx two_solid.fbx | xz -6 -T4 | openssl enc -aes-256-cbc -pbkdf2 -iter 300000 -salt -pass env:KEYSTORE_PASS -out ci/car.bin
+  tar c -C source/car/out car.bytes car_wide.png car_fine.png car_bump.png carsound.bytes -C ../../van/out van.bytes van_wide.png van_fine.png van_top.json vansound.bytes -C ../../store2/out two_props.jpg two_goods.jpg two_floor.jpg two_floor_n.jpg two_wood.jpg two_ceil.jpg two_light.png two_halo.png -C Models two.fbx two_solid.fbx two_loose.fbx | xz -6 -T4 | openssl enc -aes-256-cbc -pbkdf2 -iter 300000 -salt -pass env:KEYSTORE_PASS -out ci/car.bin
   ls -la ci/car.bin
 else
   sudo mkdir -p $T; sudo chmod a+rwx $T

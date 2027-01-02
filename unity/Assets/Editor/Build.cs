@@ -114,8 +114,9 @@ public static partial class Build
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.gpuSkinning = true;
-        // evenly spaced pictures, drawn beside the game and not after it, and the rubbish swept up a little at a time
-        PlayerSettings.Android.optimizedFramePacing = true;
+        // drawn beside the game and not after it, and the rubbish swept up a little at a time. No pacing: a picture of 17 ms made it hold all of them
+        // at 30 a second, then at 15, with the phone waiting half the time (log of 2 January, build 53), and it did not let go again
+        PlayerSettings.Android.optimizedFramePacing = false;
         PlayerSettings.SetMobileMTRendering(and, true);
         PlayerSettings.gcIncremental = true;
         PlayerSettings.enableFrameTimingStats = true;
@@ -313,7 +314,7 @@ public static partial class Build
 
     static GameObject Make(string model, Transform parent, Vector3 pos, float yaw = 0, float scale = 1, float tilt = 0)
     {
-        var o = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>((model == "two" ? "Car/" : "Models/") + model + ".fbx"));
+        var o = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>((model.StartsWith("two") ? "Car/" : "Models/") + model + ".fbx"));
         foreach (var r in o.GetComponentsInChildren<Renderer>(true))
         {
             string mesh = r is SkinnedMeshRenderer s ? s.sharedMesh.name : r.GetComponent<MeshFilter>().sharedMesh.name;

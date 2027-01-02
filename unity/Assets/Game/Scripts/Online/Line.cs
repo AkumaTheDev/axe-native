@@ -123,13 +123,17 @@ public class Line
         }
     }
 
+    const double Asks = 8;
     void Writes()
     {
         try
         {
+            // (who is alone hears nothing from the server, and after twenty seconds of that the line was given up: so it is asked now and then)
+            double asked = Clock;
             while (!over)
             {
                 wake.WaitOne(1000);
+                if (Clock - asked > Asks) { asked = Clock; var ask = Frame(9, new byte[0], 0); s.Write(ask, 0, ask.Length); }
                 while (out_.TryDequeue(out var f)) s.Write(f, 0, f.Length);
                 var now = Interlocked.Exchange(ref newest, null);
                 if (now != null) s.Write(now, 0, now.Length);

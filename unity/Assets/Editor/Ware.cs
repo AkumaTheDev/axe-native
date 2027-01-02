@@ -290,7 +290,7 @@ public static partial class Build
         Vector3 W(float x, float y, float z) => In(spot, x, y + .1f, z);
         // he runs at everything from everywhere: nowhere through what can be seen
         var seen = new List<GameObject>();
-        foreach (var f in site.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains(mark) && f.gameObject.layer != global::Loose.Layer && !f.name.Contains("lines") && !f.name.Contains("lamp")))
+        foreach (var f in site.GetComponentsInChildren<MeshFilter>().Where(f => f.name.Contains(mark) && f.gameObject.layer != global::Loose.Layer && !f.name.Contains("lines") && !f.name.Contains("lamp") && !f.name.Contains("halo")))
         {
             var g = new GameObject(f.name) { layer = 2 };
             g.transform.SetPositionAndRotation(f.transform.position, f.transform.rotation);

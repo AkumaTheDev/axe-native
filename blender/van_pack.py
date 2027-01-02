@@ -36,8 +36,23 @@ print('P sky',round(time.time()-T0),'s',flush=True)
 for L in range(4):
     for alone in(True,False):
         l=[d for d in done if d['L']==L and (d['p']=='wheel')==alone];first=np.r_[0,np.cumsum([len(d['v']) for d in l])];P=np.concatenate([d['v']+at(d['p']) for d in l]);N=np.concatenate([d['n'] for d in l]);Fa=np.concatenate([d['f']+o for d,o in zip(l,first)])
-        who=sorted({d['p'] for d in l});own=np.concatenate([np.full(len(d['v']),who.index(d['p'])) for d in l]);m=rims.mirrors(P,N,Fa,own,.004 if L<2 else .006)
+        who=sorted({d['p'] for d in l});own=np.concatenate([np.full(len(d['v']),who.index(d['p'])) for d in l]);hold={};m=rims.mirrors(P,N,Fa,own,.004 if L<2 else .006,hold=hold)
         for d,o in zip(l,first): d['rim']=m[o:o+len(d['v'])]
+        # A panel of a few large triangles has corners on its rim only, where nothing mirrors, and that ran in wedges over the whole of it. So a
+        # painted triangle is also asked in its middle: if that lies open in a wide panel, all three of its corners mirror, and the step is where the rim is.
+        if alone: continue
+        paint=np.array([k in('cookiesblue','23sprinter_sign_1') for k in KEY])
+        for d in l:
+            f=d['f'];T=d['v'][f];long=np.linalg.norm(T-T[:,[1,2,0]],axis=2).max(1);ask=np.nonzero(paint[d['fk']//10]&(long>.03))[0]
+            if not len(ask): continue
+            n=d['n'][f[ask]].sum(1);n/=np.maximum(np.linalg.norm(n,axis=1),1e-9)[:,None];r=rims.mirrors(P,N,Fa,own,.004 if L<2 else .006,at=(T[ask].mean(1)+at(d['p']),n,np.full(len(ask),who.index(d['p']))),hold=hold)
+            want=np.maximum(d['rim'][f[ask]],r[:,None]);more=want-d['rim'][f[ask]]>.04;i_,c_=np.nonzero(more)
+            if not len(i_): continue
+            # corners that now differ part; those that are alike stay one
+            key=np.stack([f[ask][i_,c_],np.round(want[i_,c_]*20).astype(int)],1);u_,ix=np.unique(key,axis=0,return_inverse=True);ix=ix.ravel();was=len(d['v']);d['f']=f.copy();d['f'][ask[i_],c_]=was+ix
+            for k_ in('v','n','u','k','ao'): d[k_]=np.concatenate([d[k_],d[k_][u_[:,0]]])
+            d['rim']=np.r_[d['rim'],u_[:,1]/20]
+            print('P mirrors',d['p'],L,was,'->',len(d['v']),'corners',round(time.time()-T0),'s',flush=True)
 print('P rims',round(time.time()-T0),'s',flush=True)
 # ---- pictures: one sheet for the small ones, one for the name on its sides
 import subprocess;print(subprocess.run(['python3','-I',R+'blender/van_pics.py'],capture_output=True,text=True,check=True).stdout)   # (Blender has no picture library of its own)

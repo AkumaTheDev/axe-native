@@ -10,6 +10,9 @@ public class Staff : MonoBehaviour
     public float[] posts;
     // who has a chair sits in it at a laptop; the others stand, and serve
     public Transform[] chairs, laptops;
+    // whether boxes are handed over here; and where they walk: behind themselves, round the end of the desk, before it
+    public bool sells = true;
+    public float lane = Lane, gap = Gap, leave = Leave;
     public const float Sit = 13.20f, Beside = .43f;
     public const float Top = .75f, Post = 13.15f, Lane = 13.8f, PileX = 5.35f, PileZ = 14.42f, Front = 12.07f;
     const float Pick = PileZ - .43f, Gap = 6.3f, Handed = 12.27f, First = 12.72f, Leave = 11.65f;
@@ -73,7 +76,7 @@ public class Staff : MonoBehaviour
             var p = Greets(at.x);
             if (p && p.There) { p.Wave(); waved = 0; }
         }
-        Serve(at, dt);
+        if (sells) Serve(at, dt);
     }
 
     public void Show(float dt)
@@ -106,13 +109,13 @@ public class Staff : MonoBehaviour
         {
             // round behind the chair to its side
             float x = posts[i] + Beside;
-            if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(x, 0, Lane), W(x, 0, Sit));
-            else p.Go(Out, W(Mathf.Abs(at.x - posts[i]) < .4f ? x : at.x, 0, at.z), W(x, 0, Lane), W(x, 0, Sit));
+            if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, leave), W(gap, 0, leave), W(gap, 0, lane), W(x, 0, lane), W(x, 0, Sit));
+            else p.Go(Out, W(Mathf.Abs(at.x - posts[i]) < .4f ? x : at.x, 0, at.z), W(x, 0, lane), W(x, 0, Sit));
             return;
         }
         if (new Vector2(at.x - posts[i], at.z - Post).magnitude < .3f) p.Go(Out, W(posts[i], 0, Post));
-        else if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, Leave), W(Gap, 0, Leave), W(Gap, 0, Lane), W(posts[i], 0, Lane), W(posts[i], 0, Post));
-        else p.Go(Out, W(posts[i], 0, Lane), W(posts[i], 0, Post));
+        else if (at.z < Post - .25f) p.Go(Out, W(at.x, 0, leave), W(gap, 0, leave), W(gap, 0, lane), W(posts[i], 0, lane), W(posts[i], 0, Post));
+        else p.Go(Out, W(posts[i], 0, lane), W(posts[i], 0, Post));
     }
 
     void Watch(Person p, int i, Vector3 him, float dt)

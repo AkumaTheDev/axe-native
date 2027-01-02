@@ -16,15 +16,20 @@ public static partial class Build
     {
         string t = key.Substring(4);
         bool clear = t is "glass" or "clear";
+        // what glows round the neon names
+        if (t == "halo") { var h = new Material(Load<Shader>("Shaders/Neon.shader")); h.mainTexture = Load<Texture2D>("Car/two_halo.png"); h.SetFloat("_Shine", 1.5f); return h; }
         var m = new Material(Load<Shader>("Shaders/" + (clear ? "Glass" : "Shop") + ".shader"));
-        m.mainTexture = clear ? Tex("ware_glass") : Load<Texture2D>("Car/" + key + ".jpg");
+        m.mainTexture = clear ? Tex("ware_glass") : t == "clad" ? Tex("drip_clad") : Load<Texture2D>("Car/" + key + ".jpg");
         m.SetTexture("_Room", parlour);
         if (clear) return m;
+        // the light of its walls, floors and furniture is a picture of its own; what is small has it in its corners
+        m.SetTexture("_LightTex", Load<Texture2D>("Car/two_light.png"));
         void Polish(float gloss, float mirror) { m.SetFloat("_Gloss", gloss); m.SetFloat("_Mirror", mirror); }
         switch (t)
         {
             case "floor": m.SetTexture("_BumpMap", Load<Texture2D>("Car/two_floor_n.jpg")); Polish(.62f, .05f); break;
             case "wood": Polish(.45f, .04f); break;
+            case "clad": m.SetTexture("_BumpMap", Tex("drip_clad_n")); Polish(.35f, .03f); break;
             case "ceil": Polish(.08f, 0); break;
             default: Polish(.30f, .03f); break;
         }
@@ -46,7 +51,7 @@ public static partial class Build
         Bounds Of(string n) { var r = parts.FirstOrDefault(x => x.name.StartsWith(n)); return r ? r.bounds : throw new Exception("no " + n + " in the second shop"); }
         if (Of("door_a").center.x > -7 || Of("door_a").center.z < Of("door_b").center.z) throw new Exception("the second shop stands the wrong way round");
         // the house itself throws shadows, what is in it does not: its light is in its colours
-        foreach (var r in parts) r.shadowCastingMode = !r.name.Contains("glass") && new[] { "out_", "front_", "names_", "door_" }.Any(r.name.StartsWith) && !r.name.StartsWith("names_in") ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
+        foreach (var r in parts) r.shadowCastingMode = !r.name.Contains("glass") && !r.name.Contains("halo") && new[] { "out_", "front_", "roof_", "names_", "door_" }.Any(r.name.StartsWith) && !r.name.StartsWith("names_in") ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
 
         var solid = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>("Car/two_solid.fbx"));
         solid.transform.SetParent(root, false);
@@ -105,6 +110,27 @@ public static partial class Build
         s.small = parts.Where(r => r.name.StartsWith("goods") || r.name.StartsWith("round")).ToArray<Renderer>();
         s.rooms = parts.Where(r => r.name.StartsWith("in_") || r.name.StartsWith("names_in")).ToArray<Renderer>();
         Object.DestroyImmediate(plain.gameObject);
+        // its goods, each by itself
+        Things(root, Vector3.zero, 180, "two_loose", 580, 91, new (Vector3, Quaternion)[0]);
+        s.small = s.small.Concat(root.GetComponentInChildren<global::Loose>().sheets.Select(f => f.GetComponent<Renderer>())).ToArray();
+        // and who works there: three behind the long counter, who look to the door
+        var desk = new GameObject("Desk").transform;
+        desk.SetParent(root, false);
+        desk.localRotation = Quaternion.LookRotation(Vector3.right);
+        desk.localPosition = new Vector3(4.0f - Staff.Post, .002f, -1);
+        var staff = root.gameObject.AddComponent<Staff>();
+        staff.desk = desk;
+        staff.sells = false;
+        staff.lane = 13.35f; staff.leave = 11.4f;
+        staff.posts = new[] { 1.75f, 3.2f, 5.05f };
+        staff.chairs = new Transform[3]; staff.laptops = new Transform[3];
+        staff.people = new Person[3];
+        for (int k = 0; k < 3; k++)
+        {
+            var p = staff.people[k] = Someone(k + 1, root);
+            p.transform.localPosition = desk.localPosition + desk.localRotation * new Vector3(staff.posts[k], 0, Staff.Post);
+            p.transform.localRotation = desk.localRotation * Quaternion.Euler(0, 180, 0);
+        }
         foreach (var p in panes) p.gameObject.layer = Glass.Stop;
         foreach (var r in parts.Where(r => r.name.Contains("two_clear"))) r.name += "_fridge";       // (jars and counters: no panes that break, see Glaze)
         Glaze(root, s, 12, 2.8f);
@@ -215,6 +241,62 @@ public static partial class Build
         }
         foreach (var (name, a, b, lens) in new[] { ("in", W(-7.0f, 1.65f, -5.5f), W(1, 1.5f, 0), 74f), ("counter", W(-1.2f, 1.65f, -6.6f), W(5, 1.2f, -3.6f), 70f), ("shirts", W(-1.2f, 1.6f, 2.2f), W(-2.6f, 1.2f, 8), 74f), ("office", W(6.9f, 1.6f, 1.2f), W(6.2f, 1, 5.5f), 74f), ("table", W(-4.6f, 1.45f, -.4f), W(-2.8f, .85f, 1.2f), 50f), ("doors", W(1.2f, 1.7f, 1.2f), W(-7.6f, 1.4f, -5.5f), 70f), ("roof", W(-4, 1.5f, -4.2f), W(-3, 3.6f, -1.2f), 74f), ("play", W(-11.4f, 1.7f, -6.6f), W(-5, 1.5f, -4.8f), 60f) })
             Shot("99-two-in-" + name, a, b, lens, 1400, 760);
+        // its roof carries him, everywhere on it
+        foreach (var (x, z) in new[] { (-12f, 2f), (-12f, 8f), (-6f, 0f), (0f, 8.6f), (1f, -8f), (8f, 1f), (12.6f, 8.6f), (12.6f, -8.4f), (-6.4f, -8.4f) })
+        {
+            Stand(W(x, 8, z), 0);
+            Play(150);
+            Need(Mine().y > 6.1f && Mine().y < 6.6f, $"he falls through the second shop's roof at {x}, {z}: {Mine()}");
+        }
+        Stand(W(-4, 6.3f, -4), 60);
+        Play(20);
+        Shot("99-two-roof", W(-8.2f, 8.2f, -7.2f), W(2, 5.8f, 2), 66, 1400, 760);
+
+        // who works there
+        Stand(W(-1.5f, .02f, -4.2f), 90);
+        var staff = site.GetComponent<Staff>();
+        for (int i = 0; i < 90; i++) { staff.Tick(Fixed); staff.Show(Fixed); }
+        Need(staff.people.Length == 3 && staff.people.All(p => p.Ready && !p.Down && Mathf.Abs(p.At.y - W(0, 0, 0).y) < .05f), "the second shop's staff are not there");
+        foreach (var p in staff.people)
+        {
+            var hit = Physics.OverlapCapsule(p.At + Vector3.up * .3f, p.At + Vector3.up * 1.0f, .16f, Feet.World, QueryTriggerInteraction.Ignore).FirstOrDefault(c => !Person.Of(c));
+            Need(!hit, $"{p.name} of the second shop stands in {(hit ? hit.name : "")}");
+        }
+        Shot("99-two-staff", W(-.6f, 1.6f, -6.4f), W(4.2f, 1.1f, -3.8f), 62, 1400, 760);
+        Shot("99-two-neon", W(-1.5f, 1.7f, -4.5f), W(5.2f, 2.0f, -4.8f), 50, 1400, 760);
+        Shot("99-two-ceiling", W(-7.0f, 1.5f, -4.2f), W(-3.2f, 3.4f, -2.2f), 70, 1400, 760);
+
+        // its goods: nothing moves when it is woken, and what is shot goes
+        {
+            var mode = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            var loose = site.GetComponentInChildren<global::Loose>();
+            var lay = loose.all.Select(q => q.thing.transform.position).ToArray();
+            foreach (int tray in loose.all.Select(q => q.tray).Distinct().ToArray()) loose.Wake(tray);
+            for (int i = 0; i < 120; i++) Physics.Simulate(Tick);
+            loose.Show();
+            var off = loose.all.Select((q, i) => (q.thing.name, by: Vector3.Distance(q.thing.transform.position, lay[i]), at: lay[i] - W(0, 0, 0), hung: q.thing.name.EndsWith("hung"))).OrderByDescending(q => q.by).ToArray();
+            Debug.Log($"AXE woken in the second shop: {off.Length} things, {off.Count(q => q.by > .03f)} moved more than 3 cm; most: " + string.Join(", ", off.Take(24).Select(q => $"{q.name} {q.by * 1000:0} mm {q.at}")));
+            Need(off.Count(q => !q.hung && q.by > .05f) == 0, "things in the second shop move when nothing hits them");
+            Shot("99-two-woken", W(-1.2f, 1.65f, -6.6f), W(5, 1.2f, -3.6f), 70, 1400, 760);
+            int went = 0, shot = 0;
+            foreach (var q in loose.all.Where((_, i) => i % 9 == 0))
+            {
+                var c = q.thing.GetComponent<Collider>();
+                Physics.SyncTransforms();
+                Vector3 was = q.thing.transform.position, way = W(-4, 1, -2) - was;
+                way.y = 0;
+                shot++;
+                Need(global::Loose.Shot(c, c.bounds.center, way.normalized, 2), "not a loose thing: " + q.thing.name);
+                for (int i = 0; i < 40; i++) Physics.Simulate(Tick);
+                if ((q.thing.transform.position - was).magnitude > .03f) went++;
+            }
+            loose.Show();
+            Debug.Log($"AXE two: {went} of {shot} things went when they were shot");
+            Need(went > shot * .9f, $"only {went} of {shot} things in the second shop can be shot off their places");
+            Shot("99-two-shot", W(-1.2f, 1.65f, -6.6f), W(5, .9f, -3.6f), 70, 1400, 760);
+            Physics.simulationMode = mode;
+        }
         Ram(site, spot, "__two_", "the second shop", -5, 4, -4, 4, 40);
         Stand(0, 0, 0);
         Play(20);
