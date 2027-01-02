@@ -28,6 +28,8 @@ public static partial class Build
         if (clear) return m;
         m.SetTexture("_LightTex", Load<Texture2D>("Car/ml_" + part + "_light.png"));
         void Polish(float gloss, float mirror) { m.SetFloat("_Gloss", gloss); m.SetFloat("_Mirror", mirror); }
+        // (its pale tiles and walls burnt out under so many lamps)
+        if (part == "king" && (t == "floor" || t == "wall")) m.SetFloat("_Lamp", t == "floor" ? .66f : .85f);
         if (t == "sign") { m.SetFloat("_Cut", .4f); m.SetOverrideTag("RenderType", "TransparentCutout"); m.renderQueue = (int)RenderQueue.AlphaTest; Polish(.15f, 0); }
         else if (t == "window") Polish(.92f, .5f);
         else if (t.Contains("ceiling") || t.Contains("grass") || t.Contains("carpet") || t.Contains("hedge") || t.Contains("dirt") || t.Contains("tarmac")) Polish(.06f, 0);

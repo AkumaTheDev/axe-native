@@ -13,7 +13,8 @@ public static partial class Build
         {
             const float Step = .75f;
             var slopes = new List<float>(); float most = 0; Vector2 worst = default;
-            bool In(float x, float z) => Roads.Paved(x, z) < -.45f;
+            // (not where the kerb is let down for the crossing between the first two)
+            bool In(float x, float z) => Roads.Paved(x, z) < -.45f && (z > 400 || Mathf.Abs(z - Roads.Crossing) > 3.4f);
             for (float x = x0; x < x1; x += Step)
                 for (float z = z0; z < z1; z += Step)
                 {
@@ -25,7 +26,7 @@ public static partial class Build
             slopes.Sort();
             float mean = slopes.Average(), steep = slopes.Count(s => s > .03f) / (float)slopes.Count;
             Debug.Log($"AXE level: {name}: {slopes.Count} places, it slopes {mean * 100:0.0}% on the whole, {most * 100:0.0}% at most at {worst}, over 3% at {steep * 100:0}% of it");
-            Need(slopes.Count > 80 && mean < .016f && steep < .16f && most < .22f, $"the pavement by the {name} slopes: {mean * 100:0.0}% on the whole, {most * 100:0.0}% at {worst}");
+            Need(slopes.Count > 50 && mean < .016f && steep < .16f && most < .22f, $"the pavement by the {name} slopes: {mean * 100:0.0}% on the whole, {most * 100:0.0}% at {worst}");
         }
     }
 }

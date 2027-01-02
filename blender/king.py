@@ -44,7 +44,6 @@ for n,i,k,tx,b,T,u in all_():
     if m[1]<-27 or m[0]<-6 or m[0]>21:
         if not(11<m[0]<18 and -47<m[1]<-38): continue
         T=T+(3.5,11.8,0.)
-    if m[0]<-.15 and -23.3<m[1]<.2 and m[2]<4.3: continue      # (food and papers outside, in the wall's place)
     if (n,i) in LEAF: T=turned(T-AT[n,i],LEAF[n,i],AT[n,i])
     if n in ONE: FOOD.setdefault((n,i),[]).append((t,T,u));continue
     if n in('bs_cj_bs_door_l','bs_cj_bs_door_r') and KIND[t]['kind']=='glass': continue      # (a sticker that is nothing but clear)
@@ -95,20 +94,25 @@ def wall(a,b,z0,z1,n):
 def obx(lo,hi,cell):
     for t,T,u in bx((0,0,0),np.subtract(hi,lo),cell,lo,0,loose=1): emit('out',t,T,u)
     both(lo,hi)
-wall((15.9,.64),(-.14,.64),-.1,TOP,6);wall((-.14,.64),(-.14,-23.45),-.1,TOP,9)
+# (along the dining room a passage runs on its left, with a drinks machine in it: there the wall stands outside that)
+IN,OUT,TURN,FR=-.14,-2.2,-7.9,-23.45
+wall((15.9,.64),(IN,.64),-.1,TOP,6);wall((IN,.64),(IN,TURN),-.1,TOP,3);wall((IN,TURN),(OUT,TURN),-.1,TOP,1);wall((OUT,TURN),(OUT,FR),-.1,TOP,6);wall((OUT,FR),(-.1,FR),-.1,TOP,1)
+for a,b in(((IN,TURN,-.1),(0.,.7,TOP)),((OUT,TURN-.1,-.1),(IN,TURN,TOP)),((OUT,FR,-.1),(OUT+.1,TURN,TOP)),((OUT,FR,-.1),(-.1,FR+.1,TOP))): both(a,b)
+slab('out',RO,[(OUT,FR,4.42),(-.06,FR,4.42),(-.06,TURN,4.42),(OUT,TURN,4.42)])
 # its plinth, its piers, the coping on top
-obx((-.2,-23.4,-.1),(-.14,.7,.45),'DARK');obx((-.2,.64,-.1),(15.95,.7,.45),'DARK')
-for y in(-20.6,-15.8,-11.,-6.2,-1.4): obx((-.24,y-.22,.45),(-.14,y+.22,TOP),WA)
+obx((IN-.06,TURN,-.1),(IN,.7,.45),'DARK');obx((OUT,TURN,-.1),(IN,TURN+.06,.45),'DARK');obx((OUT-.06,FR,-.1),(OUT,TURN+.06,.45),'DARK');obx((-.2,.64,-.1),(15.95,.7,.45),'DARK')
+for x,y in((OUT,-19.4),(OUT,-15.6),(OUT,-11.8),(OUT,-8.12),(IN,-4.6),(IN,-.9)): obx((x-.1,y-.22,.45),(x,y+.22,TOP),WA)
 for x in(2.2,6.6,13.4): obx((x-.22,.64,.45),(x+.22,.74,TOP),WA)
-obx((-.32,-23.45,TOP),(.1,.82,TOP+.12),'WHITE');obx((-.32,.4,TOP),(16.,.82,TOP+.12),'WHITE')
+obx((IN-.18,TURN-.2,TOP),(IN+.24,.82,TOP+.12),'WHITE');obx((OUT-.18,TURN-.24,TOP),(IN-.18,TURN+.18,TOP+.12),'WHITE');obx((OUT-.18,FR,TOP),(OUT+.24,TURN-.24,TOP+.12),'WHITE');obx((-.32,.4,TOP),(16.,.82,TOP+.12),'WHITE')
 # the door the deliveries come to, the kitchen's vents, rainwater pipes
 obx((9.35,.64,-.02),(10.65,.72,2.28),'STEEL');obx((9.44,.72,.02),(10.56,.75,2.2),'DARK');obx((10.36,.75,1.),(10.44,.81,1.16),'STEEL')
 for x in(3.6,4.9): obx((x-.35,.64,2.6),(x+.35,.72,3.1),'STEEL');[obx((x-.31,.72,2.66+.1*k),(x+.31,.735,2.7+.1*k),'DARK') for k in range(4)]
-for x,y in((-.27,-18.2),(-.27,-3.8)): obx((x-.05,y-.05,.0),(x+.05,y+.05,TOP),'DARK')
+for x,y in((OUT-.13,-17.5),(IN-.13,-2.8)): obx((x-.05,y-.05,.0),(x+.05,y+.05,TOP),'DARK')
 obx((11.9,.7,0.),(12.,.8,TOP),'DARK')
 # the sign at its left corner stands on a pier, as its like on the right stands on the roof
-for a,b in(((-1.14,-21.24),(-4.36,-21.24)),((-4.36,-21.24),(-4.36,-24.22)),((-4.36,-24.22),(-1.14,-24.22)),((-1.14,-24.22),(-1.14,-21.24))): wall(a,b,-.1,4.5,1)
-both((-4.36,-24.22,-.1),(-1.14,-21.24,4.5));obx((-4.42,-24.28,-.1),(-1.08,-21.18,.45),'DARK')
+for a,b in(((OUT,-21.24),(-4.36,-21.24)),((-4.36,-21.24),(-4.36,-24.22)),((-4.36,-24.22),(OUT,-24.22)),((OUT,-24.22),(OUT,FR))): wall(a,b,-.1,4.5,1)
+slab('out',WA,[(OUT,-24.3,4.44),(OUT,-21.2,4.44),(-1.1,-21.2,4.44),(-1.1,-24.3,4.44)])
+both((-4.36,-24.22,-.1),(OUT,-21.24,4.5));obx((-4.42,-24.28,-.1),(OUT,-21.18,.45),'DARK')
 slab('out',RO,[(-.06,-23.4,4.42),(15.8,-23.4,4.42),(15.8,.06,4.42),(-.06,.06,4.42)])
 # (the paving round it is the game's: Paving.cs)
 # ---- what it lacked: two toilets, the basins under the mirrors, boxes in the cold room, plants by the doors
