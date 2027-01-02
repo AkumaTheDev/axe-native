@@ -52,7 +52,7 @@ static partial class Build
         Vector3 exact = who.car.At; Quaternion exactTurn = who.car.transform.rotation;
         Vector3 beside = who.transform.position + way * 2;
 
-        // he comes second: his own car and tiger make room, the other one's stand where they were
+        // he comes second: his own car makes room, the other one's stands where it was. His tiger stays, and the other one's is not seen
         Say("{\"you\":5,\"here\":[{\"id\":3,\"name\":\"Axe 3\",\"look\":\"\"}]}");
         var o = on.others[3];
         Tells(3, beside, .5f);
@@ -60,9 +60,9 @@ static partial class Build
         Stands(3, exact, exactTurn, catSpot);
         Tells(3, beside, .5f);
         float went = Vector3.Distance(who.car.At, exact), catWent = Vector3.Distance(who.tiger.At, catSpot);
-        Debug.Log($"AXE garage: coming second his car goes {went:0.0} m aside and his tiger {catWent:0.0} m; {Cars()} cars, {Gap():0.0} m apart");
+        Debug.Log($"AXE garage: coming second his car goes {went:0.0} m aside, his tiger {catWent:0.00} m; {Cars()} cars, {Gap():0.0} m apart");
         Need(went > 5.5f && went < 90 && o.car && o.car.gameObject.activeSelf && Vector3.Distance(o.car.At, exact) < .02f && Cars() == 2 && Gap() > 5, $"two cars are not beside each other: {went:0.0} m, {Cars()} cars, {Gap():0.0} m apart");
-        Need(catWent > 2.4f && o.cat && o.cat.gameObject.activeSelf && Vector3.Distance(o.cat.At, catSpot) < .3f, $"two tigers are not beside each other: {catWent:0.0} m");
+        Need(catWent < .01f && !(o.cat && o.cat.gameObject.activeSelf), $"his tiger was moved {catWent:0.0} m, or the other one's stands about");
         Physics.SyncTransforms();
         for (int i = 0; i < 90; i++) { who.car.Tick(Fixed); Physics.Simulate(Fixed); }
         Need(who.car.transform.up.y > .97f && Roads.Edge(who.car.At.x, who.car.At.z) < 0 && Vector3.Distance(who.car.At, exact) > 5, $"his car does not stand on the road: {who.car.At}, upright {who.car.transform.up.y:0.00}");
@@ -81,7 +81,7 @@ static partial class Build
         Need(o.car.gameObject.activeSelf && Vector3.Distance(o.car.At, parked) < .05f, "the car he left is gone when he rides his tiger");
         now += 20; on.Show(now, .05f);
         Need(o.car.gameObject.activeSelf && !o.g.Shown, "the car he left is gone when he is out of hearing");
-        Need(!o.cat.gameObject.activeSelf, "a tiger that was ridden out of hearing stands about");
+        Need(o.cat && !o.cat.gameObject.activeSelf, "a tiger that was ridden out of hearing stands about, or was never seen");
 
         // this phone's player takes the wheel of it: the two change cars, and the others are told
         now = Line.Clock - .8;

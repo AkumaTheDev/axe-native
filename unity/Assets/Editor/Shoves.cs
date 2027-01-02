@@ -74,8 +74,9 @@ public static partial class Build
                 float into = Into();
                 Debug.Log($"AXE shove, {what}{(uneven ? ", uneven" : "")}: head {s.mean:0.0} mm from picture to picture, {s.most:0} at most, turns back {s.turns} times; pace {s.speed:0.00}, height {s.high * 1000:0} mm, camera {s.eye:0.0} mm, {into * 1000:0} mm in it;{log}");
                 if (!still) { Clear_(); continue; }
-                // (what slips past it gallops on: that alone is 13 mm on level ground, 21 over humps. The old shaking turned back 30 times)
-                Need(s.mean < (rests ? 1.5f : 25) && (!rests || s.most < 14) && s.turns < (rests ? 5 : 14) && (!rests || s.speed < .02f), $"the tiger's head shakes against {what}: {s.mean:0.0} mm, {s.most:0} at most, back {s.turns} times");
+                // (a third of a millimetre is its breath, however often that turns back.
+                // What slips past it gallops on: that alone is 13 mm on level ground, 21 over humps. The old shaking turned back 30 times)
+                Need(s.mean < (rests ? 1.5f : 25) && (!rests || s.most < 14) && (s.turns < (rests ? 5 : 14) || rests && s.mean < .3f && s.most < 3) && (!rests || s.speed < .02f), $"the tiger's head shakes against {what}: {s.mean:0.0} mm, {s.most:0} at most, back {s.turns} times");
                 Need(s.eye < (rests ? 1 : 18), $"the camera shakes against {what}: {s.eye:0.0} mm");
                 Need(into < .06f, $"the tiger is {into * 1000:0} mm in {what}");
                 Clear_();

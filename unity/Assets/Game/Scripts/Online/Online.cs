@@ -48,7 +48,6 @@ public partial class Online : MonoBehaviour
         public Stood parked => spots[kind];
         // the boxes in each of his (Cargo.cs)
         public readonly int[] cargo = new int[Kinds];
-        public readonly Stood lies = new Stood();
         public Told Now => g.now;
         public bool Rides => g && g.Shown && (g.now.has & Told.Has.Rides) != 0;
     }

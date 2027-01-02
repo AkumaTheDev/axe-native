@@ -97,7 +97,7 @@ static partial class Build
         Vector3 here = him.transform.position;
         for (int k = 0; k < 30; k++)
         {
-            Tell(o, new Vector3(-4, 0, 3), t => { t.has = Told.Has.Tiger; t.on = here + new Vector3(-3, 0, 2.5f); t.on.y = Land.H(t.on.x, t.on.z); t.onTurn = Quaternion.Euler(0, 130, 0); t.onSpeed = Vector3.zero; t.phase = 0; t.idle = k / 60f; });
+            Tell(o, new Vector3(-4, 0, 3), t => { t.has = Told.Has.Tiger | Told.Has.Rides; t.on = here + new Vector3(-3, 0, 2.5f); t.on.y = Land.H(t.on.x, t.on.z); t.onTurn = Quaternion.Euler(0, 130, 0); t.onSpeed = Vector3.zero; t.phase = 0; t.idle = k / 60f; });
             if (on.carLike) Tell(two, new Vector3(6, 0, 3), t => { t.has = Told.Has.Car; t.on = here + new Vector3(3, 0, 5); t.on.y = Land.H(t.on.x, t.on.z) + .6f; t.onTurn = Quaternion.Euler(0, 210, 0); t.onSpeed = Vector3.zero; t.steer = .5f; t.revs = 900; t.open = 1; });
             on.Show(now + .2, 1 / 60f); now += .05;
             if (two.car) two.car.Show(1 / 60f);
@@ -106,8 +106,7 @@ static partial class Build
         Need(!on.carLike || two.car && two.car.Open(Car.Part.DriverDoor) && Car.Main != two.car, "the other one's car does not stand as he says");
         Shot("95-others", here + new Vector3(.5f, 2.2f, -5.5f), here + new Vector3(.5f, .6f, 3), 58, 1500, 800);
         on.Show(now + 20, 1 / 60f);
-        // (the tiger he had got off stays where he left it: Garage.cs)
-        Need(!o.g.Shown && o.cat.gameObject.activeSelf, "who is heard of no more is still there, or what he left standing is not");
+        Need(!o.g.Shown && !o.cat.gameObject.activeSelf, "who is heard of no more is still there, or his tiger is");
         foreach (var x in new[] { o, two }) { UnityEngine.Object.DestroyImmediate(x.g.gameObject); if (x.car) UnityEngine.Object.DestroyImmediate(x.car.gameObject); if (x.cat) UnityEngine.Object.DestroyImmediate(x.cat.gameObject); }
         on.others.Clear();
         UnityEngine.Object.DestroyImmediate(sender.gameObject);
