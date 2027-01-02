@@ -77,19 +77,19 @@ public static partial class Build
     }
 
     // some of its shops: from the first of these to before the last
-    static void Shopped(int from, int to)
+    static void Shopped(int first, int end)
     {
         Weapon(false);
         Vector3 W(float x, float y, float z = 0) => Parade.On(x, y, z);
         float Yaw(Vector3 a, Vector3 b) => Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
-        Stand(W(Parade.Rooms[from].at, 0, .03f), 0);
+        Stand(W(Parade.Rooms[first].at, 0, .03f), 0);
         Play(20);
         var yard = World.Main.Yard;
         Need(yard, "there is no high street");
         if (!yard) return;
         // ---- the shops
         int biggest = 0;
-        for (int k = from; k < to; k++)
+        for (int k = first; k < end; k++)
         {
             var r = Parade.Rooms[k];
             Vector3 M(float x, float y, float z = 0) => r.On(x, y, z);
