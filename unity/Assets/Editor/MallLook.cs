@@ -148,7 +148,8 @@ public static partial class Build
             var mode = Physics.simulationMode;
             Physics.simulationMode = SimulationMode.Script;
             var lay = loose.all.Select(q => q.thing.transform.position).ToArray();
-            foreach (int tray in loose.all.Select(q => q.tray).Distinct().ToArray()) loose.Wake(tray);
+            // (but what leans on a stand of its own is held by it until it is hit itself)
+            foreach (int tray in loose.all.Select(q => q.tray).Distinct().Where(q => q < Stood).ToArray()) loose.Wake(tray);
             for (int i = 0; i < 90; i++) Physics.Simulate(Tick);
             loose.Show();
             var off = loose.all.Select((q, i) => (q.thing.name, by: Vector3.Distance(q.thing.transform.position, lay[i]), at: new Vector2(M(0, 0, 0).x - lay[i].x, M(0, 0, 0).z - lay[i].z))).OrderByDescending(q => q.by).ToArray();
@@ -168,6 +169,13 @@ public static partial class Build
             Physics.simulationMode = mode;
             Debug.Log($"AXE mall {r.key}: {loose.all.Count()} loose, {moved} moved by themselves ({string.Join(", ", off.Take(8).Select(q => $"{q.name} {q.by * 100:0} cm {q.at}"))}); {went} of {shot} went when shot");
             Need(moved <= loose.all.Count() / 50, $"{moved} things in {r.key} move when nothing hits them");
+            var held = loose.all.Where(q => q.tray >= Stood).ToArray();
+            if (held.Length > 0)
+            {
+                int hit = loose.all.Where((_, i) => i % 9 == 0).Count(q => q.tray >= Stood), down = held.Count(q => !q.thing.body.isKinematic);
+                Debug.Log($"AXE mall {r.key}: {held.Length} on stands of their own; {hit} were shot and {down} are down");
+                Need(held.Select(q => q.tray).Distinct().Count() == held.Length && down >= hit * .85f && down <= hit * 3, $"{down} of {held.Length} things on stands in {r.key} are down after {hit} were shot");
+            }
             Need(went >= shot * .85f, $"only {went} of {shot} things in {r.key} can be shot off their places");
             biggest = Mathf.Max(biggest, loose.all.Count());
         }

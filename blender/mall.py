@@ -110,6 +110,8 @@ for s,n,RM,t,_ in MR.places(False):
 print('P put in',cnt,flush=True)
 exec(open(R+'blender/mall_rooms.py').read())
 for text,cell,f,at,deg,size in NEW.get(KEY,()): print('P name',text,round(letters('names',text,cell,at,deg,size,FONT(f),.05),2),flush=True)
+# (Starbags was lit before its goods were put clear: as long as it is not lit again they stay where they are)
+ASLIT=KEY=='bags' and os.environ.get('ONLY')=='solid'
 # ---- the loose things: on trays of at most 14, each on something that carries it
 def inside(S3,lo,hi):
     """the corners of what of these faces lies in the box"""
@@ -139,7 +141,7 @@ def clear(g):
     return gone,False
 STOPS=np.array([q for q in SOLID if len(q)==3],float) if any(len(q)==3 for q in SOLID) else np.zeros((0,3,3));STOPS=STOPS+O_
 for g in LOOSE[:]:
-    if g[2]=='phone': continue
+    if g[2]=='phone' or ASLIT: continue      # (ASLIT: a shop that was lit before this was here keeps its goods where they are)
     m,ok=clear(g);q=(g[0]+g[1])/2+m;low=g[0][2]+m[2]
     if ok and abs(m[:2]).max()>.03: h=SEEN.ray_cast(Vector((q[0],q[1],low+.01)),Vector((0,0,-1)),.06)[0];ok=h is not None      # (aside, it has to lie on something still)
     if not ok or abs(m).max()>.2:
@@ -152,6 +154,26 @@ for k,g in enumerate(LOOSE):
     many+=1;l,h=g[0],g[1]
     for t,T,u in g[3]: emit(f'i{k:03}_{tray:02}_{g[2]}',t,T,u)
     if not any(x is not g and x[1][2]>l[2]-.004 and x[1][2]<l[2]+.004 and (np.minimum(x[1],h)-np.maximum(x[0],l))[:2].min()>.02 for x in LOOSE): solid(W(l[0],l[1],l[2]-.008),W(h[0],h[1],l[2]-.0005))
+# what stays where it is though something unseen goes through it (a phone's desk, a shelf through a purse, the table tops of a shop that was lit before
+# things were put clear): those faces go, it lies on a plate of its own, and walk() puts the table back as high as it is seen
+def axes(g):
+    P=np.concatenate([T.reshape(-1,3) for _,T,_ in g[3]]);c=(P.min(0)+P.max(0))/2
+    if g[2]=='phone': _,_,a=np.linalg.svd(P-P.mean(0),full_matrices=False);a=np.stack([a[1],a[0],a[2] if a[2][2]<0 else -a[2]])
+    else: a=np.eye(3)
+    q=(P-c)@a.T;return c-O_,a,q.min(0),q.max(0)
+_t=[s for s in SOLID if len(s)==3];_T=np.array(_t,float).reshape(-1,3,3);_go=np.zeros(len(_t),bool)
+for g in LOOSE:
+    if g[2] not in('phone','purse') and not ASLIT: continue
+    c,a,l,h=axes(g);r=np.linalg.norm(h-l)/2
+    for j in np.where(((_T.min(1)<c+r)&(_T.max(1)>c-r)).all(1)&~_go)[0]:
+        if max(np.linalg.norm(_T[j]-np.roll(_T[j],1,0),axis=1))<5.5 and len(inside(((_T[j]-c)@a.T)[None],l-.0015,h+.0015)): _go[j]=True
+if _go.any(): _n=iter(_go.tolist());SOLID[:]=[s for s in SOLID if len(s)!=3 or not next(_n)];print('P unseen faces through what is for sale, gone:',int(_go.sum()),flush=True)
+# a phone leans on its stand, and nothing of that is solid: a plate at its back, just as it leans
+for g in LOOSE:
+    if g[2]!='phone': continue
+    c,a,l,h=axes(g);X=Matrix.Identity(4)
+    for k in range(3): X[k][0],X[k][1],X[k][2],X[k][3]=a[0][k],a[1][k],a[2][k],c[k]
+    solid((l[0]+.002,l[1]+.002,h[2]+.0006),(h[0]-.002,h[1]-.002,h[2]+.0086),X)
 if not MID:
     import re
     exec(open(R+'blender/mall_walk.py').read());_r=re.search(r'R\("'+KEY+r'",(.*)\)',open(R+'unity/Assets/Game/Scripts/Mall.cs').read())[1].replace('f','');_n=[x.strip() for x in _r.split('P(')[0].split(',')]

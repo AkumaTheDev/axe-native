@@ -367,6 +367,7 @@ public static partial class Build
 
     // What stands on the tables (blender/loose.py): each thing gets a body and a shape of its own, asleep and unseen, and all of them
     // together are drawn as one mesh a material until something is hit (Loose.cs).
+    const int Stood = 1000;
     static void Things(Transform root, Vector3 middle, float square, string model = "shop_loose", int least_ = 150, int trays = 25, (Vector3 at, Quaternion turn)[] laptops = null)
     {
         bool shop = model == "shop_loose";
@@ -379,19 +380,23 @@ public static partial class Build
         var all = new List<global::Loose.Piece>();
         var kinds = new List<Material>();
         var big = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> lit, List<Color> own, List<int> t)>();
-        // (the phones lean at 60 to 65 degrees: they hold on to their stands, which takes more than the 2.2 that is the slope's)
+        // (the phones lean on their stands, a plate at the back of each: mall.py)
         PhysicsMaterial grip = null;
-        if (model == "ml_moon_loose") { grip = new PhysicsMaterial("grip") { dynamicFriction = 3.2f, staticFriction = 3.2f, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Maximum }; AssetDatabase.CreateAsset(grip, $"{Out}{own_}grip.asset"); }
+        if (model == "ml_moon_loose") { grip = new PhysicsMaterial("grip") { dynamicFriction = .9f, staticFriction = 1, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Maximum }; AssetDatabase.CreateAsset(grip, $"{Out}{own_}grip.asset"); }
         var feet = (v: new List<Vector3>(), uv: new List<Vector2>(), t: new List<int>());
         var floor = new Dictionary<int, float>();
+        var named = new HashSet<int>();
         foreach (var g in o.GetComponentsInChildren<MeshFilter>().GroupBy(f => f.name.Substring(0, f.name.IndexOf("__"))).OrderBy(g => g.Key).ToArray())
         {
             // i012_03_jar: which one, on which tray, what it is
             string[] name = g.Key.Split('_');
             int tray = int.Parse(name[1]);
+            named.Add(tray);
             string kind = name[2];
             var parts = g.Select(f => (f, to: root.worldToLocalMatrix * f.transform.localToWorldMatrix)).ToArray();
             var pts = parts.SelectMany(p => p.f.sharedMesh.vertices.Select(q => p.to.MultiplyPoint3x4(q))).ToArray();
+            // (a phone that leans is held by its own stand until something hits it: nothing that happens to another wakes it)
+            if (kind == "phone" && pts.Max(p => p.y) - pts.Min(p => p.y) >= .05f) tray = Stood + all.Count;
             // turned the way it lies squarest
             float yaw = 0, least = float.MaxValue;
             Bounds In(float a)
@@ -509,7 +514,7 @@ public static partial class Build
         foreach (var p in all) p.sheet = p.sheet.Select(k => k < 0 ? sheets.Count - 1 : k).ToArray();
         loose.all = all.ToArray(); loose.sheets = sheets.ToArray();
         Debug.Log($"AXE things on the tables: {all.Count} on {all.Select(p => p.tray).Distinct().Count()} trays, {kinds.Count} materials, {big.Sum(b => b.t.Count) / 3} triangles");
-        if (all.Count < least_ || (shop ? floor.Count : all.Select(p => p.tray).Distinct().Count()) != trays) throw new Exception("the things on the tables were not found: " + model);
+        if (all.Count < least_ || (shop ? floor.Count : named.Count) != trays) throw new Exception("the things on the tables were not found: " + model);
     }
 
     // every pane of a place that can break: its windows, and the toughened ones of its doors
