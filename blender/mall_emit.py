@@ -36,5 +36,20 @@ def visible(T,u):
     return T[K],u[K]
 def letters(zone,text,cell,at,deg,size,font,deep=.08,mid=True):
     """letters that stand out from a wall: `at` the middle of their foot, looking along deg (0: to -y)"""
-    cu=bpy.data.curves.new('l','FONT');cu.body=text;cu.size=size;cu.extrude=deep/2;cu.bevel_depth=.006;cu.resolution_u=3;cu.font=bpy.data.fonts.load(font);o=bpy.data.objects.new('l',cu);bpy.context.scene.collection.objects.link(o);e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();e.calc_loop_triangles();v=np.array([p.co[:] for p in e.vertices]);f=np.array([t.vertices[:] for t in e.loop_triangles]);bpy.data.objects.remove(o,do_unlink=True)
-    wide=np.ptp(v[:,0]);P=np.stack([v[:,0]-v[:,0].min()-wide/2,-deep/2-v[:,2],v[:,1]],1)[f];c,s=math.cos(math.radians(deg)),math.sin(math.radians(deg));P=P@np.array([[c,s,0],[-s,c,0],[0,0,1]])+np.array(at,float);emit(zone,cell,P,np.zeros((len(P),3,2)));return wide
+    from mathutils.geometry import delaunay_2d_cdt
+    cu=bpy.data.curves.new('l','FONT');cu.body=text;cu.size=size;cu.space_character=1.07;cu.font=bpy.data.fonts.load(font,check_existing=True);o=bpy.data.objects.new('l',cu);bpy.context.scene.collection.objects.link(o);C=[]
+    # the strokes of a letter lie over each other, where Blender would cut a hole: they are made one
+    for sp in o.to_curve(bpy.context.evaluated_depsgraph_get()).splines:
+        b=sp.bezier_points;L=[]
+        for p,q in zip(b,list(b[1:])+[b[0]]):
+            a,c,d,e=(np.array(v[:2]) for v in(p.co,p.handle_right,q.handle_left,q.co));l=e-a;n=4 if max(abs(np.cross(l,c-a)),abs(np.cross(l,d-a)))>1e-4*size*max(np.linalg.norm(l),1e-9) else 1;L+=[(1-t)**3*a+3*(1-t)**2*t*c+3*(1-t)*t*t*d+t**3*e for t in np.arange(n)/n]
+        L=[v for k,v in enumerate(L) if np.linalg.norm(v-L[k-1])>1e-5]
+        if len(L)>2: C.append(np.array(L))
+    o.to_curve_clear();bpy.data.objects.remove(o,do_unlink=True);V=np.concatenate(C);E=[];n=0
+    for c in C: E+=[(n+k,n+(k+1)%len(c)) for k in range(len(c))];n+=len(c)
+    v,_,f,*_=delaunay_2d_cdt([Vector(p) for p in V],E,[],0,1e-5*size);v=np.array([tuple(p) for p in v]);f=np.array(f);m=v[f].mean(1);turns=np.zeros(len(f),int)
+    for c in C: a,b=c,np.roll(c,-1,0);up=(a[None,:,1]<=m[:,None,1])&(b[None,:,1]>m[:,None,1]);dn=(a[None,:,1]>m[:,None,1])&(b[None,:,1]<=m[:,None,1]);left=(b[:,0]-a[:,0])*(m[:,None,1]-a[:,1])-(m[:,None,0]-a[:,0])*(b[:,1]-a[:,1]);turns+=(up&(left>0)).sum(1)-(dn&(left<0)).sum(1)
+    f=f[turns!=0];q=v[f];a,b=q[:,1]-q[:,0],q[:,2]-q[:,0];back=a[:,0]*b[:,1]-a[:,1]*b[:,0]<0;f[back]=f[back][:,::-1];wide=np.ptp(V[:,0]);x0=V[:,0].min()+wide/2;at3=lambda k,y:(v[k][0]-x0,y,v[k][1]);T=[tuple(at3(k,-deep) for k in t) for t in f];edge={(t[k],t[(k+1)%3]) for t in f.tolist() for k in range(3)}
+    for a,b in edge:
+        if (b,a) not in edge: T+=[(at3(a,-deep),at3(a,0),at3(b,0)),(at3(a,-deep),at3(b,0),at3(b,-deep))]
+    P=np.array(T);c,s=math.cos(math.radians(deg)),math.sin(math.radians(deg));P=P@np.array([[c,s,0],[-s,c,0],[0,0,1]])+np.array(at,float);emit(zone,cell,P,np.zeros((len(P),3,2)));return wide

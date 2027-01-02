@@ -14,6 +14,7 @@ def both(lo,hi): lo,hi=W(*lo),W(*hi);solid(lo,hi);block(lo,hi)
 SHOW=[]      # what light is hung under: the visible ceilings
 LOOSE=[];LOW={'foot':'shoe','moon':'phone'}
 BAG=('milos_d_bag01','milos_d_bag02','milos_d_bag03','milos_d_bag04');FREE=dict(MilosPhoneProp='phone',**{f'MilosFootlockershoe{i}':'shoe' for i in(1,2,3,4)},**{b:'purse' for b in BAG})
+SOFAS=('ss_v_biopalette9','te214512','gz_v_sofa')   # (cushions: round, so lit by their corners)
 seen_={};n_=0;VIS=[]
 own=lambda s:s in('MilosMallYMAP','MallProps') if MID else True
 for s,n,k,tx,b,T,u in MR.pieces(only=None if MID else PART[KEY]):
@@ -28,7 +29,7 @@ for s,n,k,tx,b,T,u in MR.pieces(only=None if MID else PART[KEY]):
         if k==0: n_=seen_[n]=seen_.get(n,0)+1;LOOSE.append([None,None,FREE[n],[]])
         LOOSE[-1][3].append((t,T,u));continue
     a=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)/2;VIS.append((n,t,T))
-    big=a.sum()>3 and a.mean()>.02
+    big=a.sum()>3 and a.mean()>.02 and t not in SOFAS
     if MID and n=='MilosMallDoor': continue      # (leaves of our own, mall_rooms.py)
     if MID: T,u=visible(T,u)
     if t=='rsn_os_escalator_001':
