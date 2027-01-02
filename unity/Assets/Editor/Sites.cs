@@ -514,7 +514,7 @@ public static partial class Build
         foreach (var p in all) p.sheet = p.sheet.Select(k => k < 0 ? sheets.Count - 1 : k).ToArray();
         loose.all = all.ToArray(); loose.sheets = sheets.ToArray();
         Debug.Log($"AXE things on the tables: {all.Count} on {all.Select(p => p.tray).Distinct().Count()} trays, {kinds.Count} materials, {big.Sum(b => b.t.Count) / 3} triangles");
-        if (all.Count < least_ || (shop ? floor.Count : named.Count) != trays) throw new Exception("the things on the tables were not found: " + model);
+        if (all.Count < least_ || (shop ? floor.Count : all.Select(p => p.tray).Where(t => t < Stood).Concat(named).Distinct().Count()) != trays) throw new Exception("the things on the tables were not found: " + model);
     }
 
     // every pane of a place that can break: its windows, and the toughened ones of its doors
