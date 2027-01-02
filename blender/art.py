@@ -90,8 +90,8 @@ def bring(a,z0,z1,maps):
         X,Y=hom(g,xx,yy);m=(xx<w//2) if s==0 else (xx>=w//2);r+=samp(b,X,Y)*m[...,None]
     return r
 def faces():
-    # the eyes that exist in 3D are the artist's own; the others come from the artwork
-    own={'BloodShot#25':'blood-shot','Confusion#20':'confusion','Crying#20':'crying','DeadSplash#20':'dead-splash','Dead#20':'dead','FireDevil#20':'fire-devil','FourSpots#20':'four-spots','GreenPilled#20':'green-pilled','Hazelnut#20':'hazelnut','MiladyBlue#20':'milady-blue','MiladyGreen#20':'milady-green','MiladySchizoTattoo#20':'milady-schizo-tattoo','PurpleUrkleEye#20':'purple-urkle','RemilioLightGreen#20':'remilio-light-green','ReptilianRed#20':'reptilian-red','SchizoGreen#20':'schizo-green','SchizoLightBlue#20':'schizo-light-blue','SchizoOGWhite#20':'schizo-og-white','SchizoPurple#20':'schizo-purple','SchizoRed#20':'schizo-red','SchizoTattooEyes#20':'schizo-tattoo-eyes','SchizoYellow#20':'schizo-yellow','Whirlpool#20':'whirlpool'}
+    # the eyes that exist in 3D are the artist's own; the others come from the artwork (the reptilian ones too: in 3D they are another drawing)
+    own={'BloodShot#25':'blood-shot','Confusion#20':'confusion','Crying#20':'crying','DeadSplash#20':'dead-splash','Dead#20':'dead','FireDevil#20':'fire-devil','FourSpots#20':'four-spots','GreenPilled#20':'green-pilled','Hazelnut#20':'hazelnut','MiladyBlue#20':'milady-blue','MiladyGreen#20':'milady-green','MiladySchizoTattoo#20':'milady-schizo-tattoo','PurpleUrkleEye#20':'purple-urkle','RemilioLightGreen#20':'remilio-light-green','SchizoGreen#20':'schizo-green','SchizoLightBlue#20':'schizo-light-blue','SchizoOGWhite#20':'schizo-og-white','SchizoPurple#20':'schizo-purple','SchizoRed#20':'schizo-red','SchizoTattooEyes#20':'schizo-tattoo-eyes','SchizoYellow#20':'schizo-yellow','Whirlpool#20':'whirlpool'}
     own={v:k for k,v in own.items()};two={'btc','eth-dollar','odd-one','stoned-kano','dead-confused','schizo-og-crying-red','schizo-og-crying-white','tornado-cash','kanos-bionic-eyes','ekubo-bionic-eyes','stoned-red'};row=[]
     for p in sorted(glob.glob(L+'eyes/*.png')):
         k=os.path.basename(p)[:-4]
