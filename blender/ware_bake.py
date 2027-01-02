@@ -58,7 +58,7 @@ for c,m,*w in SCREENS:          # (w: only in that zone, whatever was said befor
     x0,y0,x1,y1=CELL[c];e=1e-4;h=(u[:,0]>=x0-e)&(u[:,0]<=x1+e)&(1-u[:,1]>=y0-e)&(1-u[:,1]<=y1+e)&np.array([k==globals().get('PAGE',{}).get(c,'props') for z,k in keys])[own][pi]
     if w: h&=np.array([z==w[0] for z,k in keys])[own][pi];L[h]=m
     L[h]=np.maximum(L[h],m);shine|=h
-E=np.ones((n,4),np.float32);E[:,:3]=np.sqrt(np.clip(L/4,.0006,1));LU=None
+L=np.maximum(L,globals().get('LEAST',0));E=np.ones((n,4),np.float32);E[:,:3]=np.sqrt(np.clip(L/4,.0006,1));LU=None
 # ---- PIC: the parts whose light is a picture of its own (second uv), and not in their corners: smooth over large faces, sharp where a shadow ends
 if 'PIC' in globals():
     lp=np.array([p.loop_start for p in me.polygons]);big=np.array([z in PIC and not g for (z,k),g in zip(keys,glass)])[own]&(np.add.reduceat(shine.astype(int),lp)==0);SIZE=int(globals().get('SIZE',2048));tb=time.time()

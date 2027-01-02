@@ -1,7 +1,7 @@
 # The high street as the game has it (street.py draws it): its faces in sheets, the backs and flat roofs its deep shops stand under, what is solid, and
 # its light (ware_bake.py). blender.sh -b --factory-startup --python blender/street_game.py -- <samples> <picture> [x y z tx ty tz]...
 # -> source/street/build: Models/ml_street.fbx, _solid, Textures. Origin: the middle of the street; x along it, y over to the G&M side, z up.
-import sys,os,random
+import sys,os,random,time
 R='/root/projects/axe-native/';_s=open(R+'blender/street.py').read()
 _p=open(R+'blender/street_parts.py').read();_a="    for i in range(2):\n        p,q=w0+.07";assert _p.count(_a)==1
 _s=_s.replace("exec(open(R+'blender/street_parts.py').read())","exec(_p.replace(_a,_a.replace('range(2)','range(0)')))")      # (the leaves of the doors are the shops' own)
@@ -22,6 +22,7 @@ place(0,(0,0,0))
 for y0,y1,m,z in((-WIDE/2-1.31,-3.2,'flags',0.),(3.2,WIDE/2+1.3,'flags',0.),(-3.2,3.2,'setts',-.02)): poly(m,[(-8,y0,z),(L_,y0,z),(L_,y1,z),(-8,y1,z)])
 SIZE['flags']=3.;PH['flags']='sandstone_blocks_08';TINT['flags']=(.75,.78,.82);G['flags'][1]=[u/3. for u in G['flags'][1]]
 furniture();trees()
+for j in(0,1): G['leaf'][j][:]=G['leaf'][j][::2]
 # ---- what the shops reach back under: low wings of brick with flat roofs, from the house's back to theirs (half widths and depths: measured)
 DEPTH=dict(gm=24.4,ice=35.2,sat=34.4,bags=30.1,dip=30.3,ape=30.2,nail=24.3,moon=22.7,foot=36.,dyor=34.7,sfc=28.)
 ALSO=dict(gm=(-23.9,-16.9,5.2,24.4),sfc=(-17.9,-8.9,10.4,31.5),dip=(6.8,11.1,21.6,28.3));FRONT=[];_r=random.Random(3)
@@ -51,6 +52,7 @@ for w,z,M_ in BACKS:
 bpy.ops.wm.read_factory_settings(use_empty=True);place(0,(0,0,0));_m=_s[_j:];exec('if 1:\n'+_m[_m.index("    FT={"):_m.index("    s=bpy.context.scene;")]);bpy.context.view_layer.update();WORDS=[]
 for o in list(bpy.context.scene.collection.objects):
     if o.type!='FONT': continue
+    o.data.resolution_u=2;bpy.context.view_layer.update()
     me=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();me.calc_loop_triangles();v=np.array([o.matrix_world@q.co for q in me.vertices]);WORDS.append((o.data.materials[0].name,v[np.array([t.vertices[:] for t in me.loop_triangles])]))
 # ---- into sheets
 G_=R+'source/street/build/';os.makedirs(G_+'Models',exist_ok=True);os.makedirs(G_+'Textures',exist_ok=True);NAME='ml_street';T_='../../../../unity/Assets/Game/Textures/';FILE=dict(clear=T_+'ware_glass.png',glass=T_+'ware_glass.png')
@@ -83,12 +85,13 @@ for m,(P,U) in G.items():
     T=np.array(T);u=np.array(u);a=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)/2;T,u,a=T[a>1e-7],u[a>1e-7],a[a>1e-7];b=m.split(':')[0]
     if b not in SOFTLY: HARD.append(T[a>.12])
     if b in('glass','shopglass'): put_('front' if b=='shopglass' else 'up','clear',T,u*0+.5);continue
-    if b in PH or m in PH: T,u=fine(T,u,1.7);put_('out',sheet(m),T,u);continue
+    if b in PH or m in PH:
+        w=a>.5;t,q=fine(T[w],u[w],2.1) if w.any() else (T[:0],u[:0]);T,u=np.concatenate([T[~w],t]),np.concatenate([u[~w],q]);put_('out',sheet(m),T,u);continue
     if b=='leaf':
         r=np.random.default_rng(1).integers(0,3,len(T)//2).repeat(2)
         for i,k in enumerate(('leaf','leaf2','leaf3')): x0,y0,x1,y1=CELL[k];g=T[r==i];put_('tree','props',np.concatenate([g,g[:,::-1]]),np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(2*len(g),3,2)))
         continue
-    x0,y0,x1,y1=CELL[b];T,_=fine(T,u,2.2);z=T.reshape(-1,3);put_('inside' if b in('curtain','blind','room','lit','dark') else 'out',PAGE[b],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
+    x0,y0,x1,y1=CELL[b];w=a>.9;T=np.concatenate([T[~w],fine(T[w],u[w],2.4)[0]]) if w.any() else T;z=T.reshape(-1,3);put_('inside' if b in('curtain','blind','room','lit','dark') else 'out',PAGE[b],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
 for k,T in WORDS: k='words' if k in('gold','brass') else k;x0,y0,x1,y1=CELL[k];put_('names',PAGE[k],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
 # ---- solid: every face of some size from both sides, and what stands about as boxes
 H=np.concatenate(HARD)-O_;n=np.cross(H[:,1]-H[:,0],H[:,2]-H[:,0]);n/=np.linalg.norm(n,axis=1)[:,None]
@@ -98,8 +101,8 @@ def bar(lo,hi):
     for L in(SOLID,BLOCK): L.extend([[q[i] for i in t] for a_,b_,c_,d_ in((0,1,5,4),(2,3,7,6),(3,0,4,7),(1,2,6,5),(4,5,6,7),(3,2,1,0)) for t in((a_,b_,c_),(a_,c_,d_))])
 for x,y,r,h in LIFE: rx,ry=r if isinstance(r,tuple) else (r,r);bar((x-rx-O_[0],y-ry,0),(x+rx-O_[0],y+ry,h))
 import json;json.dump(dict(front={k:(round(x-O_[0],4),y,deg,w) for k,x,y,deg,w in FRONT},half=[O_[0]+8+.0,0],long=L_),open(G_+'street.json','w'))
-print('S',len(H),'solid faces,',sum(len(f) for v,f,t in D.values()),'triangles',{str(k):len(f) for k,(v,f,t) in D.items()},flush=True)
-CUT=();SCREENS=[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z=='tree'
+print('S',len(H),'solid faces,',sum(len(f) for v,f,t in D.values()),'triangles',sorted(((len(f),)+k for k,(v,f,t) in D.items()),reverse=True)[:12],flush=True)
+LEAST=np.array((.20,.21,.22));CUT=();SCREENS=[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z=='tree'
 def LIGHTS():
     for k,x,y,deg,w in FRONT:
         for i in range(max(2,round(w/5))): a=w*((i+.5)/max(2,round(w/5))-.5);lamp_('s%s%d'%(k,i),(x+a-O_[0],y+(1.5 if y>0 else -1.5),2.9),55)
