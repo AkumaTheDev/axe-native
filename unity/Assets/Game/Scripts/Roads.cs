@@ -89,8 +89,10 @@ public static class Roads
         // (and as far along both its roads as the paving of the second shop goes: where the kerb ended before that, a strip of sunken soil lay open beside the slabs)
         if (east ? line == 2 : line == -1)
         {
-            float from = (east ? Land.TwoAt.x : Land.TwoAt.y) - 10, to = east ? Land.TwoAt.x + Land.TwoHalf.x : Land.TwoAt.y + Land.TwoHalf.y;
-            k = Mathf.Max(k, Mathf.Clamp01((along - from) / 2) * Mathf.Clamp01((to + 2.8f - along) / 2));
+            void Along(float from, float to) => k = Mathf.Max(k, Mathf.Clamp01((along - from) / 2) * Mathf.Clamp01((to - along) / 2));
+            Along((east ? Land.TwoAt.x : Land.TwoAt.y) - 10, (east ? Land.TwoAt.x + Land.TwoHalf.x : Land.TwoAt.y + Land.TwoHalf.y) + 2.8f);
+            // (and the donut shop's, across from it)
+            if (east) Along(Land.DipAt.x - 10, Land.DipAt.x + Land.DipHalf.x + 2.8f); else Along(Land.DipAt.y - Land.DipHalf.y - 2.8f, Land.DipAt.y + 10);
         }
         return k;
     }
@@ -144,10 +146,16 @@ public static class Roads
         float Edge(bool east, int line, float t) { float m = Middle(east, line, t); return m + Wide(Round(east ? t : m, east ? m : t, out _)) + Foot; }
         return Mathf.Max(Mathf.Max(x - Land.TwoAt.x - Land.TwoHalf.x, z - Land.TwoAt.y - Land.TwoHalf.y), Mathf.Max(Edge(false, -1, z) - x, Edge(true, 2, x) - z));
     }
+    // and the donut shop's, south of the same road
+    static float Corner2(float x, float z)
+    {
+        float y = Middle(false, -1, z), m = Middle(true, 2, x), west = y + Wide(Round(y, z, out _)) + Foot, north = m - Wide(Round(x, m, out _)) - Foot;
+        return Mathf.Max(Mathf.Max(x - Land.DipAt.x - Land.DipHalf.x, Land.DipAt.y - Land.DipHalf.y - z), Mathf.Max(west - x, z - north));
+    }
     // how far outside it this is
     public static float Paved(float x, float z)
     {
-        if (x > -190 && x < -90 && z > 670 && z < 750) return Corner(x, z);
+        if (x > -190 && x < -90 && z > 625 && z < 750) return Mathf.Min(Corner(x, z), Corner2(x, z));
         if (z < FarFrom - 12 || z > PaveTo + 12 || x < PaveWest - 12 || x > 44) return 99;
         return Mathf.Min(Mathf.Max(Mathf.Max(PaveWest - x, x - PaveEdge(z)), Mathf.Max(PaveFrom - z, z - PaveTo)),
             Mathf.Max(Mathf.Max(FarEdge(z) - x, x - FarBack(z)), Mathf.Max(FarFrom - z, z - FarTo)));
@@ -214,7 +222,7 @@ public static class Roads
     static float Away(Vector2 p, Vector2 at, Vector2 half) { float x = Mathf.Max(0, Mathf.Abs(p.x - at.x) - half.x), z = Mathf.Max(0, Mathf.Abs(p.y - at.y) - half.y); return Mathf.Sqrt(x * x + z * z); }
     public static float Level(Vector2 p)
     {
-        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Grounds.at, Land.Grounds.half) - 10) / 32), two = 1 - S((Away(p, Land.TwoAt, Land.TwoHalf) - 14) / 60);
+        float shop = 1 - S((Away(p, Land.Shop, Land.ShopHalf) - 24) / 55), ware = 1 - S((Away(p, Land.Grounds.at, Land.Grounds.half) - 10) / 32), two = 1 - S((Mathf.Min(Away(p, Land.TwoAt, Land.TwoHalf), Away(p, Land.DipAt, Land.DipHalf)) - 14) / 60);
         if (shop >= 1 && ware <= 0) return Land.ShopHeight;
         float h = shop > 0 ? Mathf.Lerp(Low(p), Land.ShopHeight, shop) : Low(p);
         if (two > 0) h = Mathf.Lerp(h, Land.TwoRoad, two);

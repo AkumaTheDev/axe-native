@@ -72,19 +72,19 @@ public class Import : AssetPostprocessor
     {
         if (!Mine) return;
         var t = (TextureImporter)assetImporter;
-        if (assetPath.Contains("/Car/") && !assetPath.Contains("/two_")) { Sheet(t); return; }
+        if (assetPath.Contains("/Car/") && !assetPath.Contains("/two_") && !assetPath.Contains("/dn_")) { Sheet(t); return; }
         bool nor = assetPath.Contains("_nor") || (assetPath.Contains("/ware_") || assetPath.Contains("/drip_") || assetPath.Contains("/two_")) && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
         bool data = assetPath.EndsWith("/road_data.png") || assetPath.EndsWith("/pave_data.png"), way = assetPath.EndsWith("/road_diff.jpg") || assetPath.EndsWith("/road_nor.jpg") || assetPath.EndsWith("/pave_diff.jpg") || assetPath.EndsWith("/pave_nor.jpg");
         t.sRGBTexture = !nor && !rough && !splat && !data;
-        bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png") || assetPath.EndsWith("/two_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
+        bool shop = assetPath.Contains("/shop_"), light = assetPath.EndsWith("/shop_light.png") || assetPath.EndsWith("/two_light.png") || assetPath.EndsWith("/dn_light.png"), pic = assetPath.EndsWith("/pictures_diff.png");
         if ((assetPath.EndsWith("shop_shell_floor_n.png") || assetPath.EndsWith("shop_out_blue_n.png"))) { nor = true; t.textureType = TextureImporterType.NormalMap; t.sRGBTexture = false; }
         if (light || assetPath.EndsWith("shop_shell_floor_s.png") || assetPath.EndsWith("ware_floor_s.jpg")) t.sRGBTexture = false;
         t.wrapMode = light || pic ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.mipmapEnabled = true;
         t.anisoLevel = way ? 8 : 4;
-        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/signals_diff.jpg") || assetPath.EndsWith("/mway_signs.jpg") || assetPath.EndsWith("/streets_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") || assetPath.EndsWith("/drip_props.jpg") || assetPath.EndsWith("/two_props.jpg") || assetPath.EndsWith("/two_goods.jpg") || assetPath.EndsWith("/drip_tees.jpg") ? 2048 : 1024;
+        t.maxTextureSize = rough ? 512 : pic ? 4096 : fir || way || splat || light || assetPath.EndsWith("/seats_diff.jpg") || assetPath.EndsWith("/signals_diff.jpg") || assetPath.EndsWith("/mway_signs.jpg") || assetPath.EndsWith("/streets_diff.jpg") || assetPath.EndsWith("/ware_props.jpg") || assetPath.EndsWith("/drip_props.jpg") || assetPath.EndsWith("/dn_props.jpg") || assetPath.EndsWith("/dn_goods.jpg") || assetPath.EndsWith("/dn_sign.png") || assetPath.EndsWith("/two_props.jpg") || assetPath.EndsWith("/two_goods.jpg") || assetPath.EndsWith("/drip_tees.jpg") ? 2048 : 1024;
         t.npotScale = TextureImporterNPOTScale.ToNearest;
         t.alphaIsTransparency = assetPath.EndsWith(".png") && !cut && !splat && !nor && !light && !data;
         t.mipMapsPreserveCoverage = cut;
@@ -92,7 +92,7 @@ public class Import : AssetPostprocessor
         var a = t.GetPlatformTextureSettings("Android");
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = (shop || assetPath.Contains("/two_") || assetPath.Contains("/ware_") || assetPath.Contains("/drip_")) && !light && !nor ? TextureImporterFormat.ASTC_5x5 : pic ? TextureImporterFormat.ASTC_6x6 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        a.format = (shop || assetPath.Contains("/two_") || assetPath.Contains("/dn_") || assetPath.Contains("/ware_") || assetPath.Contains("/drip_")) && !light && !nor ? TextureImporterFormat.ASTC_5x5 : pic ? TextureImporterFormat.ASTC_6x6 : nor || assetPath.EndsWith(".png") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
         if (!assetPath.EndsWith("/hud_keys.png")) return;
         // the blurs of the buttons: numbers, not colours, and too soft to be packed

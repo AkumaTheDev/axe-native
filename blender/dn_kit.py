@@ -5,7 +5,7 @@ import bpy,numpy as np
 from slim import slim
 from obj_read import thing
 S='/root/projects/axe-native/source/donut/';R='/root/projects/axe-native/source/nvidia/read/'
-USD=dict(till=1600,toilet=900,urinal=420,pastry=1800,cooler=1500,espresso=2400,urns=2000,napkins=260,warmer=1200,booth=700,chair=560,donut_sugar=420,donut_choc=900,donut_jam=380,cupcake=620,cupcake2=620,muffin=560,croissant=420)
+USD=dict(till=1600,toilet=900,urinal=420,pastry=1800,cooler=1500,espresso=2400,urns=2000,napkins=260,warmer=1200,booth=700,chair=420,donut_sugar=240,donut_choc=420,donut_jam=150,cupcake=620,cupcake2=620,muffin=560,croissant=420)
 from dn_things import OBJ
 out={};colour={};bpy.ops.wm.read_factory_settings(use_empty=True)
 def share(L,want):

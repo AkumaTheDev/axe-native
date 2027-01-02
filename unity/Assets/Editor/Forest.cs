@@ -129,6 +129,7 @@ public static partial class Build
         w.ware = Warehouse();
         w.store = Store();
         w.two = Two();
+        w.dip = Dippin();
         w.yard = Yard();
         w.spores = Bits("Spores", null, "spore", -.004f);
         w.spores.transform.SetParent(world, false);

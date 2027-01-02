@@ -307,7 +307,7 @@ public static partial class Build
                 Vector3 from = W(a * 1.85f + .35f, .05f, b * 1.9f + .3f);
                 if (Physics.CheckCapsule(from + Vector3.up * .5f, from + Vector3.up * 1.2f, .32f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
                 // nor from within a solid block, which a mesh does not notice by itself: from above one goes into more of them than comes out again
-                if (mark == "__two_")
+                if (mark is "__two_" or "__dn_")
                 {
                     int into = 0;
                     for (int way = 0; way < 2; way++)
