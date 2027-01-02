@@ -27,7 +27,6 @@ public partial class Player
         if (!Free(side)) return false;
         seat = Seat.Goes;
         went = 0;
-        tiger.Wait(true);
         return true;
     }
 

@@ -460,12 +460,17 @@ public static partial class Build
             for (int n = 0; n < 120 && who.seat != Player.Seat.None; n++) Go(1);
         }
 
-        // left behind it turns up again, on open ground and not on top of him
+        // left behind it stays where it is, however far he goes and however long
         Set(lane, yaw, new Vector3(-1.2f, 0, 0), 0);
-        Stand(lane.x + 70, lane.z + 20, 0);
-        Need(cat.Turn_up(him.moves.At, 0), "a tiger left behind does not come back");
-        float away = Vector3.ProjectOnPlane(cat.At - him.moves.At, Vector3.up).magnitude;
-        Need(away > 8 && away < 15, $"it turns up {away:0.0} m from him");
+        Vector3 left = cat.At;
+        foreach (float off in new[] { 40f, 90f, 300f })
+        {
+            Stand(lane.x + off, lane.z + 20, 0);
+            for (int n = 0; n < 300; n++) cat.Alone(Tick);
+            float went = Vector3.Distance(cat.At, left);
+            Debug.Log($"AXE tiger: left {off:0} m behind it moved {went:0.00} m");
+            Need(went < .3f, $"the tiger does not stay where he left it: {went:0.0} m, he was {off:0} m off");
+        }
 
         // the screen while he rides
         Set(lane, yaw, new Vector3(-1.5f, 0, .3f), 60);

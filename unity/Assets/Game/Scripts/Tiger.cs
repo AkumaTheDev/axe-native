@@ -105,11 +105,9 @@ public partial class Tiger : MonoBehaviour
     // how far behind the first rider the second one sits (m)
     public const float Second = .53f;
     public Vector3 Over => At + Vector3.up * 2.05f;
-    public void Mount(Player p) { Rider = p; since = 0; waits = false; }
-    public void Leave() { Rider = null; waits = false; }
-    // somebody is on his way to its side
-    bool waits, jumped;
-    public void Wait(bool on) => waits = on;
+    public void Mount(Player p) { Rider = p; since = 0; }
+    public void Leave() { Rider = null; }
+    bool jumped;
 
     // somebody on foot does not walk through it
     public bool Aside(CapsuleCollider who, Vector3 at, out Vector3 push)
@@ -145,32 +143,17 @@ public partial class Tiger : MonoBehaviour
 
     void Update()
     {
-        if (Rider || ghost) return;
-        Go(Vector3.zero, 0, false, Time.deltaTime);
-        if ((look -= Time.deltaTime) > 0 || waits || !Player.Main) return;
-        look = 1;
-        Vector3 him = Player.Main.transform.position;
-        if ((him - At).sqrMagnitude > Lost * Lost) Turn_up(him, Player.Main.cam.Yaw);
+        if (!Rider && !ghost) Alone(Time.deltaTime);
+    }
+    // it stays where he left it, however far he goes; out there, where the floors and roads are not built, it does not stir either
+    const float Far = 55;
+    public void Alone(float dt)
+    {
+        if (!Player.Main || (Player.Main.transform.position - At).sqrMagnitude < Far * Far) Go(Vector3.zero, 0, false, dt);
     }
 
-    // left far behind it finds him again: it stands on open ground a little way behind his back
-    const float Lost = 55;
-    float look;
-    static readonly System.Collections.Generic.List<Land.Spot> plots = new System.Collections.Generic.List<Land.Spot>();
-    public bool Turn_up(Vector3 him, float away)
-    {
-        // (it is large: in thick forest there is not much room for it)
-        for (int i = 0; i < 48; i++)
-        {
-            float a = (away + 180 + Random.Range(-60f, 60f)) * Mathf.Deg2Rad, d = Random.Range(9f, 14f);
-            Vector3 p = new Vector3(him.x + Mathf.Sin(a) * d, 0, him.z + Mathf.Cos(a) * d);
-            if (!Open(p)) continue;
-            Place(new Vector3(p.x, Land.H(p.x, p.z), p.z), Quaternion.LookRotation(new Vector3(him.x - p.x, 0, him.z - p.z)).eulerAngles.y);
-            return true;
-        }
-        return false;
-    }
     // no building, no trunk, nothing solid and no steep bank there
+    static readonly System.Collections.Generic.List<Land.Spot> plots = new System.Collections.Generic.List<Land.Spot>();
     public static bool Open(Vector3 p)
     {
         Land.Near(p.x, p.z, 2.5f, plots);
