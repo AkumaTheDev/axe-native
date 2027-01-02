@@ -323,9 +323,7 @@ public static partial class Build
     {
         shots = Environment.GetEnvironmentVariable("SHOTS") ?? "shots";
         Directory.CreateDirectory(shots);
-        QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowDistance = 34;
-        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+        Film.Shadows();
         QualitySettings.lodBias = 1.6f;
         eye = Camera.main;
         him = UnityEngine.Object.FindFirstObjectByType<Body>();

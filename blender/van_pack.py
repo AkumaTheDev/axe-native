@@ -8,6 +8,26 @@ R='/root/projects/axe-native/';S=R+'source/van/';O=S+'out/';sys.path.insert(0,R+
 T0=time.time();z=np.load(O+'van_lods.npz');w=np.load(O+'van.npz');BONE=json.loads(str(w['bones']));KEY,M,KIND=(json.loads(str(z[k])) for k in('keys','mats','kind'))
 WHEEL='wheel_lf';at=lambda p:np.array(BONE[WHEEL if p=='wheel' else p]) if p!='body' else np.zeros(3)
 done=[dict(p=str(z[f'{i}_p']),L=int(z[f'{i}_l']),v=z[f'{i}_v'],n=z[f'{i}_n'],u=z[f'{i}_u'],k=z[f'{i}_k'],f=z[f'{i}_f'],fk=z[f'{i}_fk']) for i in range(int(z['n']))]
+# ---- how the paint leans. The model's own corners lean as its rounded rims do; on the large triangles of a panel that ran in teeth from every edge
+# (round the wheel arches, along the doors). So each corner is worked out anew: every face that meets there and goes on smoothly counts by its size, so
+# that the panel decides and only the thin rim bends.
+PAINT=np.array([k in('cookiesblue','23sprinter_sign_1') for k in KEY]);SMOOTH=[math.cos(math.radians(x)) for x in(38,38,27,27)]   # (the coarse ones, seen from afar, have large faces right up to their bends)
+def meet(d):
+    """of the painted faces: their numbers, their own facing and size, and every pair (corner, face that goes on smoothly from it) with its weight"""
+    w_=np.nonzero(PAINT[d['fk']//10])[0];f=d['f'][w_]
+    if not len(w_): return None
+    T=d['v'][f].astype(float);g=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);a=np.linalg.norm(g,axis=1);g/=np.maximum(a,1e-12)[:,None];g*=np.sign((g*d['n'][f].sum(1)).sum(1)+1e-9)[:,None]
+    e=[T[:,(i+1)%3]-T[:,i] for i in range(3)];e=[x/np.maximum(np.linalg.norm(x,axis=1),1e-12)[:,None] for x in e];an=np.stack([np.arccos(np.clip(-(e[i]*e[i-1]).sum(1),-1,1)) for i in range(3)],1).ravel()
+    _,at_=np.unique(np.round(T.reshape(-1,3)/2e-4).astype(np.int64),axis=0,return_inverse=True);at_=at_.ravel();o=np.argsort(at_,kind='stable');so=at_[o];lo=np.searchsorted(so,at_);hi=np.searchsorted(so,at_,'right');m=hi-lo
+    i=np.repeat(np.arange(len(at_)),m);j=o[np.repeat(lo-np.r_[0,np.cumsum(m)[:-1]],m)+np.arange(m.sum())];ok=(g[i//3]*g[j//3]).sum(1)>SMOOTH[d['L']];i,j=i[ok],j[ok];return w_,g,a/2,i,j//3,(a[j//3]/2+1e-10)*an[j]
+for d in done:
+    q=meet(d)
+    if q is None: continue
+    w_,g,a_,i,j,wt=q;n_=np.stack([np.bincount(i,g[j][:,c]*wt,minlength=3*len(w_)) for c in range(3)],1);n_/=np.maximum(np.linalg.norm(n_,axis=1),1e-12)[:,None];f=d['f'][w_].ravel()
+    u_,ix=np.unique(np.concatenate([f[:,None],np.round(n_*100).astype(int)],1),axis=0,return_inverse=True);ix=ix.ravel();was=len(d['v']);first=np.zeros(len(u_),int);first[ix]=np.arange(len(ix));d['f']=d['f'].copy();d['f'][w_]=(was+ix).reshape(-1,3)
+    for k_ in('v','u','k'): d[k_]=np.concatenate([d[k_],d[k_][u_[:,0]]])
+    d['n']=np.concatenate([d['n'],n_[first]]);keep,back=np.unique(d['f'],return_inverse=True);d['f']=back.reshape(-1,3)
+    for k_ in('v','n','u','k'): d[k_]=d[k_][keep]
 glass=np.array([k==3 for k in KIND]);HUBS=('wheel_lf','wheel_rf','wheel_lr','wheel_rr')
 # ---- how much of the sky each corner sees, through glass but not through metal: 40 ways out over its half of the sky
 V=[];F=[];o=0
@@ -31,6 +51,11 @@ def sky(P,N):
     return got[ix]
 for d in done:
     d['ao']=np.clip(.10+.95*sky(d['v']+at(d['p']),d['n']),0,1)
+# (the paint's likewise: what its faces see in their middles, by their size; a corner in a gap sees little, and that too ran in teeth)
+for d in done:
+    q=meet(d)
+    if q is None: continue
+    w_,g,a_,i,j,wt=q;f=d['f'][w_];see=np.clip(.10+.95*sky(d['v'][f].mean(1)+at(d['p']),g),0,1);d['ao'][f.ravel()]=np.bincount(i,see[j]*wt,minlength=3*len(w_))/np.bincount(i,wt,minlength=3*len(w_))
 print('P sky',round(time.time()-T0),'s',flush=True)
 # ---- and whether it may mirror (rims.py)
 for L in range(4):

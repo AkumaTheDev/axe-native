@@ -15,14 +15,22 @@ public class Film : MonoBehaviour
     Camera cam;
     Rush rush;
 
-    void Awake()
+    // the shadows, for the game and for the pictures of its checks alike (Look.cs), so that those show what the phone shows
+    public static void Shadows()
     {
-        if (!Application.isPlaying) return;
         QualitySettings.shadows = ShadowQuality.All;
         QualitySettings.shadowResolution = ShadowResolution.High;
         // every tree this near stands as a whole one and throws its shadow (World.Tall), so none comes up all at once; at the edge they fade
         QualitySettings.shadowDistance = 34;
         QualitySettings.shadowCascades = 2;
+        // the finer of the two maps is for what is close: spread over a third of the way, as it comes, a shadow on a van beside him had steps
+        QualitySettings.shadowCascade2Split = .17f;
+    }
+
+    void Awake()
+    {
+        if (!Application.isPlaying) return;
+        Shadows();
         // the world's own picture has its edges smoothed (Lens.cs); the screen it is laid on needs none
         QualitySettings.antiAliasing = 0;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;

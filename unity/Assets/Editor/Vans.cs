@@ -106,6 +106,14 @@ public static partial class Build
         Shot("97-van-front", W(-3.6f, 1.3f, 7.2f), W(0, .7f, 1.2f), 50, 1400, 760);
         Shot("97-van-side", W(-7.4f, 1.1f, .2f), W(0, .7f, 0), 50, 1400, 760);
         Shot("97-van-back", W(2.8f, 1.5f, -7.6f), W(0, .7f, -1.5f), 50, 1400, 760);
+        // close by its wheels, as one stands beside it: here its paint had teeth and the shadows steps
+        foreach (int k in new[] { -1, 1 })
+        {
+            string at = k < 0 ? "left" : "right";
+            Shot("97-van-near-front-" + at, W(k * 2.9f, .75f, 1.9f), W(k * .9f, .55f, 2.1f), 55, 1400, 760);
+            Shot("97-van-near-door-" + at, W(k * 2.9f, .7f, .7f), W(k * .9f, .95f, 1.7f), 55, 1400, 760);
+            Shot("97-van-near-rear-" + at, W(k * 2.9f, .8f, -1.6f), W(k * .9f, .55f, -1.6f), 55, 1400, 760);
+        }
         Shot("97-van-plate-front", W(.5f, .25f, 5.0f), W(0, .05f, 3.4f), 32, 1000, 600);
         Shot("97-van-plate-back", W(-.9f, .55f, -4.9f), W(-.43f, .25f, -3.4f), 32, 1000, 600);
 

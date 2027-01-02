@@ -22,7 +22,7 @@ public static partial class Build
             smooth = 1; Try(where, "edges not smoothed"); smooth = 4; Try(where, "edges smoothed twice as well"); smooth = Lens.Best;
             Try(where, "half as wide and high", 640, 296);
             QualitySettings.shadows = ShadowQuality.Disable; Try(where, "no shadows"); QualitySettings.shadows = ShadowQuality.All;
-            QualitySettings.shadowResolution = ShadowResolution.Medium; Try(where, "coarse shadows"); QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            QualitySettings.shadowResolution = ShadowResolution.Medium; Try(where, "coarse shadows"); Film.Shadows();
             QualitySettings.lodBias = .5f; Try(where, "coarse trees"); QualitySettings.lodBias = 1.6f;
         }
         var cores = SystemInfo.processorCount;
