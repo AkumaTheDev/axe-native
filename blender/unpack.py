@@ -6,8 +6,9 @@ from PIL import Image
 from rsc import R,SEM,TY
 FM={'2e':('<f2',2),'f':('<f4',1),'4e':('<f2',4),'2f':('<f4',2),'3f':('<f4',3),'4f':('<f4',4),'4B':('u1',4),'I':('<u4',1)}
 O=sys.argv[1];os.makedirs(O+'/tex',exist_ok=True)
+plain=lambda n:os.path.basename(n.lower().replace('\\','/').split(':')[-1]).removesuffix('.dds')      # (some carry a path: pack:/...dds)
 def picture(r,t):
-    w,h=t['w'],t['h'];f=t['fmt'];c=f.to_bytes(4,'little');n=max(1,(w+3)//4)*max(1,(h+3)//4);p=f"{O}/tex/{t['name'].lower()}.png"
+    w,h=t['w'],t['h'];f=t['fmt'];c=f.to_bytes(4,'little');n=max(1,(w+3)//4)*max(1,(h+3)//4);p=f"{O}/tex/{plain(t['name'])}.png"
     if os.path.exists(p) or t['data'] is None: return
     if c[:3]==b'DXT' or c in(b'ATI1',b'ATI2',b'BC7 '):
         z=n*(8 if c in(b'DXT1',b'ATI1') else 16);body=r.d[t['data']:t['data']+z]
@@ -29,7 +30,7 @@ for path in sys.argv[2:]:
     sk=r.p(dr+0x18)
     if sk is not None:
         bs=r.p(sk+0x20);bones=[(r.str(bs+0x50*i+0x38),r.u('h',bs+0x50*i+0x32),r.u('3f',bs+0x50*i+0x10),r.u('4f',bs+0x50*i)) for i in range(r.u('H',sk+0x5e))]
-    sh=[dict(name=s['name'],bucket=s['bucket'],tex=[x.lower() for x in s['tex'].values()],val={hex(k):v for k,v in s.get('val',{}).items()}) for s in r.shaders(g)]
+    sh=[dict(name=s['name'],bucket=s['bucket'],tex=[plain(x) for x in s['tex'].values()],val={hex(k):v for k,v in s.get('val',{}).items()}) for s in r.shaders(g)]
     at=[('body',dr+0x50)]
     if car:
         # its wheels are drawables of their own, each on a bone
