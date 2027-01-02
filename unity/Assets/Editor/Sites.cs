@@ -379,6 +379,9 @@ public static partial class Build
         var all = new List<global::Loose.Piece>();
         var kinds = new List<Material>();
         var big = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> lit, List<Color> own, List<int> t)>();
+        // (the phones lean on sloping desks: they hold on to them)
+        PhysicsMaterial grip = null;
+        if (model == "ml_moon_loose") { grip = new PhysicsMaterial("grip") { dynamicFriction = .9f, staticFriction = 1, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Maximum }; AssetDatabase.CreateAsset(grip, $"{Out}{own_}grip.asset"); }
         var feet = (v: new List<Vector3>(), uv: new List<Vector2>(), t: new List<int>());
         var floor = new Dictionary<int, float>();
         foreach (var g in o.GetComponentsInChildren<MeshFilter>().GroupBy(f => f.name.Substring(0, f.name.IndexOf("__"))).OrderBy(g => g.Key).ToArray())
@@ -451,8 +454,8 @@ public static partial class Build
                 for (int e = -1; e < 2; e += 2) { Box(c + Vector3.right * (e * (s.x - Rim) / 2), new Vector3(Rim, s.y, s.z)); Box(c + Vector3.forward * (e * (s.z - Rim) / 2), new Vector3(s.x - Rim * 2, s.y, Rim)); }
                 floor[tray] = at.y - s.y / 2;
             }
-            else if (kind == "box" || kind == "parcel" || kind == "pack" || kind == "phone") { float thick = Mathf.Max(s.y, .012f); Box(c + Vector3.up * (thick - s.y) / 2, new Vector3(s.x, thick, s.z)); }      // (a leaflet is no thickness at all)
-            else { var x = t.AddComponent<MeshCollider>(); x.convex = true; x.sharedMesh = mine; }
+            else if (kind == "box" || kind == "parcel" || kind == "pack" || kind == "phone" && s.y < .05f) { float thick = Mathf.Max(s.y, .012f); Box(c + Vector3.up * (thick - s.y) / 2, new Vector3(s.x, thick, s.z)); }      // (a leaflet is no thickness at all)
+            else { var x = t.AddComponent<MeshCollider>(); x.convex = true; x.sharedMesh = mine; if (kind == "phone") x.sharedMaterial = grip; }
             var body = t.GetComponent<Rigidbody>();
             body.mass = kind == "tray" ? .4f : kind == "jar" ? .16f : kind == "tub" ? .09f : kind == "box" ? .10f : kind == "parcel" ? 1.2f : kind == "open" ? .4f : kind == "tech" ? .7f : kind == "pack" ? .2f : kind == "phone" ? .12f : .05f;
             body.linearDamping = .05f; body.angularDamping = kind == "weed" ? 3 : 1.2f;

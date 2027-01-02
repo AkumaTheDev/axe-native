@@ -111,6 +111,40 @@ print('P put in',cnt,flush=True)
 exec(open(R+'blender/mall_rooms.py').read())
 for text,cell,f,at,deg,size in NEW.get(KEY,()): print('P name',text,round(letters('names',text,cell,at,deg,size,FONT(f),.05),2),flush=True)
 # ---- the loose things: on trays of at most 14, each on something that carries it
+def inside(S3,lo,hi):
+    """the corners of what of these faces lies in the box"""
+    cut=[]
+    for t in S3[((S3.min(1)<hi-.002)&(S3.max(1)>lo+.002)).all(1)]:
+        P=list(t)
+        for ax in range(3):
+            for s,w in((1,hi[ax]-.002),(-1,-lo[ax]-.002)):
+                Q=[]
+                for a,b in zip(P,P[1:]+P[:1]):
+                    da,db=s*a[ax]-w,s*b[ax]-w
+                    if da<=0: Q.append(a)
+                    if da*db<0: Q.append(a+(b-a)*(da/(da-db)))
+                P=Q
+                if not P: break
+            if not P: break
+        cut+=P
+    return np.array(cut).reshape(-1,3)
+def clear(g):
+    """out of what it reaches into, the shortest way: up onto it (12 cm at most), or aside (20 cm)"""
+    lo,hi=g[0].copy(),g[1].copy();gone=np.zeros(3);S3=STOPS[((STOPS.min(1)<hi+.25)&(STOPS.max(1)>lo-.25)).all(1)]
+    for _ in range(6):
+        C=inside(S3,lo,hi)
+        if not len(C): return gone,True
+        up=inside(S3,lo,hi+(0,0,.15))[:,2].max()-lo[2];way=([(up,(0,0,1.))] if up<.12 else [])+[x for a in(0,1) for x in((C[:,a].max()-lo[a],tuple(float(i==a) for i in range(3))),(hi[a]-C[:,a].min(),tuple(-float(i==a) for i in range(3))))]
+        d,w=min(way,key=lambda x:x[0]);m=np.array(w)*(d+.001);lo+=m;hi+=m;gone+=m
+    return gone,False
+STOPS=np.array([q for q in SOLID if len(q)==3],float) if any(len(q)==3 for q in SOLID) else np.zeros((0,3,3));STOPS=STOPS+O_
+for g in LOOSE[:]:
+    if g[2]=='phone': continue
+    m,ok=clear(g);q=(g[0]+g[1])/2+m;low=g[0][2]+m[2]
+    if ok and abs(m[:2]).max()>.03: h=SEEN.ray_cast(Vector((q[0],q[1],low+.01)),Vector((0,0,-1)),.06)[0];ok=h is not None      # (aside, it has to lie on something still)
+    if not ok or abs(m).max()>.2:
+        print('P left out, no room for it',g[2],g[0].round(2),m.round(3),flush=True);LOOSE[:]=[x for x in LOOSE if x is not g or g[2] not in('box','pack','tray','tub','jar')];continue
+    if abs(m).max()>0: g[0],g[1]=g[0]+m,g[1]+m;g[3]=[(t,T+m,u) for t,T,u in g[3]];print('P put clear',g[2],g[0].round(2),m.round(3),flush=True)
 LOOSE.sort(key=lambda g:(round(g[0][2]/.18),round(g[0][1]/.9),round(g[0][0]/.9)));tray=-1;last=None;many=0
 for k,g in enumerate(LOOSE):
     key=(round(g[0][2]/.18),round(g[0][1]/.9),round(g[0][0]/.9))

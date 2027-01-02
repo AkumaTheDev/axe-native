@@ -56,7 +56,7 @@ public static partial class Build
         for (int i = 0; i < 900 && Me().y < 6; i++) Play(1, 1, true);
         Debug.Log($"AXE mall: from the car park he comes to {Me()}");
         Need(Me().y >= 6 && Mathf.Abs(Me().z) < .06f, $"he does not come from the car park into the mall: {Me()}");
-        foreach (var (x, y, z) in new[] { (-12f, 12f, 0f), (14f, 20f, 0f), (-12f, 60f, 0f), (12f, 66f, 0f), (0f, 88f, 0f), (0f, 110f, 0f), (-21f, 30f, 5.6f), (21f, 30f, 5.6f), (0f, 66.5f, 5.6f), (-22f, 76f, 5.6f), (20f, 78f, 5.6f), (-56f, 60f, 0f), (56f, 60f, 0f), (20f, 126f, 0f) })
+        foreach (var (x, y, z) in new[] { (-12f, 12f, 0f), (14f, 20f, 0f), (-12f, 60f, 0f), (12f, 66f, 0f), (0f, 88f, 0f), (0f, 110f, 0f), (-21f, 30f, 5.6f), (21f, 30f, 5.6f), (0f, 66.5f, 5.6f), (-29f, 76f, 5.6f), (28f, 78f, 5.6f), (-56f, 60f, 0f), (56f, 60f, 0f), (20f, 126f, 0f) })
         {
             Stand(M(x, y, z + .25f), 0);
             Play(90);
@@ -74,7 +74,7 @@ public static partial class Build
                 float way = Mathf.Sign(f.y - f.x), from = up ? f.x + way * 1.2f : f.y - way * 1.2f, t = Mathf.InverseLerp(f.x, f.y, from);
                 Stand(M(l == 0 ? -.66f : .94f, from, t * 5.62f + .12f), Yaw(new Vector2(0, up ? way : -way)));
                 int took = 0;
-                float end = up ? 5.3f : .35f;
+                float end = up ? 5.55f : .06f;
                 for (; took < 2400 && (up ? Me().z < end : Me().z > end); took++) Play(1, 0, each: _ => yard.Carry(him.moves, beat));
                 Debug.Log($"AXE mall: moving stairs {s}, lane {l}, {(up ? "up" : "down")}: {took * beat:0.0} s to {Me()}");
                 Need(took < 2400 && Mathf.Abs(Me().x - (l == 0 ? -.66f : .94f)) < .3f, $"the mall's moving stairs {s} {l} do not take him {(up ? "up" : "down")}: {Me()}");

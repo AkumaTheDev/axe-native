@@ -14,6 +14,7 @@ public class Moves
     [DllImport(Lib)] static extern int axe_ladders(IntPtr m, int n, float[] c);
     [DllImport(Lib)] static extern int axe_place(IntPtr m, float x, float y, float z, float yaw);
     [DllImport(Lib)] static extern int axe_push(IntPtr m, float dx, float dy);
+    [DllImport(Lib)] static extern int axe_ride(IntPtr m, float dx, float dy, float dz);
     [DllImport(Lib)] static extern int axe_bite(IntPtr m);
     [DllImport(Lib)] static extern int axe_step(IntPtr m, float dt, float[] i, float[] o);
 
@@ -64,6 +65,8 @@ public class Moves
     }
     // something solid put him this much aside
     public void Push(Vector3 by) => axe_push(me, by.z, -by.x);
+    // what he stands on takes him along, up or down with it
+    public void Ride(Vector3 by) => axe_ride(me, by.z, -by.x, by.y);
     public void Bite() => axe_bite(me);
 
     // what the player asks: the stick as seen by the camera, or a velocity in the world with a way to face

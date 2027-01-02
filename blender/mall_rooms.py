@@ -26,13 +26,21 @@ if MID:
         if not k: continue
         side=1 if np.dot(np.array([-math.sin(math.radians(a)),math.cos(math.radians(a))]),np.array([-x,62-y]))>0 else -1;n=np.array([-math.sin(math.radians(a)),math.cos(math.radians(a)),0])*side;cell,f,size,_,_=LOOK[k]
         # out from the wall over the door, as far as the wall itself stands out there
-        at=np.array([x,y,fl+3.9]);h=HIT.ray_cast(Vector(at+n*3),Vector(-n),4);at=np.array(h[0]) if h[0] else at;wide=letters('names',NAMES[k],cell,at+n*.10+(0,0,0),a+(180 if side>0 else 0),size,FONT(f),.09);print('P name',k,round(wide,2),'m at',at.round(2).tolist(),flush=True)
+        # (both its ends stand as far out as the wall does there; where the wall turns away the name keeps to the door's side of the corner)
+        al=np.array([math.cos(math.radians(a)),math.sin(math.radians(a)),0]);half=dict(nail=3.43,moon=3.41,foot=4.02,sat=3.78,dyor=2.1,gm=2.37,ice=3.94,dip=4.62,sfc=2.04,bags=3.13,ape=3.55)[k]/2+.1;best=None
+        for go in sorted(np.arange(-2.4,2.41,.1),key=abs):
+            H=[HIT.ray_cast(Vector(np.array([x,y,fl+3.9+dz])+al*(go+e*half)+n*3),Vector(-n),4)[0] for e in(-1,-.5,0,.5,1) for dz in(.05,size*.6)]
+            if any(h is None for h in H): continue
+            o=np.array([(np.array(h)-(x,y,0))@n for h in H]);e=np.repeat((-1,-.5,0,.5,1),2);m,c=np.polyfit(e*half,o,1);r=(o-m*e*half-c)
+            if best is None or np.ptp(r)+.02*abs(go)<best[0]: best=(np.ptp(r)+.02*abs(go),go,m,c+r.max())
+        _,go,m,c=best;at=np.array([x,y,fl+3.9])+al*go+n*c;n2=n-al*m;n2/=np.linalg.norm(n2);g=math.degrees(math.atan2(n2[0],-n2[1]));print('P name at',k,[round(float(v),3) for v in best],round(g,1),flush=True)
+        wide=letters('names',NAMES[k],cell,at+n2*.10,g,size,FONT(f),.09);print('P name',k,round(wide,2),'m at',at.round(2).tolist(),flush=True)
     # the back of the house, where the old map had another one leaning on it: a wall from corner to corner but for the passage
     t='bt1_04_rsn_rls_mainwall_0001' if KIND.get('bt1_04_rsn_rls_mainwall_0001',{}).get('kind')=='own' else 'ggg2422'
     for x0,x1,z0,z1 in((-53.5,-4.6,-2,11.1),(4.6,53.4,-2,11.1),(-4.6,4.6,3.4,11.1),(-53.5,53.4,11.1,16.6)):
         P=np.array([(x1,123.5,z0),(x0,123.5,z0),(x0,123.5,z1),(x1,123.5,z1)],float);T=P[[[0,1,2],[0,2,3]]];T,_=fine(T,T[:,:,[0,2]],6);emit('out','textuayyyyyydo' if z1<12 else t,T,np.stack([T[:,:,0]/4,-T[:,:,2]/4],2));tri(P[[[0,1,2],[0,2,3]]])
     # the moving stairs' slope
-    for s,y0,y1 in((1,52.6,62.3),(-1,80.4,70.6)): P=np.array([(-1.62,y0,.0),(1.62,y0,.0),(1.62,y1,5.62),(-1.62,y1,5.62)]);tri(P[[[0,1,2],[0,2,3]]])
+    for s,y0,y1 in((1,53.0,62.1),(-1,80.0,70.9)): P=np.array([(-1.62,y0,.0),(1.62,y0,.0),(1.62,y1,5.62),(-1.62,y1,5.62),(1.62,y1+s*.4,5.63),(-1.62,y1+s*.4,5.63)]);tri(P[[[0,1,2],[0,2,3],[3,2,4],[3,4,5]]])
     # ---- the car park before it: y -38.5 (the road) to the front; bays of 2.5 x 5, ways in and out at x = -36 and 36 (Roads.MallWay)
     G0=-.012
     def flat(t,x0,x1,y0,y1,z=G0,k=4,hard=True):
