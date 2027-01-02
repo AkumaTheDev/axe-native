@@ -211,7 +211,7 @@ def shopfront(x0,x1,c,name,sign,z=3.75,bays=3,door=None,wide=1.9,stall='panel',l
         p,q=w0+.07+i*(wide-.14)/2,w0+.07+(i+1)*(wide-.14)/2
         box(c,p,p+.1,deep+.02,deep+.07,.01,2.3,'b');box(c,q-.1,q,deep+.02,deep+.07,.01,2.3,'b');box(c,p+.1,q-.1,deep+.02,deep+.07,.01,.5,'b');box(c,p+.1,q-.1,deep+.02,deep+.07,2.18,2.3,'b');poly('shopglass',[(p+.1,deep+.045,.5),(q-.1,deep+.045,.5),(q-.1,deep+.045,2.18),(p+.1,deep+.045,2.18)]);h=q-.05 if i==0 else p+.05;box('brass',h-.012,h+.012,deep-.03,deep+.02,.95,1.35)
     if awning:
-        o,zz=1.5,zf0+.02;n=max(4,round((b-a)/.32))
+        o,zz=1.5,zf0-.25;n=max(4,round((b-a)/.32))
         for i in range(n): u,v=a+(b-a)*i/n,a+(b-a)*(i+1)/n;m=awning if i%2 else 'canvas';poly(m,[(u,-o,zz-.45),(v,-o,zz-.45),(v,-.2,zz+.12),(u,-.2,zz+.12)]);poly(m,[(u,-o,zz-.66),(v,-o,zz-.66),(v,-o,zz-.45),(u,-o,zz-.45)]);poly('canvas',[(u,-.2,zz+.11),(v,-.2,zz+.11),(v,-o,zz-.46),(u,-o,zz-.46)])
         for x in(a+.05,b-.05): box('iron',x-.015,x+.015,-o,-.05,zz-.47,zz-.44)
     return d,deep

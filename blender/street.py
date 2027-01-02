@@ -114,7 +114,7 @@ def hands(x,z,r,y):
         u=np.array((math.sin(math.radians(a)),math.cos(math.radians(a))));v=np.array((u[1],-u[0]))*w*r*1.6;p=[-u*.12*r-v,-u*.12*r+v,u*l*r+v*.4,u*l*r-v*.4];poly('black',[(x+q[0],y,z+q[1]) for q in p][::-1])
     for i in range(12): a=math.pi*i/6;u=np.array((math.sin(a),math.cos(a)));v=np.array((u[1],-u[0]))*.02;p=[u*r*.82-v,u*r*.82+v,u*r*.96+v,u*r*.96-v];poly('black',[(x+q[0],y+.004,z+q[1]) for q in p][::-1])
 # 5 a bank of Bath stone, about 1865: four great columns, a frieze, a pediment over all of it
-def bank(w,name,sign='stone',c='black',font='roman'):
+def bank(w,name,sign='stone',c='black',font='serif'):
     z=4.3;top=11.4;shell(w,top,'bath');n=5;g=(w-1.6)/n;X=[.8+g*(i+.5) for i in range(n)];H=[]
     for x in X: H+=[(x-.58,x+.58,z+.7,z+3.0,0),(x-.52,x+.52,z+3.95,z+5.6,.52)]
     wall('bath',0,w,z-.35,top,H,deep=.24)
@@ -202,7 +202,7 @@ def modern(w,name,sign='bronze',c='bronze',font='sans'):
     y=2.1;box('bronze',.5,w-.5,y-.5,D-1,top+2.75,top+2.95);poly('glass',[(.6,y,top+.15),(w-.6,y,top+.15),(w-.6,y,top+2.75),(.6,y,top+2.75)]);room(.6,w-.6,top+.15,top+2.75,y+.1,False);[box('bronze',u-.03,u+.03,y-.06,y+.06,top+.15,top+2.75,'tu') for u in np.linspace(.6,w-.6,n*2+1)];box('dark',.6,w-.6,y+1.3,D-1,top,top+2.75);poly('glass',[(.1,.25,top+.16),(w-.1,.25,top+.16),(w-.1,.25,top+1.2),(.1,.25,top+1.2)])
     shopfront(.05,w-.05,c,name,sign,z,3,stall='stone',font=font,cons=False,lights=False,size=.46)
 # each as wide as the shop behind it (measured square to its own walls); G&M first in its row and SFC in the other, Dippin' Donuts last: those reach out behind
-W=[('gm',edwardian,34,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",{}),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
+W=[('gm',edwardian,34,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",dict(sign='burgundy')),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
 E_=[('ape',tudor,20.8,'CHICK-FIL-APE',{}),('nail',victorian,24.8,'NAILED IT',dict(c='plum',sign='plum',bays=3)),('moon',modern,13.6,'MOON MOBILE',{}),('foot',deco,20.4,'FOOT HODLER',{}),('dyor',bank,14.2,'DYOR',dict(sign='black')),('sfc',queenanne,18,'SFC',dict(c='sfcred',sign='sfcred'))]
 WIDE=15.
 LONG=sum(l[2] for l in E_)
