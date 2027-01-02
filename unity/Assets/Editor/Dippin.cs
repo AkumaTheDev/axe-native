@@ -105,7 +105,7 @@ public static partial class Build
         s.rooms = parts.Where(r => r.name.StartsWith("in_")).ToArray<Renderer>();
         Object.DestroyImmediate(plain.gameObject);
         // its donuts, cups and trays, each by itself
-        Things(root, Vector3.zero, 180, "dn_loose", 280, 45, new (Vector3, Quaternion)[0]);
+        Things(root, Vector3.zero, 180, "dn_loose", 280, 51, new (Vector3, Quaternion)[0]);
         s.small = s.small.Concat(root.GetComponentInChildren<global::Loose>().sheets.Select(f => f.GetComponent<Renderer>())).ToArray();
         // and who works there: one at each till and one between them, between the counter and the racks
         var desk = new GameObject("Desk").transform;
