@@ -95,10 +95,10 @@ def obx(lo,hi,cell):
     for t,T,u in bx((0,0,0),np.subtract(hi,lo),cell,lo,0,loose=1): emit('out',t,T,u)
     both(lo,hi)
 # (along the dining room a passage runs on its left, with a drinks machine in it: there the wall stands outside that)
-IN,OUT,TURN,FR=-.14,-2.2,-7.9,-23.45
+IN,OUT,TURN,FR=-1.32,-2.2,-7.9,-23.45      # (as far out as its roof goes)
 wall((15.9,.64),(IN,.64),-.1,TOP,6);wall((IN,.64),(IN,TURN),-.1,TOP,3);wall((IN,TURN),(OUT,TURN),-.1,TOP,1);wall((OUT,TURN),(OUT,FR),-.1,TOP,6);wall((OUT,FR),(-.1,FR),-.1,TOP,1)
 for a,b in(((IN,TURN,-.1),(0.,.7,TOP)),((OUT,TURN-.1,-.1),(IN,TURN,TOP)),((OUT,FR,-.1),(OUT+.1,TURN,TOP)),((OUT,FR,-.1),(-.1,FR+.1,TOP))): both(a,b)
-slab('out',RO,[(OUT,FR,4.42),(-.06,FR,4.42),(-.06,TURN,4.42),(OUT,TURN,4.42)])
+slab('out',RO,[(OUT,FR,5.99),(-1.25,FR,5.99),(-1.25,TURN,5.99),(OUT,TURN,5.99)])
 # its plinth, its piers, the coping on top
 obx((IN-.06,TURN,-.1),(IN,.7,.45),'DARK');obx((OUT,TURN,-.1),(IN,TURN+.06,.45),'DARK');obx((OUT-.06,FR,-.1),(OUT,TURN+.06,.45),'DARK');obx((-.2,.64,-.1),(15.95,.7,.45),'DARK')
 for x,y in((OUT,-19.4),(OUT,-15.6),(OUT,-11.8),(OUT,-8.12),(IN,-4.6),(IN,-.9)): obx((x-.1,y-.22,.45),(x,y+.22,TOP),WA)
