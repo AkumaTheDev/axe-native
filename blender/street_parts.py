@@ -174,7 +174,7 @@ def pipe(x,z0,z1,c='iron',hopper=True):
     for z in np.arange(z0+.1,z1,1.8): turned_(c,x,-.09,z,[(.06,0),(.06,.08)],8);box(c,x-.1,x+.1,-.04,0,z+.01,z+.07)
     if hopper: poly_=[(.06,0),(.14,.2),(.14,.3)];turned_(c,x,-.11,z1-.05,poly_,4)
 # ---- the front of a shop
-def shopfront(x0,x1,c,name,sign,z=3.75,bays=3,door=None,wide=1.9,stall='panel',lights=True,pil=.42,trim=None,deep=1.15,stallh=.55,toplights=5,font='serif',size=.42,cons=True,awning=None):
+def shopfront(x0,x1,c,name,sign,z=3.75,bays=3,door=None,wide=1.9,stall='panel',lights=True,pil=.42,trim=None,deep=1.15,stallh=.55,toplights=5,font='serif',size=.5,cons=True,awning=None):
     """a real shopfront: pilasters with brackets, the fascia leaning out with its name, a cornice; stallrisers, thin mullions, small lights over a
     transom, and the door set back in a lobby with glass on both its sides"""
     t=trim or c;zf0,zf1=z-.95,z-.3;zt=zf0-.62

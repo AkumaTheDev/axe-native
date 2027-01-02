@@ -19,10 +19,10 @@ def georgian(w,name,sign='navy',c='navy',font='serif'):
     for x in(.35,w-.35): chimney(x,4.2,top,top+4.4,'stock',.7,2.2,5)
     box('stock',0,.3,.3,D,top,top+2.75);box('stock',w-.3,w,.3,D,top,top+2.75);pipe(.22,z-.2,top);shopfront(.05,w-.05,c,name,sign,z,4,stall='panel',trim='gold',font=font)
 # 2 Regency stucco, about 1825: painted render, a balcony of cast iron, pediments, balusters along the roof
-def regency(w,name,sign='cream',c='black',font='serif'):
+def regency(w,name,sign='cream',c='black',font='serif',tint='cream'):
     z=4.;top=11.9;n=round(w/2.7)|1;X=spread(w,n,.7);shell(w,top,'render');H=[]
     for x in X: H+=[(x-.6,x+.6,z+.28,z+3.0,0),(x-.52,x+.52,z+4.2,z+6.1,0),(x-.48,x+.48,z+6.75,z+7.5,0)]
-    wall('render:cream',0,w,z-.35,top,H,deep=.14)
+    wall('render:'+tint,0,w,z-.35,top,H,deep=.14)
     for i,(a,b,p,q,_) in enumerate(H):
         k=i%3;sash(a,b,p,q,2 if k else 3,(3,2,1)[k],lit=i in(3,10))
         if k==0: architrave('stucco',a,b,p,q,.17,.05);cap('stucco',a-.3,b+.3,q+.3,'point' if (i//3)%2==0 else 'round',.2,.38)
@@ -31,17 +31,17 @@ def regency(w,name,sign='cream',c='black',font='serif'):
     box('stucco',.3,w-.3,-.85,0,z+.06,z+.2);[run('stucco',x-.12,x+.12,[(0,z-.28),(.2,z-.22),(.5,z-.05),(.7,z+.06)]) for x in np.linspace(.7,w-.7,n+1)];railing(.35,w-.35,z+.2)
     for x in(.35,w-.35): box('iron',x-.02,x+.02,-.77,0,z+1.1,z+1.15)
     band('stucco',0,w,z+3.85,.16,.06);quoins('stucco',0,z+.3,top-.1,-1,.36);quoins('stucco',w,z+.3,top-.1,1,.36)
-    cornice('stucco',0,w,top-.15,.5,.6,'block');box('render:cream',0,w,0,.3,top,top+.55);balusters('stucco',0,w,top+.55,.95);pitched(0,w,.8,D,top+.1,1.9,'slate','render');[chimney(x,6.,top,top+3.8,'render:cream',.7,2.,4) for x in(.4,w-.4)]
+    cornice('stucco',0,w,top-.15,.5,.6,'block');box('render:'+tint,0,w,0,.3,top,top+.55);balusters('stucco',0,w,top+.55,.95);pitched(0,w,.8,D,top+.1,1.9,'slate','render');[chimney(x,6.,top,top+3.8,'render:'+tint,.7,2.,4) for x in(.4,w-.4)]
     shopfront(.05,w-.05,c,name,sign,z,4,stall='granite',trim='gold',font=font)
 # 3 a Victorian parade, about 1880: red brick with bands of stone, bay windows, gables with carved boards, steep slates
-def victorian(w,name,sign='burgundy',c='burgundy',font='serif',bays=2):
-    z=3.9;top=10.9;shell(w,top,'red');g=w/bays;H=[];X=[g*(i+.5) for i in range(bays)]
+def victorian(w,name,sign='burgundy',c='burgundy',font='serif',bays=2,brick='red'):
+    z=3.9;top=10.9;shell(w,top,brick);g=w/bays;H=[];X=[g*(i+.5) for i in range(bays)]
     for x in X:
         for s in(-1,1): H+=[(x+s*g*.38-.42,x+s*g*.38+.42,z+.95,z+2.95,.16),(x+s*g*.38-.42,x+s*g*.38+.42,z+4.15,z+5.95,.16)]
         H+=[(x-1.15,x+1.15,z+.5,z+6.2,0)]
-    wall('red',0,w,z-.35,top,H,deep=.12)
+    wall(brick,0,w,z-.35,top,H,deep=.12)
     for a,b,p,q,r in H:
-        if r: ring('redold',a,b,q-r,r,.24,.012);key('stone',(a+b)/2,q-.03,.3,.17,.05);sill('stone',a,b,p);sash(a,b,p,q,1,1,sides=.07);box('red',a,b,.1,.3,q-.02,q+.3)
+        if r: ring('redold',a,b,q-r,r,.24,.012);key('stone',(a+b)/2,q-.03,.3,.17,.05);sill('stone',a,b,p);sash(a,b,p,q,1,1,sides=.07);box(brick,a,b,.1,.3,q-.02,q+.3)
     for zz in(z+.62,z+2.2,z+3.45,z+5.3): [band('stone',a,b,zz,.13,.018) for a,b in gaps(0,w,[h for h in H if h[2]<zz+.13 and h[3]>zz])]
     for x in X:
         # the bay: three sides, two floors, its own small roof
@@ -61,19 +61,19 @@ def victorian(w,name,sign='burgundy',c='burgundy',font='serif',bays=2):
         for (a,b),(u,v) in zip(T,T[1:]): poly('stone',[(x+a,b,z+6.3),(x+u,v,z+6.3),(x+u,v,z+6.48),(x+a,b,z+6.48)]);poly('lead',[(x+a,b,z+6.48),(x+u,v,z+6.48),(x+u*.3,0,z+7.15),(x+a*.3,0,z+7.15)])
         # its gable, with a pair of windows and a date stone
         gw,gh=min(g*.44,2.6),3.4;e=.3;a,b=x-gw,x+gw;ap=top+gh
-        h=[(x-.75,x-.06,top+.45,top+1.75,0),(x+.06,x+.75,top+.45,top+1.75,0)];wall('red',a,b,top,top+1.95,h,y=-.02)
+        h=[(x-.75,x-.06,top+.45,top+1.75,0),(x+.06,x+.75,top+.45,top+1.75,0)];wall(brick,a,b,top,top+1.95,h,y=-.02)
         for u,v,p,q,_ in h: sash(u,v,p,q,1,1,y=.1,sides=.055)
         flat_arch('stone',x-.8,x+.8,top+1.75,.24,.02,-.02);box('stone',x-.9,x+.9,-.1,.05,top+.35,top+.45)
-        s0=(top+1.95-top)/gh;poly('red',[(a,-.02,top+1.95),(b,-.02,top+1.95),(x,-.02,top+1.95+gh*.72)])
+        s0=(top+1.95-top)/gh;poly(brick,[(a,-.02,top+1.95),(b,-.02,top+1.95),(x,-.02,top+1.95+gh*.72)])
         for s in(-1,1):
             p0,p1=(x+s*(gw+e),top+1.62),(x,top+1.95+gh*.72+.2);n=9
             q=[(p0[0],-.32,p0[1]),(p1[0],-.32,p1[1]),(p1[0],D*.5,p1[1]),(p0[0],D*.5,p0[1])];poly('slate',q if s>0 else q[::-1]);q=[(u,v,k-.03) for u,v,k in q];poly('white',q[::-1] if s>0 else q)
             for k in range(n):
                 f0,f1=k/n,(k+1)/n;P=lambda f,d:(p0[0]+(p1[0]-p0[0])*f,-.34,p0[1]+(p1[1]-p0[1])*f-d);q=[P(f0,.34),P((f0+f1)/2,.24),P(f1,.34),P(f1,0),P(f0,0)];poly('white',q if s<0 else q[::-1])
         turned_('white',x,-.3,top+1.95+gh*.72,[(.03,-.5),(.06,-.2),(.03,0),(.09,.2),(.03,.45),(0,.75)],8)
-        for s in(-1,1): u=x+s*gw;poly('red',[(u,-.02,top),(u,1.9,top),(u,1.9,top+1.95),(u,-.02,top+1.95)][::s])
-    cornice('stone',0,w,top-.42,.3,.4,'block');pitched(0,w,0,D,top,5.,'slate','red',.3)
-    for i in range(bays+1): x=min(max(g*i,.3),w-.3);chimney(x,D/2,top+3.4,top+7.4,'red',.75,2.4,6);pipe(min(max(g*i+(.12 if i==0 else -.12 if i==bays else 0),.12),w-.12),z-.1,top-.4)
+        for s in(-1,1): u=x+s*gw;poly(brick,[(u,-.02,top),(u,1.9,top),(u,1.9,top+1.95),(u,-.02,top+1.95)][::s])
+    cornice('stone',0,w,top-.42,.3,.4,'block');pitched(0,w,0,D,top,5.,'slate',brick,.3)
+    for i in range(bays+1): x=min(max(g*i,.3),w-.3);chimney(x,D/2,top+3.4,top+7.4,brick,.75,2.4,6);pipe(min(max(g*i+(.12 if i==0 else -.12 if i==bays else 0),.12),w-.12),z-.1,top-.4)
     for i in range(bays): pass
     shopfront(.05,w-.05,c,name,sign,z,5,wide=1.9,stall='tile',trim='gold',font=font)
 def gaps(a,b,H):
@@ -201,9 +201,54 @@ def modern(w,name,sign='bronze',c='bronze',font='sans'):
     box('stone',0,w,-.06,.3,z+3.28,z+3.55);box('stone',0,w,-.06,.4,top,top+.16);poly('lead',[(0,.3,top+.1),(w,.3,top+.1),(w,D,top+.1),(0,D,top+.1)])
     y=2.1;box('bronze',.5,w-.5,y-.5,D-1,top+2.75,top+2.95);poly('glass',[(.6,y,top+.15),(w-.6,y,top+.15),(w-.6,y,top+2.75),(.6,y,top+2.75)]);room(.6,w-.6,top+.15,top+2.75,y+.1,False);[box('bronze',u-.03,u+.03,y-.06,y+.06,top+.15,top+2.75,'tu') for u in np.linspace(.6,w-.6,n*2+1)];box('dark',.6,w-.6,y+1.3,D-1,top,top+2.75);poly('glass',[(.1,.25,top+.16),(w-.1,.25,top+.16),(w-.1,.25,top+1.2),(.1,.25,top+1.2)])
     shopfront(.05,w-.05,c,name,sign,z,3,stall='stone',font=font,cons=False,lights=False,size=.46)
-W=[('gm',edwardian,24,'G&M',{}),('ice',georgian,11.5,'DIAMOND HANDS',{}),('foot',deco,20,'FOOT HODLER',{}),('bags',victorian,14,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen')),('moon',modern,12.6,'MOON MOBILE',{}),('dip',regency,13,"DIPPIN' DONUTS",dict(c='pink',sign='pink'))]
-E_=[('sat',regency,12.6,"SATOSHI'S SECRET",{}),('sfc',queenanne,20,'SFC',dict(c='sfcred',sign='sfcred')),('dyor',bank,13,'DYOR',dict(sign='black')),('nail',victorian,18,'NAILED IT',dict(c='plum',sign='plum',bays=3)),('ape',tudor,18,'CHICK-FIL-APE',{}),('end',georgian,11.5,'',dict(c='darkgreen',sign='darkgreen'))]
+# each as wide as the shop behind it (measured square to its own walls); G&M first in its row and SFC in the other, Dippin' Donuts last: those reach out behind
+W=[('gm',edwardian,40.4,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",{}),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
+E_=[('ape',tudor,20.8,'CHICK-FIL-APE',{}),('nail',victorian,24.8,'NAILED IT',dict(c='plum',sign='plum',bays=3)),('moon',modern,13.6,'MOON MOBILE',{}),('foot',deco,20.4,'FOOT HODLER',{}),('dyor',bank,14.2,'DYOR',dict(sign='black')),('sfc',queenanne,18,'SFC',dict(c='sfcred',sign='sfcred'))]
 WIDE=15.
+LONG=sum(l[2] for l in E_)
+def lamp(x,y,s):
+    """a cast-iron street lamp with two lanterns"""
+    turned_('iron',x,y,0,[(.2,0),(.2,.12),(.15,.18),(.17,.5),(.1,.62),(.11,.9),(.065,1.),(.05,2.2),(.06,2.25),(.045,2.3),(.04,4.3),(.07,4.36),(.03,4.5),(.05,4.62),(0,4.8)],12)
+    box('iron',x-.02,x+.02,y-.72,y+.72,4.2,4.25)
+    for f in(-1,1):
+        u=y+f*.7;turned_('iron',x,u,3.55,[(.05,0),(.11,.06),(.11,.1)],6);turned_('lampglass',x,u,3.65,[(.1,0),(.17,.42)],6);turned_('iron',x,u,4.07,[(.2,0),(.19,.04),(.1,.18),(.05,.22),(.02,.34),(0,.36)],6)
+        for k in range(6): a=f*(k+.5)*.2;box('iron',x-.012,x+.012,min(y+f*.05,y+f*.6),max(y+f*.05,y+f*.6),3.98+.0*a,4.0) if k==0 else None
+def bench(x,y,s):
+    for i in range(5): box('oakseat',x-.95,x+.95,y+s*(-.22+.1*i)-.04,y+s*(-.22+.1*i)+.04,.44,.475)
+    for i in range(4): box('oakseat',x-.95,x+.95,y+s*(.27+.025*i)-.015,y+s*(.27+.025*i)+.015,.54+.115*i,.63+.115*i)
+    for u in(-.85,0,.85): box('iron',x+u-.025,x+u+.025,y-.24,y+.3,.38,.44);box('iron',x+u-.025,x+u+.025,y+s*.3-.025,y+s*.3+.025,.0,.98);box('iron',x+u-.025,x+u+.025,y-s*.22-.025,y-s*.22+.025,0,.44);box('iron',x+u-.03,x+u+.03,y-.24,y+.3,.64,.67) if u else None
+def planter(x,y): box('stone',x-.75,x+.75,y-.75,y+.75,0,.5,'t');box('stone',x-.82,x+.82,y-.82,y+.82,.5,.58,'t');[box('stone',x+a,x+b,y+c,y+d,.5,.58) for a,b,c,d in((-.82,-.66,-.82,.82),(.66,.82,-.82,.82),(-.66,.66,-.82,-.66),(-.66,.66,.66,.82))];poly('soil',[(x-.66,y-.66,.52),(x+.66,y-.66,.52),(x+.66,y+.66,.52),(x-.66,y+.66,.52)]);TREES.append((x,y))
+def litterbin(x,y): turned_('iron',x,y,0,[(.24,0),(.24,.08),(.21,.1),(.24,.8),(.27,.84),(.27,.9),(.2,.96),(.2,1.0),(.27,1.1),(.22,1.22),(.05,1.3),(0,1.38)],14);turned_('gold',x,y,0,[(.245,.7),(.246,.73)],14)
+def bollard(x,y): turned_('iron',x,y,0,[(.1,0),(.1,.1),(.075,.14),(.065,.75),(.085,.78),(.085,.82),(.06,.86),(.075,.95),(.04,1.02),(0,1.04)],10);turned_('white',x,y,0,[(.068,.66),(.067,.73)],10)
+def pillarbox(x,y): turned_('postred',x,y,0,[(.25,0),(.25,.14),(.22,.16),(.22,1.32),(.26,1.34),(.27,1.42),(.24,1.47),(.12,1.54),(0,1.56)],20);turned_('black',x,y,0,[(.255,0),(.255,.13)],20);box('black',x-.09,x+.09,y-.235,y-.2,1.2,1.24);box('white',x-.07,x+.07,y-.228,y-.2,.9,1.1)
+def phonebox(x,y):
+    h=2.3;w=.45
+    for a in(-1,1):
+        for b in(-1,1): box('postred',x+a*w-.045,x+a*w+.045,y+b*w-.045,y+b*w+.045,0,h)
+    box('postred',x-.5,x+.5,y-.5,y+.5,0,.12);box('postred',x-.5,x+.5,y-.5,y+.5,h-.3,h);box('postred',x-.42,x+.42,y-.52,y+.52,h-.02,h+.02)
+    for b in(-1,1): box('white',x-.36,x+.36,y+b*.505-.005,y+b*.505+.005,h-.24,h-.08);box('white',x+b*.505-.005,x+b*.505+.005,y-.36,y+.36,h-.24,h-.08)
+    turned_('postred',x,y,h,[(.68,0),(.66,.05),(.5,.16),(.25,.24),(0,.27)],4)
+    for b in(-1,1):
+        for i in range(1,3): u=-w+2*w*i/3;box('postred',x+u-.012,x+u+.012,y+b*w-.02,y+b*w+.02,.12,h-.3,'tu');box('postred',x+b*w-.02,x+b*w+.02,y+u-.012,y+u+.012,.12,h-.3,'tu')
+        for i in range(1,8): z=.12+(h-.42)*i/8;box('postred',x-w,x+w,y+b*w-.02,y+b*w+.02,z-.012,z+.012,'lr');box('postred',x+b*w-.02,x+b*w+.02,y-w,y+w,z-.012,z+.012,'fb')
+        poly('glass',[(x-w,y+b*w,.12),(x+w,y+b*w,.12),(x+w,y+b*w,h-.3),(x-w,y+b*w,h-.3)]);poly('glass',[(x+b*w,y-w,.12),(x+b*w,y+w,.12),(x+b*w,y+w,h-.3),(x+b*w,y-w,h-.3)])
+TREES=[]
+def furniture():
+    place(0,(0,0,0));K=3.1
+    for s in(-1,1):
+        box('kerb',-8,LONG+6,min(s*K,s*(K+.15)),max(s*K,s*(K+.15)),-.05,.012);box('granite',-8,LONG+6,min(s*(K-.45),s*K),max(s*(K-.45),s*K),-.05,-.012)
+        for i,x in enumerate(np.arange(5,LONG,17.)): lamp(x,s*(K+.75),s)
+        for i,x in enumerate(np.arange(13.5,LONG-4,17.)): planter(x,s*(K+1.3));bench(x-2.3,s*(K+1.3),-s);bench(x+2.3,s*(K+1.3),-s)
+        for x in np.arange(9.2,LONG,34.): litterbin(x,s*(K+.9))
+        for x in(-2,LONG+1): [bollard(x,s*y) for y in(.75,2.2,3.9,5.5)]
+    pillarbox(27,-(K+1.));phonebox(61,K+1.2);phonebox(62.3,K+1.2)
+def trees():
+    from types import SimpleNamespace
+    rng=np.random.default_rng(4)
+    for x,y in TREES:
+        # (a young plane tree for the drawing: the game grows its own)
+        turned_('bark',x,y,.5,[(.09,0),(.07,1.6),(.05,3.)],8)
+        for k in range(900): d=rng.normal(size=3);d/=np.linalg.norm(d);c=np.array((x,y,4.1))+d*np.array((1.35,1.35,1.6))*rng.random()**.35;u=rng.normal(size=3);u/=np.linalg.norm(u);v=np.cross(u,d);v/=max(1e-6,np.linalg.norm(v));q=.11;poly('leaf',[c-u*q,c+v*q*.6,c+u*q,c-v*q*.6],[(0,0),(1,0),(1,1),(0,1)])
 def build():
     for L,deg,x0,y0 in((W,0,0.,WIDE/2),(E_,180,0.,-WIDE/2)):
         x=0
@@ -211,9 +256,9 @@ def build():
             if not ONLY or k in ONLY.split(','): place(deg,(x,y0,0) if deg==0 else (x+w,y0,0));f(w,name,**kw);print('S',k,f.__name__,round(x,1),round(x+w,1),flush=True)
             x+=w
 build()
-COL=dict(stone=(.62,.56,.46),stucco=(.80,.76,.66),white=(.82,.81,.77),cream=(.78,.70,.52),faience=(.76,.70,.56),navy=(.02,.035,.085),black=(.012,.012,.014),burgundy=(.13,.012,.022),green=(.018,.07,.045),darkgreen=(.01,.055,.03),plum=(.10,.02,.09),pink=(.75,.09,.33),sfcred=(.45,.015,.02),teal=(.03,.28,.27),oak=(.055,.032,.018),gold=(.62,.40,.10),brass=(.62,.42,.15),chrome=(.6,.6,.62),bronze=(.06,.042,.028),iron=(.014,.014,.016),lead=(.16,.17,.185),copper=(.17,.36,.30),pot=(.48,.17,.075),granite=(.10,.10,.11),tile=(.02,.075,.055),dark=(.006,.006,.007),room=(.16,.14,.11),lit=(.9,.55,.22),blind=(.60,.55,.43),curtain=(.55,.50,.43),canvas=(.75,.72,.64),awn=(.45,.03,.03),lobby=(.35,.33,.3),glass=None,shopglass=None)
+COL=dict(stone=(.62,.56,.46),stucco=(.80,.76,.66),white=(.82,.81,.77),cream=(.78,.70,.52),faience=(.76,.70,.56),navy=(.02,.035,.085),black=(.012,.012,.014),burgundy=(.13,.012,.022),green=(.018,.07,.045),darkgreen=(.01,.055,.03),plum=(.10,.02,.09),pink=(.75,.09,.33),sfcred=(.45,.015,.02),teal=(.03,.28,.27),oak=(.055,.032,.018),gold=(.62,.40,.10),brass=(.62,.42,.15),chrome=(.6,.6,.62),bronze=(.06,.042,.028),iron=(.014,.014,.016),lead=(.16,.17,.185),copper=(.17,.36,.30),pot=(.48,.17,.075),granite=(.10,.10,.11),tile=(.02,.075,.055),dark=(.006,.006,.007),room=(.16,.14,.11),lit=(.9,.55,.22),blind=(.60,.55,.43),curtain=(.55,.50,.43),canvas=(.75,.72,.64),awn=(.45,.03,.03),lobby=(.35,.33,.3),glass=None,shopglass=None,postred=(.42,.012,.012),oakseat=(.16,.08,.035),soil=(.05,.035,.022),lampglass=(.95,.9,.75),innerwall=(.62,.58,.52),innerfloor=(.33,.27,.21),tube=(1,1,1),kerb=(.42,.41,.39),bark=(.12,.09,.065),leaf=(.10,.20,.045))
 PH=dict(red='red_brick',redold='red_bricks_04',stock='brick_wall_003',yellow='brown_brick_02',factory='factory_brick',bath='sandstone_blocks_08',slate='roof_slates_03',render='painted_plaster_wall',setts='square_cobblestone',clay='roof_slates_03')
-TINT={'render:cream':(1.02,.95,.78),'render:white':(1.05,1.03,.97),'render':(1,.95,.85),'clay':(1.9,.72,.45),'stock':(1.15,1.05,.84),'red':(1.05,.95,.92)};ROUGH=dict(gold=.3,brass=.25,chrome=.15,bronze=.35,iron=.4,lead=.5,tile=.12,granite=.25,navy=.25,black=.2,burgundy=.25,green=.25,darkgreen=.25,plum=.25,pink=.3,sfcred=.3,faience=.28);METAL={'gold','brass','chrome','bronze'}
+TINT={'render:cream':(1.02,.95,.78),'render:rose':(1.08,.80,.76),'yellow':(1.0,.95,.82),'render:white':(1.05,1.03,.97),'render':(1,.95,.85),'clay':(1.9,.72,.45),'stock':(1.15,1.05,.84),'red':(1.05,.95,.92)};ROUGH=dict(gold=.3,brass=.25,chrome=.15,bronze=.35,iron=.4,lead=.5,tile=.12,granite=.25,navy=.25,black=.2,burgundy=.25,green=.25,darkgreen=.25,plum=.25,pink=.3,sfcred=.3,faience=.28);METAL={'gold','brass','chrome','bronze'}
 def material(k):
     m=bpy.data.materials.new(k);m.use_nodes=True;t=m.node_tree;N=t.nodes;b=N['Principled BSDF'];base=k.split(':')[0]
     if k in('glass','shopglass'): b.inputs['Base Color'].default_value=(.03,.035,.04,1) if k=='glass' else (.9,.95,.95,1);b.inputs['Roughness'].default_value=.02;b.inputs['Alpha'].default_value=.38 if k=='glass' else .16;b.inputs['Specular IOR Level'].default_value=1.;return m
@@ -221,6 +266,7 @@ def material(k):
         im=lambda s,c:(lambda n:(setattr(n,'image',bpy.data.images.load(R+f'source/street/tex/{PH[base]}_{s}.jpg',check_existing=True)),setattr(n.image.colorspace_settings,'name',c),n)[2])(N.new('ShaderNodeTexImage'))
         d=im('Diffuse','sRGB');x=N.new('ShaderNodeVectorMath');x.operation='MULTIPLY';x.inputs[1].default_value=TINT.get(k,(1,1,1));t.links.new(d.outputs[0],x.inputs[0]);t.links.new(x.outputs[0],b.inputs['Base Color']);n=N.new('ShaderNodeNormalMap');t.links.new(im('nor_gl','Non-Color').outputs[0],n.inputs['Color']);t.links.new(n.outputs[0],b.inputs['Normal']);t.links.new(im('Rough','Non-Color').outputs[0],b.inputs['Roughness']);return m
     c=COL[base];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=ROUGH.get(base,.65);b.inputs['Metallic'].default_value=1. if base in METAL else 0.
+    if base=='tube': b.inputs['Emission Color'].default_value=(1,.9,.75,1);b.inputs['Emission Strength'].default_value=9.
     if base=='lit': b.inputs['Emission Color'].default_value=(1,.6,.28,1);b.inputs['Emission Strength'].default_value=1.4
     return m
 def mesh(k,P,U):
@@ -228,9 +274,16 @@ def mesh(k,P,U):
 if __name__=='__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True);end=sum(l[2] for l in W)
     # the street between them: flags to both sides, a strip of setts
-    place(0,(0,0,0));L_=100.
+    place(0,(0,0,0));L_=LONG+6
     for y0,y1,m,z in((-WIDE/2-.01,-3.2,'flags',0.),(3.2,WIDE/2+1.3,'flags',0.),(-3.2,3.2,'setts',-.02)): poly(m,[(-8,y0 if y0>-5 else y0-1.3,z),(L_,y0 if y0>-5 else y0-1.3,z),(L_,y1,z),(-8,y1,z)])
     SIZE['flags']=3.;PH['flags']='sandstone_blocks_08';TINT['flags']=(.75,.78,.82);G['flags'][1]=[u/3. for u in G['flags'][1]]
+    furniture();trees()
+    for L,deg,y0 in((W,0,WIDE/2),(E_,180,-WIDE/2)):
+        x=0
+        for k,f,w,*_ in L:
+            place(deg,(x,y0,0) if deg==0 else (x+w,y0,0));a,b=.1,w-.1
+            poly('innerwall',[(a,9,0),(b,9,0),(b,9,4.1),(a,9,4.1)]);poly('innerwall',[(a,0.2,0),(a,9,0),(a,9,4.1),(a,.2,4.1)]);poly('innerwall',[(b,9,0),(b,.2,0),(b,.2,4.1),(b,9,4.1)]);poly('innerfloor',[(a,.1,.005),(b,.1,.005),(b,9,.005),(a,9,.005)]);poly('innerwall',[(a,9,3.7),(b,9,3.7),(b,.15,3.7),(a,.15,3.7)]);[box('tube',u-.6,u+.6,v-.08,v+.08,3.6,3.66) for u in np.arange(a+1.3,b-.7,2.4) for v in(2.2,5.)];x+=w
+    place(0,(0,0,0))
     tri=sum(sum(len(p)-2 for p in v[0]) for v in G.values());print('S triangles',tri,{k:sum(len(p)-2 for p in v[0]) for k,v in sorted(G.items(),key=lambda q:-len(q[1][0]))[:10]},flush=True)
     for k,(P,U) in G.items(): mesh(k,P,U)
     FT={k:'source/street/font/'+v for k,v in dict(serif='AbrilFatface-Regular.ttf',roman='Cinzel.ttf',sans='Montserrat.ttf',deco='Limelight-Regular.ttf',old='IMFeENsc28P.ttf').items()}
@@ -238,7 +291,7 @@ if __name__=='__main__':
         if not name: continue
         c=bpy.data.curves.new(name,'FONT');c.body=name;c.size=size;c.extrude=.02;c.align_x='CENTER';c.align_y='CENTER';f=R+FT[font]
         if os.path.exists(f): c.font=bpy.data.fonts.load(f,check_existing=True)
-        o=bpy.data.objects.new(name,c);bpy.context.scene.collection.objects.link(o);bpy.context.view_layer.update();k=min(1,most/max(.1,o.dimensions.x));c.materials.append(bpy.data.materials.get(col) or material(col));M=Matrix([[*m0[i],m1[i]] for i in range(3)]+[[0,0,0,1]]);o.matrix_world=M@Matrix.Translation(Vector(at))@Matrix.Rotation(math.radians(90+tilt*0-0),4,'X')@Matrix.Scale(k,4)
+        o=bpy.data.objects.new(name,c);bpy.context.scene.collection.objects.link(o);bpy.context.view_layer.update();k=min(1.5,most*.72/max(.1,o.dimensions.x));c.materials.append(bpy.data.materials.get(col) or material(col));M=Matrix([[*m0[i],m1[i]] for i in range(3)]+[[0,0,0,1]]);o.matrix_world=M@Matrix.Translation(Vector(at))@Matrix.Rotation(math.radians(90+tilt*0-0),4,'X')@Matrix.Scale(k,4)
     s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.samples=SPP;s.cycles.use_denoising=True;s.cycles.max_bounces=5;RES=int(os.environ.get('RES','1280'));s.render.resolution_x=RES;s.render.resolution_y=RES*9//16;s.cycles.use_adaptive_sampling=True
     try: s.cycles.denoiser='OPENIMAGEDENOISE'
     except Exception: s.cycles.use_denoising=False
