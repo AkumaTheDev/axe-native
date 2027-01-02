@@ -135,6 +135,9 @@ public static partial class Build
                 Need(new Vector2(p.At.x - should.x, p.At.z - should.z).magnitude < .3f, $"{p.name} of {r.key} is not at the counter: {p.At} and not {should}");
                 var hit = Physics.OverlapCapsule(p.At + Vector3.up * .3f, p.At + Vector3.up * 1.0f, .16f, Feet.World, QueryTriggerInteraction.Ignore).FirstOrDefault(c => !Person.Of(c));
                 Need(!hit, $"{p.name} of {r.key} stands in {(hit ? hit.name : "")}");
+                // (and who comes to the counter sees him: no wall between)
+                Vector3 eyes = M(r.staff[i].x + look.x * 2.6f, r.staff[i].y + look.y * 2.6f, r.floor + 1.5f), head = p.At + Vector3.up * 1.25f;
+                Need(!Physics.Linecast(eyes, head, out var wall, Feet.World, QueryTriggerInteraction.Ignore) || Person.Of(wall.collider), $"{p.name} of {r.key} cannot be seen from before the counter: {(wall.collider ? wall.collider.name : "")} {wall.distance:0.00} m on");
             }
             Vector2 before = half + look * 4.4f, in_ = r.door + n * 1.2f;
             Shot("99-mall-in-" + r.key, M(in_.x, in_.y, r.floor + 1.75f), M(mid.x, mid.y, r.floor + 1.2f), 74, 1400, 760);

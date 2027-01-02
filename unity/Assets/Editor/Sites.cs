@@ -379,9 +379,9 @@ public static partial class Build
         var all = new List<global::Loose.Piece>();
         var kinds = new List<Material>();
         var big = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector2> lit, List<Color> own, List<int> t)>();
-        // (the phones lean on sloping desks: they hold on to them)
+        // (the phones lean at 60 to 65 degrees: they hold on to their stands, which takes more than the 2.2 that is the slope's)
         PhysicsMaterial grip = null;
-        if (model == "ml_moon_loose") { grip = new PhysicsMaterial("grip") { dynamicFriction = .9f, staticFriction = 1, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Maximum }; AssetDatabase.CreateAsset(grip, $"{Out}{own_}grip.asset"); }
+        if (model == "ml_moon_loose") { grip = new PhysicsMaterial("grip") { dynamicFriction = 3.2f, staticFriction = 3.2f, bounciness = 0, frictionCombine = PhysicsMaterialCombine.Maximum }; AssetDatabase.CreateAsset(grip, $"{Out}{own_}grip.asset"); }
         var feet = (v: new List<Vector3>(), uv: new List<Vector2>(), t: new List<int>());
         var floor = new Dictionary<int, float>();
         foreach (var g in o.GetComponentsInChildren<MeshFilter>().GroupBy(f => f.name.Substring(0, f.name.IndexOf("__"))).OrderBy(g => g.Key).ToArray())

@@ -152,6 +152,10 @@ for k,g in enumerate(LOOSE):
     many+=1;l,h=g[0],g[1]
     for t,T,u in g[3]: emit(f'i{k:03}_{tray:02}_{g[2]}',t,T,u)
     if not any(x is not g and x[1][2]>l[2]-.004 and x[1][2]<l[2]+.004 and (np.minimum(x[1],h)-np.maximum(x[0],l))[:2].min()>.02 for x in LOOSE): solid(W(l[0],l[1],l[2]-.008),W(h[0],h[1],l[2]-.0005))
+if not MID:
+    import re
+    exec(open(R+'blender/mall_walk.py').read());_r=re.search(r'R\("'+KEY+r'",(.*)\)',open(R+'unity/Assets/Game/Scripts/Mall.cs').read())[1].replace('f','');_n=[x.strip() for x in _r.split('P(')[0].split(',')]
+    walk(5.64 if KEY in('ape','dip','sfc','bags') else 0.,[d[1:5] for d in DOORS if d[0]==KEY],[t for n,_,t in VIS if 'DoorFrame' not in str(n)],[(float(x),float(y),float(_n[-3]),float(_n[-2])) for x,y in re.findall(r'P\(([-\d.]+), ([-\d.]+)\)',_r)])
 CUT=('sign',);SOFT=lambda z,k:1.0 if z=='fit' or z[0]=='i' and z[1].isdigit() else False
 print('P',NAME,sum(len(f) for v,f,t in D.values()),'faces',{str(k):len(f) for k,(v,f,t) in D.items() if k[0][0]!='i' or k[0][1]=='n'},'loose',len(LOOSE),'on',tray+1,'solid',len(SOLID),flush=True)
 _b=open(R+'blender/ware_bake.py').read()
