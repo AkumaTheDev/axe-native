@@ -451,7 +451,7 @@ public static partial class Build
                 for (int e = -1; e < 2; e += 2) { Box(c + Vector3.right * (e * (s.x - Rim) / 2), new Vector3(Rim, s.y, s.z)); Box(c + Vector3.forward * (e * (s.z - Rim) / 2), new Vector3(s.x - Rim * 2, s.y, Rim)); }
                 floor[tray] = at.y - s.y / 2;
             }
-            else if (kind == "box" || kind == "parcel" || kind == "pack" || kind == "phone") Box(c, s);
+            else if (kind == "box" || kind == "parcel" || kind == "pack" || kind == "phone") { float thick = Mathf.Max(s.y, .012f); Box(c + Vector3.up * (thick - s.y) / 2, new Vector3(s.x, thick, s.z)); }      // (a leaflet is no thickness at all)
             else { var x = t.AddComponent<MeshCollider>(); x.convex = true; x.sharedMesh = mine; }
             var body = t.GetComponent<Rigidbody>();
             body.mass = kind == "tray" ? .4f : kind == "jar" ? .16f : kind == "tub" ? .09f : kind == "box" ? .10f : kind == "parcel" ? 1.2f : kind == "open" ? .4f : kind == "tech" ? .7f : kind == "pack" ? .2f : kind == "phone" ? .12f : .05f;

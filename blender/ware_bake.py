@@ -54,8 +54,10 @@ key=np.concatenate([np.round(co[li]*250).astype(np.int64),np.round(nor[pi]*4).as
 fl=np.array([k=='floor' for z,k in keys])[own][pi];wa=np.array([k=='wall' for z,k in keys])[own][pi];print('P light: floor',L[fl].mean(0).round(2),'walls',L[wa].mean(0).round(2),'most',np.percentile(L,99.5).round(2),flush=True)
 # screens give their own light
 u=np.array(UV);shine=np.zeros(n,bool)
-for c,m in SCREENS:
-    x0,y0,x1,y1=CELL[c];e=1e-4;h=(u[:,0]>=x0-e)&(u[:,0]<=x1+e)&(1-u[:,1]>=y0-e)&(1-u[:,1]<=y1+e)&np.array([k=='props' for z,k in keys])[own][pi];L[h]=np.maximum(L[h],m);shine|=h
+for c,m,*w in SCREENS:          # (w: only in that zone, whatever was said before)
+    x0,y0,x1,y1=CELL[c];e=1e-4;h=(u[:,0]>=x0-e)&(u[:,0]<=x1+e)&(1-u[:,1]>=y0-e)&(1-u[:,1]<=y1+e)&np.array([k=='props' for z,k in keys])[own][pi]
+    if w: h&=np.array([z==w[0] for z,k in keys])[own][pi];L[h]=m
+    L[h]=np.maximum(L[h],m);shine|=h
 E=np.ones((n,4),np.float32);E[:,:3]=np.sqrt(np.clip(L/4,.0006,1));LU=None
 # ---- PIC: the parts whose light is a picture of its own (second uv), and not in their corners: smooth over large faces, sharp where a shadow ends
 if 'PIC' in globals():

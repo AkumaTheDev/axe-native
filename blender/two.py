@@ -174,7 +174,8 @@ def soft():
 HALO=soft()
 def neon(zone,mark,X,wide,deep=.07,off=.05): halo(zone,mark,X,wide);letters(zone,mark,X,wide,'glow_white',deep,off)
 def face(x,y,h,ang): return M(W(x,y,h))@turn(ang)@turn(90,'X')     # ang 0: looks to -y; the words run to +x
-neon('names_in','word',face(3.70,-6.05,2.58,-90),3.5*K);neon('names_in','word',face(.84,6.5,2.5,-90),3.5*K)
+halo('names_in','word',face(3.70,-6.05,2.58,-90),3.5*K);letters('names_in_till','word',face(3.70,-6.05,2.58,-90),3.5*K,'glow_blue',.07,.05);      # (blue: white is lost on that white wall)
+neon('names_in','word',face(.84,6.5,2.5,-90),3.5*K)
 neon('names_in','icon',face(-5.03,9.20,1.78,0),1.62*K);neon('names_in','icon',face(-1.66,1.6,3.42,-90),1.14*K,.05,.03)
 neon('names','word',face(6.9,-11.83,3.25,0),6.4*K,.10,.06);a=math.degrees(math.atan2(-2.05,1.75));neon('names','word',face(-16.17,-8.82,4.72,a),3.9*K,.12,.07)
 # the sign on the ceiling: on a dark round of its own, in a ring of light
@@ -241,16 +242,19 @@ TH=[]
 for g in THINGS_: lo,hi=np.array(W(*g['lo'])),np.array(W(*g['hi']));TH.append((lo,hi,g['tray'],g['lo'][2]>1.5))
 gone=set();opened=0
 for i,lo,hi in boxes():
-    in_=[t for t in TH if (np.minimum(t[1],hi)-np.maximum(t[0],lo)>(.012,.012,.006)).all()]
+    r_=.1 if (hi-lo)[:2].min()<.04 else 0       # (the door of a fridge in front of them: open there too)
+    in_=[t for t in TH if (np.minimum(t[1]+(r_,r_,0),hi)-np.maximum(t[0]-(r_,r_,0),lo)>(.012,.012,.006)).all()]
     if not in_: continue
     # level by level, so that the shelves between them stay
     gone.add(i);opened+=1;left=[(lo,hi)];niche=[]
     for t in {t[2]:0 for t in in_}:
-        q=[x for x in in_ if x[2]==t];a=np.min([x[0] for x in q],0)-(.012,.012,.0);b=np.max([x[1] for x in q],0)+(.012,.012,.03);side=[abs(a[0]-lo[0]),abs(hi[0]-b[0]),abs(a[1]-lo[1]),abs(hi[1]-b[1])];k=int(np.argmin(side))
+        q=[x for x in in_ if x[2]==t];a=np.min([x[0] for x in q],0)-(.012,.012,.0);b=np.max([x[1] for x in q],0)+(.012,.012,.03);side=np.array([abs(a[0]-lo[0]),abs(hi[0]-b[0]),abs(a[1]-lo[1]),abs(hi[1]-b[1])]);to=np.array([-4,-2])-(a+b)[:2]/2;to/=np.linalg.norm(to)
+        k=int(np.argmin(side+9*(np.array([-to[0],to[0],-to[1],to[1]])<.3)))      # the nearest side of those that look to the room
         if k==0: a[0]=lo[0]-.01
         elif k==1: b[0]=hi[0]+.01
         elif k==2: a[1]=lo[1]-.01
         else: b[1]=hi[1]+.01
+        if hi[2]-b[2]<.2: b[2]=hi[2]+.01       # (under the glass of a counter: open upwards too)
         niche.append((a,b))
     for a,b in niche:
         new=[]
@@ -268,16 +272,24 @@ for t in range(1+max(x[2] for x in TH)):
     q=[x for x in TH if x[2]==t and not x[3]];miss=[]
     for lo,hi,_,_h in q:
         m=(lo+hi)/2
+        if any(x[1][2]>lo[2]-.012 and x[1][2]<lo[2]+.012 and (np.minimum(x[1],hi)-np.maximum(x[0],lo))[:2].min()>.01 for x in TH): continue       # (it stands on another)
         if not any(l[0]<=m[0]<=h[0] and l[1]<=m[1]<=h[1] and -.004<lo[2]-h[2]<.006 for _,l,h in BX): miss.append((lo,hi))
     # each level of them its own
-    for z_ in sorted({round(float(lo[2])/.02) for lo,hi in miss}):
-        r=[(lo,hi) for lo,hi in miss if round(float(lo[2])/.02)==z_];a=np.min([x[0] for x in r],0);b=np.max([x[1] for x in r],0)
+    lev=[]
+    for m in sorted(miss,key=lambda m:m[0][2]):
+        if lev and m[0][2]-lev[-1][-1][0][2]<.012: lev[-1].append(m)
+        else: lev.append([m])
+    # (one shelf for all of a level, or, where something else stands through it, one under each)
+    def through(r):
+        a=np.min([x[0] for x in r],0);b=np.max([x[1] for x in r],0);return any((np.minimum(x[1],(b[0]+.02,b[1]+.02,a[2]-.001))-np.maximum(x[0],(a[0]-.02,a[1]-.02,a[2]-.007))>.0005).all() for x in TH)
+    for r in [q_ for l_ in lev for q_ in ([l_] if not through(l_) else [[m] for m in l_])]:
+        a=np.min([x[0] for x in r],0);b=np.max([x[1] for x in r],0)
         under=a[2]-.0005;rest=[x for x in TH if not x[3] and x[0][2]<under-.02 and (np.minimum(x[1],(b[0]+.02,b[1]+.02,under))-np.maximum(x[0],(a[0]-.02,a[1]-.02,under-.03))>.001).all()]
         thick=.03 if not rest else .006
-        solid((a[0]-.02,a[1]-.02,under-thick),(b[0]+.02,b[1]+.02,under));shelf+=1
+        e_=.02 if not through(r) else -.004;solid((a[0]-e_,a[1]-e_,under-thick),(b[0]+e_,b[1]+e_,under));shelf+=1
 print('P goods: blocks opened',opened,'shelves laid',shelf,flush=True)
 # ---- light
-SCREENS=(('123456789987',2.0),('glow_white',(2.3,3.7,4.)),('glow_blue',(.9,2.9,3.7)),('km_v_fbicomputer1',1.2));CUT=('sign','halo');FILE['halo']='../two_halo.png';SOFT=lambda z,k:True if z=='round' else .6 if z in('goods','in','front','names','names_in') and k in('props','goods','clear') else False
+SCREENS=(('123456789987',2.0),('glow_white',(2.3,3.7,4.)),('glow_blue',(.9,2.9,3.7)),('km_v_fbicomputer1',1.2),('glow_blue',(.1,.85,1.9),'names_in_till'));CUT=('sign','halo');FILE['halo']='../two_halo.png';SOFT=lambda z,k:True if z=='round' else .6 if z in('goods','in','front','names','names_in','names_in_till') and k in('props','goods','clear') else False
 def LIGHTS():
     L=[(-14,-2,1),(-9.3,-2.8,1),(-5.8,1,1),(-2.2,-3,1),(-8.7,6.5,1),(-3,6.5,1),(-9,-8,1),(-4.5,-7.5,1),(1.9,-3.2,.8),(1.9,-7.4,.9),(-10.5,1.2,.8),(-8.7,8.2,.7),(-1.5,8.2,.7),(-5.2,7.4,.8),(4.3,2.8,1)]
     for i,(x,y,p) in enumerate(L): X=W(x,y,3.72 if i==14 else 4.0);lamp(f'l{i}','AREA',X,118*p,(1,.965,.92),shape='RECTANGLE',size=1.5,size_y=1.5)
