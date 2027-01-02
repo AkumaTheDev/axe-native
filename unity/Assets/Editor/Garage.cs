@@ -24,6 +24,9 @@ static partial class Build
         Stand(spot + Vector3.Cross(Vector3.up, way) * 6, yaw);
         void Home() { who.car.Place(spot, yaw); who.tiger.Place(catSpot, catYaw); Physics.SyncTransforms(); }
         Home();
+        // (set down it stands on the ground itself: from there it is measured, and not from where it was before)
+        Debug.Log($"AXE garage: set down, his tiger lies {(who.tiger.At - catSpot) * 100} cm from where it was");
+        catSpot = who.tiger.At;
         double now = Line.Clock - 5;
         var w = new Wire(400);
         void Say(string s) => on.Hear(new Line.Said { words = true, b = System.Text.Encoding.UTF8.GetBytes(s), at = now });
