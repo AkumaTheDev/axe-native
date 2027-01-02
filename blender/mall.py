@@ -16,6 +16,8 @@ LOOSE=[];LOW={'foot':'shoe','moon':'phone'}
 BAG=('milos_d_bag01','milos_d_bag02','milos_d_bag03','milos_d_bag04');FREE=dict(MilosPhoneProp='phone',**{f'MilosFootlockershoe{i}':'shoe' for i in(1,2,3,4)},**{b:'purse' for b in BAG})
 SOFAS=('ss_v_biopalette9','te214512','gz_v_sofa')   # (cushions: round, so lit by their corners)
 seen_={};n_=0;VIS=[]
+STREET=bool(os.environ.get('STREET'))
+if STREET: exec(open(R+'blender/street_shop.py').read())
 own=lambda s:s in('MilosMallYMAP','MallProps') if MID else True
 for s,n,k,tx,b,T,u in MR.pieces(only=None if MID else PART[KEY]):
     if not own(s) or n=='MilosMallDoor' and T[:,:,1].min()<50: continue
@@ -24,6 +26,10 @@ for s,n,k,tx,b,T,u in MR.pieces(only=None if MID else PART[KEY]):
     for lo,hi in OLD.get(KEY,()):
         c=T.mean(1);i=((c>lo)&(c<hi)).all(1)
         if i.sum()>20: T,u=T[~i],u[~i]
+    if STREET:
+        i=stripped(T)
+        if n in FREE and i.any(): i[:]=True
+        T,u=T[~i],u[~i]
     if not len(T): continue
     if n in FREE:
         if k==0: n_=seen_[n]=seen_.get(n,0)+1;LOOSE.append([None,None,FREE[n],[]])
@@ -43,6 +49,7 @@ Z=np.load(S+'solid.npz')[KEY if not MID else 'mall'].astype(float)
 if MID:
     # the moving stairs are a slope to walk on, not steps
     on=(abs(Z[:,:,0])<1.62).all(1)&(((Z[:,:,1]>52.3)&(Z[:,:,1]<62.4))|((Z[:,:,1]>70.3)&(Z[:,:,1]<80.6))).all(1)&(Z[:,:,2]>-.05).all(1)&(Z[:,:,2].max(1)<5.75);c=np.cross(Z[:,1]-Z[:,0],Z[:,2]-Z[:,0]);tread=on&((abs(c[:,2])>.5*np.linalg.norm(c,axis=1))|(np.ptp(Z[:,:,2],axis=1)<.45));print('P steps taken off the stairs',tread.sum(),flush=True);Z=Z[~tread]
+if STREET: Z=np.concatenate([Z[~stripped(Z)],front()])
 def tri(T):
     """both sides of it, the far side 2 mm behind: two faces on the same corners would count as one"""
     P=T-O_;n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]);l=np.linalg.norm(n,axis=1);k=l>1e-9;P,n=P[k],n[k]/l[k,None]
@@ -176,7 +183,7 @@ for g in LOOSE:
     solid((l[0]+.002,l[1]+.002,h[2]+.0006),(h[0]-.002,h[1]-.002,h[2]+.0086),X)
 if not MID:
     import re
-    exec(open(R+'blender/mall_walk.py').read());_r=re.search(r'R\("'+KEY+r'",(.*)\)',open(R+'unity/Assets/Game/Scripts/Mall.cs').read())[1].replace('f','');_n=[x.strip() for x in _r.split('P(')[0].split(',')]
+    exec(open(R+'blender/mall_walk.py').read());_r=re.search(r'R\("'+KEY+r'",(.*)\)',open(R+'blender/mall_staff.txt').read())[1].replace('f','');_n=[x.strip() for x in _r.split('P(')[0].split(',')]
     walk(5.64 if KEY in('ape','dip','sfc','bags') else 0.,[d[1:5] for d in DOORS if d[0]==KEY],[t for n,_,t in VIS if 'DoorFrame' not in str(n)],[(float(x),float(y),float(_n[-3]),float(_n[-2])) for x,y in re.findall(r'P\(([-\d.]+), ([-\d.]+)\)',_r)])
 CUT=('sign',);SOFT=lambda z,k:1.0 if z=='fit' or z[0]=='i' and z[1].isdigit() else False
 print('P',NAME,sum(len(f) for v,f,t in D.values()),'faces',{str(k):len(f) for k,(v,f,t) in D.items() if k[0][0]!='i' or k[0][1]=='n'},'loose',len(LOOSE),'on',tray+1,'solid',len(SOLID),flush=True)

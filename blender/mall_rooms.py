@@ -91,9 +91,10 @@ if MID:
     for i,x in enumerate((-2.62,2.58)): door(f'door_{i}',x,123.4,0,3.1,0)
 else:
     if KEY=='foot': c=KIND['untitle2414142sssd-1']['at'];T=np.array([(-42.74,83.25,.75),(-42.74,86.45,.75),(-42.74,86.45,3.95),(-42.74,83.25,3.95)]);U=np.array([(0,1),(1,1),(1,0),(0,0)],float);emit('in','untitle2414142sssd-1',T[[[0,1,2],[0,2,3]]],U[[[0,1,2],[0,2,3]]])
-    k,x,y,a,w,fl=next(d for d in DOORS if d[0]==KEY);part,sheet,d=door('door_0',x,y,a,w,fl)
-    for p,q,z0,z2 in((-w/2,w/2,2.49,2.56),(-w/2,w/2,3.28,3.35),(-w/2,-w/2+.03,0,3.35),(w/2-.03,w/2,0,3.35)): part('in',p,q,z0,z2,'DARK',.04)
-    sheet('in',-w/2+.03,w/2-.03,2.56,3.28);lo=turned(np.array([(-w/2,-.04,2.5),(w/2,.04,2.5)],float),a,(x,y,fl));P=turned(np.array([(-w/2,0,2.49),(w/2,0,2.49),(w/2,0,3.4),(-w/2,0,3.4)],float),a,(x,y,fl));tri(P[[[0,1,2],[0,2,3]]])
+    k,x,y,a,w,fl=next(d for d in DOORS if d[0]==KEY);part,sheet,d=door('door_0',x,y,a,w,fl,2,2.3 if STREET else 2.46)
+    if not STREET:
+        for p,q,z0,z2 in((-w/2,w/2,2.49,2.56),(-w/2,w/2,3.28,3.35),(-w/2,-w/2+.03,0,3.35),(w/2-.03,w/2,0,3.35)): part('in',p,q,z0,z2,'DARK',.04)
+        sheet('in',-w/2+.03,w/2-.03,2.56,3.28);lo=turned(np.array([(-w/2,-.04,2.5),(w/2,.04,2.5)],float),a,(x,y,fl));P=turned(np.array([(-w/2,0,2.49),(w/2,0,2.49),(w/2,0,3.4),(-w/2,0,3.4)],float),a,(x,y,fl));tri(P[[[0,1,2],[0,2,3]]])
 GLOW=[c for c in CELL if CELL[c] and KIND[c]['kind']!='own'];SCREENS=[(c,v) for c,v in(('GLOWW',3.0),('GLOWR',(1.9,.5,.5)),('GLOWG',(.5,1.8,.9)),('GLOWB',(.7,1.5,2)),('GLOWP',(1.9,.7,1.3)),('GLOWO',(1.9,.95,.5)),('GLOWY',(1.9,1.5,.7)))]
 SCREENS+=[(c,2.6) for c in GLOW if any(w in c for w in('light','lamp','white_full','led_','_emis')) and KIND[c]['page']!='sign'];SCREENS+=[(c,1.5) for c in GLOW if c in('52sadafg','52sada221fg','241sa','xj_bsad01','xj_bsad02','xj_bsad03','xj_bsad04','untitled-1','untistarrrtled-1','untitle','donutmenu2l','444donutmenu2l','donutmenul','445donutmenu2l','phone1','phone2','phone3','phone6','phoen4','phone')]
 print('P shines',[c for c,_ in SCREENS[7:]],flush=True)
