@@ -515,7 +515,7 @@ public static partial class Build
         int n = 0;
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
-            if (r.sharedMaterial.shader.name != "Axe/Glass" || r.name.Contains("fridge")) continue;
+            if (r.sharedMaterial.shader.name != "Axe/Glass" || r.name.Contains("fridge") || r.GetComponentInParent<global::Loose>(true)) continue;      // (goods of glass are things, not panes)
             var g = r.gameObject.AddComponent<Glazing>();
             // the leaf of a door it hangs in, if it does
             var leaf = root.GetComponentsInChildren<Door>(true).SelectMany(d => d.leaf).FirstOrDefault(l => r.transform.IsChildOf(l));
