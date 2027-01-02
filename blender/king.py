@@ -37,12 +37,13 @@ for n,i,k,tx,b,T,u in all_():
     if n in AWAY or DIRT(tx[0],b) or (n,i) in GONE or t not in KIND: continue
     # (chrome laid hundreds of times over one triangle: once is what one sees, and it is not cut into a million)
     if 'chrome' in t: u=u/max(1.,float(np.ptp(u,axis=1).max()))
+    if n=='prop_aircon_l_03': T=T+(1.,-5.,.25);e=BOXES;e+=[T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)]      # (it hung over the back of the house: onto its flat roof)
     if n=='bk_brand_emissive_logo': o=np.linalg.norm(T.mean(1)-np.median(T.mean(1),0),axis=1)<5;T,u=T[o],u[o]      # (single faces far off)
     m=T.reshape(-1,3).mean(0)
     # its sign on a pole stood by another road: it stands by this one, in front at the right; the rest of that road's boards stay away
     if m[1]<-27 or m[0]<-6 or m[0]>21:
         if not(11<m[0]<18 and -47<m[1]<-38): continue
-        T=T+(3.5,11.5,0.)
+        T=T+(3.5,11.8,0.)
     if (n,i) in LEAF: T=turned(T-AT[n,i],LEAF[n,i],AT[n,i])
     if n in ONE: FOOD.setdefault((n,i),[]).append((t,T,u));continue
     if n in('bs_cj_bs_door_l','bs_cj_bs_door_r'): emit(f'door_{i}_{"a" if n[-1]=="l" else "b"}',t,T,u);continue
@@ -98,7 +99,7 @@ for i,(x,y,z) in enumerate(((11.1,-.5,.0),(11.95,-.5,.0),(11.1,-.5,.42),(11.1,-.
 # ---- light over the counter and the kitchen, which came with none: flat panels under the ceiling
 PANEL=[(3.2,-7.75),(9.0,-7.75),(1.6,-5),(4.8,-5),(8,-5),(1.6,-1.6),(4.8,-1.6),(8,-1.6)]
 for x,y in PANEL: bx((-.3,-.3,3.965),(.3,.3,3.995),'WHITE',(x,y,0),0,top={'-z':'GLOWW'})
-bx((-.17,-.17,-.2),(.17,.17,11.3),'DARK',(17.65,-31.55,0),0);both((17.48,-31.72,-.2),(17.82,-31.38,11.3))      # (what its sign stands on was the old road's)
+bx((-.17,-.17,-.2),(.17,.17,11.3),'DARK',(17.65,-31.25,0),0);both((17.48,-31.42,-.2),(17.82,-31.08,11.3))      # (what its sign stands on was the old road's)
 # ---- its name: over the counter, and on the board over the doors
 print('P name',round(letters('names','HOME OF THE SCHIZO','GLOWR',(6.69,-9.50,3.16),0,.56,FONT('Chango-Regular'),.05),2),round(letters('names','SCHIZO KING','GLOWW',(3.79,-23.97,5.95),0,1.25,FONT('Chango-Regular'),.1),2),flush=True)
 # ---- its windows, each pane its own sheet
@@ -121,6 +122,7 @@ both((-.1,-23.4,-.3),(15.8,.06,-.004));both((-.1,-.02,0),(15.75,.1,4.4));both((-
 SEEN=tree(np.concatenate(VIS));STOPS=np.array([q for q in SOLID if len(q)==3],float)+O_
 for s in SOLID:
     if len(s)!=3: q=np.array(s).reshape(-1,4,3)+O_;STOPS=np.concatenate([STOPS,q[:,[0,1,2]],q[:,[0,2,3]]])
+if BOXES: both(np.min(BOXES,0),np.max(BOXES,0))
 LIP=.22;ASLIT=True      # (what lies close together must not reach each other's plates)
 # (the food stays just where the files have it: what goes through it unseen goes)
 exec(_m[_m.index('for g in LOOSE[:]:'):_m.index('if not MID:\n    import re')])
