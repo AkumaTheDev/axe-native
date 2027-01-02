@@ -369,12 +369,16 @@ public static partial class Build
         Debug.Log($"AXE checked {needs} times, {Directory.GetFiles(shots).Length} pictures");
     }
 
-    // which of the cloud's four machines looks at a part: about as long for each, and the last has whatever is not named here
-    static string ShareOf(string part) => part is "road" or "haul" or "rush" or "eggs" or "coins" or "ware" ? "1" : part is "speed" or "yard" or "view" or "store" or "sit" or "two" ? "2" : part is "mway" or "shop" or "desk" or "van" ? "3" : "4";
+    // which of the cloud's eight machines looks at a part: about as long for each, and the last has whatever is not named here
+    static string ShareOf(string part) => part switch
+    {
+        "speed" => "1", "shop" or "eggs" => "2", "king" or "tiger" or "mway" => "3", "street" or "shopsa" => "4", "shopsb" or "shopsc" => "5",
+        "shopsd" or "ware" or "car" or "rush" => "6", "two" or "dippin" or "hills" or "desk" or "coins" or "road" => "7", _ => "8",
+    };
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
-        ["online"] = Lines, ["haul"] = Hauled, ["van"] = Vanned, ["yard"] = Yarded, ["two"] = Corner_, ["dippin"] = Dipped, ["king"] = Kinged, ["street"] = Streeted, ["level"] = Level, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
+        ["online"] = Lines, ["haul"] = Hauled, ["van"] = Vanned, ["yard"] = Yarded, ["two"] = Corner_, ["dippin"] = Dipped, ["king"] = Kinged, ["street"] = Streeted, ["shopsa"] = () => Shopped(0, 3), ["shopsb"] = () => Shopped(3, 6), ["shopsc"] = () => Shopped(6, 9), ["shopsd"] = () => Shopped(9, 11), ["level"] = Level, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
         ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["boot"] = Booted, ["mway"] = Highway, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 

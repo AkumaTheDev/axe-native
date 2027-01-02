@@ -11,8 +11,8 @@ public static partial class Build
     {
         var spot = Land.Street;
         Weapon(false);
-        Vector3 W(float x, float y, float z = 0) => High.On(x, y, z);
-        float floor = High.On(0, 0).y;
+        Vector3 W(float x, float y, float z = 0) => Parade.On(x, y, z);
+        float floor = Parade.On(0, 0).y;
         float Yaw(Vector3 from, Vector3 to) => Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
         Stand(W(-60, 0, .03f), Yaw(W(0, 0), W(1, 0)));
         Play(30);
@@ -62,11 +62,36 @@ public static partial class Build
         Debug.Log($"AXE high street: from the road he comes {Along():0.0} m along it, {(him.moves.At.y - floor) * 100:0.0} cm over its paving");
         Need(Along() >= 50 && Mathf.Abs(him.moves.At.y - floor) < .12f, $"he does not come down the high street: {Along():0.0} m");
 
+        // ---- and it all goes again when he leaves
+        Stand(W(0, 0, .05f), 0);
+        Play(20);
+        int near = Enumerable.Range(0, Parade.Rooms.Length).Count(k => World.Main.Room(k));
+        Need(near > 1 && near < 9, $"{near} shops are there from the middle of the high street");
+        Stand(W(-90, 0, .05f), 0);
+        Play(20);
+        int left = Enumerable.Range(0, Parade.Rooms.Length).Count(k => World.Main.Room(k) && Land.Out(Parade.Rooms[k].spot, him.moves.At.x, him.moves.At.z) > Parade.Goes);
+        Need(left == 0, $"{left} shops of the high street are still there from the road");
+        Stand(0, 0, 0);
+        Play(20);
+        Need(!World.Main.Yard, "the high street is still there from far away");
+    }
+
+    // some of its shops: from the first of these to before the last
+    static void Shopped(int from, int to)
+    {
+        Weapon(false);
+        Vector3 W(float x, float y, float z = 0) => Parade.On(x, y, z);
+        float Yaw(Vector3 a, Vector3 b) => Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
+        Stand(W(Parade.Rooms[from].at, 0, .03f), 0);
+        Play(20);
+        var yard = World.Main.Yard;
+        Need(yard, "there is no high street");
+        if (!yard) return;
         // ---- the shops
         int biggest = 0;
-        for (int k = 0; k < High.Rooms.Length; k++)
+        for (int k = from; k < to; k++)
         {
-            var r = High.Rooms[k];
+            var r = Parade.Rooms[k];
             Vector3 M(float x, float y, float z = 0) => r.On(x, y, z);
             Vector3 Mine() { var p = Quaternion.Euler(0, -r.Turn, 0) * (him.moves.At - r.On(0, 0)); return new Vector3(-p.x, -p.z, p.y); }
             float in_ = Yaw(M(0, 0), M(0, 1));
@@ -172,13 +197,7 @@ public static partial class Build
         }
         Debug.Log($"AXE high street: at most {biggest} loose things in a shop");
 
-        // ---- and it all goes again when he leaves
-        Stand(W(-90, 0, .05f), 0);
-        Play(20);
-        int left = Enumerable.Range(0, High.Rooms.Length).Count(k => World.Main.Room(k) && Land.Out(High.Rooms[k].spot, him.moves.At.x, him.moves.At.z) > High.Goes);
-        Need(left == 0, $"{left} shops of the high street are still there from the road");
         Stand(0, 0, 0);
         Play(20);
-        Need(!World.Main.Yard, "the high street is still there from far away");
     }
 }

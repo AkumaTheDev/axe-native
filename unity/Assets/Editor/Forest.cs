@@ -131,7 +131,7 @@ public static partial class Build
         w.two = Two();
         w.dip = Dippin();
         w.king = King();
-        w.rooms = High.Rooms.Select(HighShop).ToArray();
+        w.rooms = Parade.Rooms.Select(HighShop).ToArray();
         w.street = HighStreet();
         w.yard = Yard();
         w.spores = Bits("Spores", null, "spore", -.004f);

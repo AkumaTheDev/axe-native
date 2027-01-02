@@ -1,5 +1,5 @@
 name: Build the game quickly
-# Five machines side by side: one makes the app while four share out the checks; the last job releases it if all of them are content.
+# Nine machines side by side: one makes the app while eight share out the checks; the last job releases it if all of them are content.
 on:
   push:
     branches: [main, quick]
@@ -17,7 +17,7 @@ jobs:
       - id: p
         run: |
           n=$(gh release list -L 30 --json tagName -q '.[].tagName' | sed -n 's/^build-//p' | sort -n | tail -1); echo "number=$((n + 1))" >> "$GITHUB_OUTPUT"
-          s='["1","2","3","4"]'; [ "$(cut -d' ' -f1 ci/stage)" = app ] && s='["app","1","2","3","4"]'; echo "shares=$s" >> "$GITHUB_OUTPUT"
+          s='["1","2","3","4","5","6","7","8"]'; [ "$(cut -d' ' -f1 ci/stage)" = app ] && s='["app","1","2","3","4","5","6","7","8"]'; echo "shares=$s" >> "$GITHUB_OUTPUT"
           [ "$GITHUB_REF" != refs/heads/main ] || gh release edit signin --draft --notes "$GITHUB_RUN_ID $(date +%s) building $GITHUB_SHA" > /dev/null
   share:
     needs: plan

@@ -1,7 +1,7 @@
 # The high street as the game has it (street.py draws it): its faces in sheets, the backs and flat roofs its deep shops stand under, what is solid, and
 # its light (ware_bake.py). blender.sh -b --factory-startup --python blender/street_game.py -- <samples> <picture> [x y z tx ty tz]...
 # -> source/street/build: Models/ml_street.fbx, _solid, Textures. Origin: the middle of the street; x along it, y over to the G&M side, z up.
-import sys,os,random,time
+import sys,os,random,time,re
 R='/root/projects/axe-native/';_s=open(R+'blender/street.py').read()
 _p=open(R+'blender/street_parts.py').read();_a="    for i in range(2):\n        p,q=w0+.07";assert _p.count(_a)==1
 _s=_s.replace("exec(open(R+'blender/street_parts.py').read())","exec(_p.replace(_a,_a.replace('range(2)','range(0)')))")      # (the leaves of the doors are the shops' own)
@@ -50,18 +50,25 @@ for w,z,M_ in BACKS:
     B=M_[0]@np.diag((-1.,-1.,1.));_M[0]=B;_M[1]=M_[0]@np.array((w,D,0))+M_[1];n=max(2,round(w/3.4))
     for z0 in np.arange(UP+1.1,z-1.9,3.2):
         for i in range(n): c=w*(i+.5)/n;box('stone',c-.62,c+.62,-.1,0,z0-.1,z0);poly('dark',[(c-.5,-.012,z0),(c+.5,-.012,z0),(c+.5,-.012,z0+1.6),(c-.5,-.012,z0+1.6)]);sash(c-.5,c+.5,z0,z0+1.6,2,1,y=-.09)
-# ---- names
-bpy.ops.wm.read_factory_settings(use_empty=True);place(0,(0,0,0));_m=_s[_j:];exec('if 1:\n'+_m[_m.index("    FT={"):_m.index("    s=bpy.context.scene;")]);bpy.context.view_layer.update();WORDS=[]
-for o in list(bpy.context.scene.collection.objects):
-    if o.type!='FONT': continue
-    o.data.resolution_u=2;bpy.context.view_layer.update()
-    me=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();me.calc_loop_triangles();v=np.array([o.matrix_world@q.co for q in me.vertices]);WORDS.append((o.data.materials[0].name,v[np.array([t.vertices[:] for t in me.loop_triangles])]))
+# ---- names: each shop's own sign, as it was over its door in the mall (mall_fill.py LOOK): its letters, its colour, and its light
+bpy.ops.wm.read_factory_settings(use_empty=True);place(0,(0,0,0));WORDS=[]
+GLOW_=dict(GLOWR=((255,40,50),(1.9,.5,.5)),GLOWG=((30,220,120),(.5,1.8,.9)),GLOWB=((60,190,255),(.7,1.5,2)),GLOWP=((255,60,160),(1.9,.7,1.3)),GLOWO=((255,130,30),(1.9,.95,.5)),GLOWW=((255,250,238),(3.,3.,3.)),GLOWY=((255,200,70),(1.9,1.5,.7)))
+SIGN_={'FOOT HODLER':('GLOWR','TitanOne-Regular',.86),'G&M':('GLOWR','Chango-Regular',.95),'DYOR':('GLOWY','Unbounded',.8),"SATOSHI'S SECRET":('GLOWP','Unbounded',.62),'STARBAGS':('GLOWG','Unbounded',.74),'SFC':('GLOWR','Chango-Regular',.95),'Chick-fil-Ape':('GLOWR','Baloo2',.95),'DIAMOND HANDS':('GLOWB','Unbounded',.64),'MOON MOBILE':('GLOWW','Unbounded',.64),'NAILED IT':('GLOWP','TitanOne-Regular',.86),"DIPPIN' DONUTS":('GLOWO','TitanOne-Regular',.86)}
+COL.update({k:tuple((c/255/12.92 if c<11 else ((c/255+.055)/1.055)**2.4) for c in v[0]) for k,v in GLOW_.items()})
+_GOT=[]
+def emit(zone,t,T,u,*a): _GOT.append(np.array(T,float).reshape(-1,3,3))
+solid=both=lambda *a,**k: None
+_e=open(R+'blender/mall_emit.py').read();_i0=_e.index('def letters(');_k=re.search(r'\n(?=\S)',_e[_i0+10:]);exec(_e[_i0:_i0+10+_k.start()] if _k else _e[_i0:])
+for name,at,size,font,tilt,most,col,(m0,m1) in LETTERS:
+    col,f,size=SIGN_[name];_GOT.clear();wide=letters('names',name,col,np.array((0.,0.,0.)),0,size,R+('source/street/font/unbounded-900.woff2' if f=='Unbounded' else f'source/donut/font/{f}.ttf'),.07);T=np.concatenate(_GOT);lo,hi=T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)
+    k=min(1.,.60/(hi[2]-lo[2]),most*.9/(hi[0]-lo[0]));T=(T-((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2))*(k,1,k);a=math.radians(tilt);T=T@np.array(((1,0,0),(0,math.cos(a),-math.sin(a)),(0,math.sin(a),math.cos(a)))).T+np.array(at)+(0,.004,0)
+    WORDS.append((col,T@m0.T+m1));print('S sign',name,col,round((hi[0]-lo[0])*k,2),'m wide',round((hi[2]-lo[2])*k,2),'high',len(T),flush=True)
 # ---- into sheets
 G_=R+'source/street/build/';os.makedirs(G_+'Models',exist_ok=True);os.makedirs(G_+'Textures',exist_ok=True);NAME='ml_street';T_='../../../../unity/Assets/Game/Textures/';FILE=dict(clear=T_+'ware_glass.png',glass=T_+'ware_glass.png')
 if not os.path.exists(R+'unity/Assets/Game/Textures/ware_glass.png'): raise Exception('no glass')
 from mathutils.geometry import tessellate_polygon
 _d=open(R+'blender/dn.py').read();exec(_d[_d.index('def fine('):_d.index('def emit(')])
-D={};SOLID=[];BLOCK=[];O_=np.array([(L_-8)/2,0.,0.]);CELL={};PAGE={};GLOSS={'navy','black','burgundy','green','darkgreen','plum','pink','sfcred','faience','tile','granite','gold','brass','chrome','bronze','postred','lampglass','awn'}
+D={};SOLID=[];BLOCK=[];O_=np.array([(L_-8)/2,0.,0.]);CELL={};PAGE={};GLOSS={'navy','black','burgundy','green','darkgreen','plum','pink','sfcred','faience','tile','granite','gold','brass','chrome','bronze','postred','lampglass','awn'}|set(GLOW_)
 COL.update(leaf2=(.075,.16,.035),leaf3=(.15,.25,.06),words=(.80,.56,.16));NAMES=[k for k in COL if COL[k]];N=8
 for p in('props','paint'):
     L_k=[k for k in NAMES if (k in GLOSS or k=='words')==(p=='paint')];im=bpy.data.images.new(p,512,512);px=np.ones((512,512,4),np.float32)
@@ -101,7 +108,7 @@ for m,(P,U) in G.items():
         for i,k in enumerate(('leaf','leaf2','leaf3')): x0,y0,x1,y1=CELL[k];g=T[r==i];put_('tree','props',np.concatenate([g,g[:,::-1]]),np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(2*len(g),3,2)))
         continue
     x0,y0,x1,y1=CELL[b];w=a>.9;T=np.concatenate([T[~w],fine(T[w],u[w],2.4)[0]]) if w.any() else T;z=T.reshape(-1,3);put_('inside' if b in('curtain','blind','room','lit','dark') else 'out',PAGE[b],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
-for k,T in WORDS: k='words' if k in('gold','brass') else k;x0,y0,x1,y1=CELL[k];put_('names',PAGE[k],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
+for k,T in WORDS: x0,y0,x1,y1=CELL[k];put_('names',PAGE[k],T,np.broadcast_to([(x0+x1)/2,1-(y0+y1)/2],(len(T),3,2)))
 # ---- solid: every face of some size from both sides, and what stands about as boxes
 H=np.concatenate(HARD)-O_;n=np.cross(H[:,1]-H[:,0],H[:,2]-H[:,0]);n/=np.linalg.norm(n,axis=1)[:,None]
 for L in(SOLID,BLOCK): L+=[[tuple(p) for p in q] for q in H.tolist()]+[[tuple(p) for p in q] for q in (H-n[:,None]*.002)[:,::-1].tolist()]
@@ -111,9 +118,10 @@ def bar(lo,hi):
 for x,y,r,h in LIFE: rx,ry=r if isinstance(r,tuple) else (r,r);bar((x-rx-O_[0],y-ry,0),(x+rx-O_[0],y+ry,h))
 import json;json.dump(dict(front={k:(round(x-O_[0],4),y,deg,w) for k,x,y,deg,w in FRONT},half=[O_[0]+8+.0,0],long=L_),open(G_+'street.json','w'))
 print('S',len(H),'solid faces,',sum(len(f) for v,f,t in D.values()),'triangles',sorted(((len(f),)+k for k,(v,f,t) in D.items()),reverse=True)[:12],flush=True)
-LEAST=np.array((.20,.21,.22));CUT=();SCREENS=[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z.startswith('tree')
+LEAST=np.array((.20,.21,.22));CUT=();SCREENS=[(k,v[1]) for k,v in GLOW_.items()]+[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z.startswith('tree')
 def LIGHTS():
+    for i,(k,T) in enumerate(WORDS): c=T.reshape(-1,3).mean(0);lamp_('n%d'%i,(c[0]-O_[0],c[1]-math.copysign(.7,c[1]),c[2]-.1),26,tuple(v/max(GLOW_[k][1]) for v in GLOW_[k][1]))
     for k,x,y,deg,w in FRONT:
         for i in range(max(2,round(w/5))): a=w*((i+.5)/max(2,round(w/5))-.5);lamp_('s%s%d'%(k,i),(x+a-O_[0],y+(1.5 if y>0 else -1.5),2.9),55)
-def lamp_(n,at,p): l=bpy.data.lights.new(n,'AREA');l.energy=p;l.color=(1,.88,.7);l.size=1.2;x=bpy.data.objects.new(n,l);x.location=at;bpy.context.scene.collection.objects.link(x)
+def lamp_(n,at,p,c=(1,.88,.7)): l=bpy.data.lights.new(n,'AREA');l.energy=p;l.color=c;l.size=1.2;x=bpy.data.objects.new(n,l);x.location=at;bpy.context.scene.collection.objects.link(x)
 G=G_;_b=open(R+'blender/ware_bake.py').read();exec(_b)

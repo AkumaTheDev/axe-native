@@ -11,7 +11,7 @@ public class HighYard : MonoBehaviour
     public const float Reach = 13, Near = 34;
     public void Look(Vector3 eye)
     {
-        float x = Land.StreetAt.y - eye.z, y = Mathf.Max(0, Mathf.Abs(eye.x - Land.StreetAt.x) - High.Line);
+        float x = Land.StreetAt.y - eye.z, y = Mathf.Max(0, Mathf.Abs(eye.x - Land.StreetAt.x) - Parade.Line);
         for (int i = 0; i < fine.Length; i++)
         {
             float d = Mathf.Max(0, Mathf.Abs(x - along[i]) - Reach) + y;

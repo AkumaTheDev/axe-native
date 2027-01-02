@@ -202,8 +202,8 @@ def modern(w,name,sign='bronze',c='bronze',font='sans'):
     y=2.1;box('bronze',.5,w-.5,y-.5,D-1,top+2.75,top+2.95);poly('glass',[(.6,y,top+.15),(w-.6,y,top+.15),(w-.6,y,top+2.75),(.6,y,top+2.75)]);room(.6,w-.6,top+.15,top+2.75,y+.1,False);[box('bronze',u-.03,u+.03,y-.06,y+.06,top+.15,top+2.75,'tu') for u in np.linspace(.6,w-.6,n*2+1)];box('dark',.6,w-.6,y+1.3,D-1,top,top+2.75);poly('glass',[(.1,.25,top+.16),(w-.1,.25,top+.16),(w-.1,.25,top+1.2),(.1,.25,top+1.2)])
     shopfront(.05,w-.05,c,name,sign,z,3,stall='stone',font=font,cons=False,lights=False,size=.46)
 # each as wide as the shop behind it (measured square to its own walls); G&M first in its row and SFC in the other, Dippin' Donuts last: those reach out behind
-W=[('gm',edwardian,34,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",dict(sign='burgundy')),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
-E_=[('ape',tudor,20.8,'CHICK-FIL-APE',{}),('nail',victorian,24.8,'NAILED IT',dict(c='plum',sign='plum',bays=3)),('moon',modern,13.6,'MOON MOBILE',{}),('foot',deco,20.4,'FOOT HODLER',{}),('dyor',bank,14.2,'DYOR',dict(sign='black')),('sfc',queenanne,18,'SFC',dict(c='sfcred',sign='sfcred'))]
+W=[('gm',edwardian,34,'G&M',dict(sign='black')),('ice',georgian,14,'DIAMOND HANDS',dict(sign='black')),('sat',regency,14,"SATOSHI'S SECRET",dict(sign='black')),('bags',victorian,22.2,'STARBAGS',dict(c='darkgreen',sign='black',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='black',tint='rose'))]
+E_=[('ape',tudor,20.8,'Chick-fil-Ape',dict(sign='black')),('nail',victorian,24.8,'NAILED IT',dict(c='plum',sign='black',bays=3)),('moon',modern,13.6,'MOON MOBILE',dict(sign='black')),('foot',deco,20.4,'FOOT HODLER',dict(sign='black')),('dyor',bank,14.2,'DYOR',dict(sign='black')),('sfc',queenanne,18,'SFC',dict(c='sfcred',sign='black'))]
 WIDE=15.
 LONG=sum(l[2] for l in E_)
 def lamp(x,y,s):

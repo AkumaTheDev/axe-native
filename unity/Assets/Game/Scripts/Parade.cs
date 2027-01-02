@@ -5,14 +5,14 @@ using UnityEngine;
 // place like any other; each shop in it is one of its own (blender/mall.py with STREET), there only while he is near, behind its own doors.
 // The street's own axes: x along it from its end by the road, y over to the east, z up. A shop's: x to the right as one comes in, y inwards, from the
 // middle of its front.
-public static class High
+public static class Parade
 {
     public class Room
     {
         public string key; public float at, wide, x0, x1, deep; public bool east; public Vector2[] staff; public Vector2 look; public Land.Spot spot;
         public float Turn => east ? 270 : 90;
         // a spot in it, on the land
-        public Vector3 On(float x, float y, float z = 0) => east ? High.On(at + x, Line + y, z) : High.On(at - x, -Line - y, z);
+        public Vector3 On(float x, float y, float z = 0) => east ? Parade.On(at + x, Line + y, z) : Parade.On(at - x, -Line - y, z);
     }
     // from the middle of the street to the fronts
     public const float Line = 7.5f;

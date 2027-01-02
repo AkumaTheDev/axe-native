@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-// The high street (blender/street_game.py, High.cs) put together: its eleven shops (blender/mall.py with STREET), each with its doors, its staff and its
+// The high street (blender/street_game.py, Parade.cs) put together: its eleven shops (blender/mall.py with STREET), each with its doors, its staff and its
 // goods, and the street itself, with a picture of each shop behind its windows for as long as he is far from it.
 public static partial class Build
 {
@@ -33,14 +33,14 @@ public static partial class Build
             m.SetVector("_RoomHalf", new Vector3(half.z, half.y, half.x));
             EditorUtility.SetDirty(m);
         }
-        var r = High.Rooms.FirstOrDefault(q => q.key == part);
+        var r = Parade.Rooms.FirstOrDefault(q => q.key == part);
         if (r != null) Window(root, r);
         root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         return Prefab(root.gameObject, "high_" + part);
     }
 
     // the shop as it is seen through its window from the middle of the street, on a board a step behind the glass
-    static void Window(Transform root, High.Room r)
+    static void Window(Transform root, Parade.Room r)
     {
         const int Wide = 1024, Tall = 256;
         var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
@@ -70,7 +70,7 @@ public static partial class Build
     }
 
     // one of its shops
-    static GameObject HighShop(High.Room r)
+    static GameObject HighShop(Parade.Room r)
     {
         var (s, parts, root, o) = Stands(r.key, .15f);
         var all = Whole(o);
@@ -99,7 +99,7 @@ public static partial class Build
         staff.lane = Staff.Post + .22f; staff.leave = 11.2f; staff.gap = 3.45f;
         staff.posts = r.staff.Select(p => desk.InverseTransformPoint(root.TransformPoint(Sz(p.x, p.y))).x).ToArray();
         staff.chairs = new Transform[2]; staff.laptops = new Transform[2];
-        int first = Array.IndexOf(High.Rooms, r);
+        int first = Array.IndexOf(Parade.Rooms, r);
         staff.people = r.staff.Select((_, k) =>
         {
             var p = Someone((first + k) % 3 + 1, root);
@@ -122,7 +122,7 @@ public static partial class Build
         y.fine = parts.Where(r => r.name.StartsWith("fine_")).ToArray<Renderer>();
         y.along = y.fine.Select(r => -64.9f + 25.96f * (r.name[5] - '0' + .5f)).ToArray();
         Debug.Log($"AXE high street: {y.fine.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3)} triangles of it only from near by");
-        y.plugs = High.Rooms.Select(r =>
+        y.plugs = Parade.Rooms.Select(r =>
         {
             var m = new Material(Load<Shader>("Shaders/Shop.shader")) { name = "window_" + r.key, mainTexture = windows[r.key] };
             m.SetFloat("_Gloss", 0); m.SetFloat("_Mirror", 0); m.SetFloat("_Cull", 0);
@@ -140,7 +140,7 @@ public static partial class Build
             AssetDatabase.CreateAsset(q, Out + q.name + "_board.asset");
             var p = new GameObject("Window " + r.key, typeof(MeshFilter), typeof(MeshRenderer));
             p.transform.SetParent(root, false);
-            p.transform.localPosition = Sz(r.at, r.east ? High.Line : -High.Line);
+            p.transform.localPosition = Sz(r.at, r.east ? Parade.Line : -Parade.Line);
             p.transform.localRotation = Quaternion.Euler(0, r.east ? 0 : 180, 0);
             p.GetComponent<MeshFilter>().sharedMesh = q;
             var d = p.GetComponent<MeshRenderer>();
@@ -151,6 +151,6 @@ public static partial class Build
             return p;
         }).ToArray();
         Glaze(root, s, 0, 2.8f);
-        return Highs(root, "street", High.On(0, 0), Land.Street.turn, Sz(0, 0, 3), Vector3.zero);
+        return Highs(root, "street", Parade.On(0, 0), Land.Street.turn, Sz(0, 0, 3), Vector3.zero);
     }
 }
