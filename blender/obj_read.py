@@ -4,7 +4,7 @@ import numpy as np
 O='/root/projects/axe-native/source/nvidia/open/'
 def obj(path):
     v=[];t=[];f=[]
-    for l in open(path):
+    for l in open(path,errors='replace'):
         if l.startswith('v '): v.append(l.split()[1:4])
         elif l.startswith('vt '): t.append(l.split()[1:3])
         elif l.startswith('f '):

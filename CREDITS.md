@@ -12,6 +12,8 @@ Models made by others and used in this game, changed (made smaller, cut apart, r
 | [White Tiger (RIGGED ANIMATED)](https://sketchfab.com/3d-models/white-tiger-rigged-animated-9dd099d283e54f99b7cbd40b531b1a29) | CGJAY1111 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Tiger rebuilt](https://sketchfab.com/3d-models/tiger-rebuilt-6b5d14b2de984ffcb00ee00e404ad208) (its walk, pounce and roar) | kenchoo | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Running Tiger](https://sketchfab.com/3d-models/running-tiger-fc2c7fd74dd04e39935803b884c77258) (its gallop) | Amil (francescolima74) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Dippin' Donuts' kitchen machines, plants and soap: [Kitchen objects](https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Manipulation-Objects-Kitchen-MJCF), made lighter | NVIDIA, Lightwheel | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Dippin' Donuts' tills, chairs, donuts and cakes: [USDCraft-10K](https://huggingface.co/datasets/nvidia/USDCraft-10K), [USDCraft-Daily-10K](https://huggingface.co/datasets/nvidia/USDCraft-Daily-10K), made lighter | NVIDIA | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | Modular Fort 01, Modular Wooden Pier, and the ground, rocks, ferns, grass, bark and sky | [Poly Haven](https://polyhaven.com) | CC0 |
 
 The letters of the street name plates are Transport Heavy, and the traffic lights and road markings follow the Traffic Signs Manual: Crown copyright, used under the Open Government Licence ([v1.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/1/) for the letters, [v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) for the manual).

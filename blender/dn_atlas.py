@@ -20,7 +20,7 @@ plain=dict(ORANGE=(255,110,12),PINK=(240,20,140),WHITE=(244,242,238),CREAM=(216,
 plain.update({k:tuple(v) for k,v in json.load(open(S+'colours.json')).items()});plain['GLASS']=(150,170,176)
 page={'props':[],'goods':[],'sign':[]}
 from dn_things import OBJ,picture
-for n,(d,_) in OBJ.items(): page['goods' if n in('plant1','plant2','plant3','soap') else 'props'].append(('nv_'+n,Image.open(picture(d)).convert('RGB').resize((240,240) if n!='soap' else (128,128),Image.LANCZOS)))
+for n,(d,_) in OBJ.items(): page['sign' if n in('plant1','plant2','plant3') else 'goods' if n in('soap','coffee1','coffee2') else 'props'].append(('nv_'+n,Image.open(picture(d)).convert('RGB').convert('RGBA' if n.startswith('plant') else 'RGB').resize((128,128) if n in('soap','pan') else (240,240),Image.LANCZOS)))
 for t in use:
     if t in OWN: continue
     im=pic(t)
