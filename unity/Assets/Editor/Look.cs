@@ -374,7 +374,7 @@ public static partial class Build
 
     static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action>
     {
-        ["online"] = Lines, ["haul"] = Hauled, ["van"] = Vanned, ["yard"] = Yarded, ["two"] = Corner_, ["dippin"] = Dipped, ["mall"] = Malled, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
+        ["online"] = Lines, ["haul"] = Hauled, ["van"] = Vanned, ["yard"] = Yarded, ["two"] = Corner_, ["dippin"] = Dipped, ["mall"] = Malled, ["king"] = Kinged, ["first"] = First, ["fine"] = Finer, ["button"] = Button, ["hills"] = Hills, ["feet"] = Soles, ["swings"] = Swings, ["marker"] = Marked, ["guns"] = Guns, ["air"] = Air, ["falls"] = Falls,
         ["plants"] = Plants, ["shop"] = Dispensary, ["desk"] = Desk, ["ware"] = Stored, ["store"] = Dressed, ["fort"] = Walls, ["heights"] = Heights, ["brush"] = Brushed, ["wear"] = Worn, ["tiger"] = Tigers, ["shove"] = Shoved, ["view"] = Views, ["road"] = Ways, ["coins"] = Found, ["eggs"] = Hunted, ["rush"] = Rushes, ["car"] = Drives, ["speed"] = Swift, ["sit"] = Sits, ["boot"] = Booted, ["mway"] = Highway, ["splat"] = Splats, ["boom"] = Thrown, ["glass"] = Panes, ["chop"] = Chopped,
     };
 

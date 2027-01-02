@@ -130,6 +130,7 @@ public static partial class Build
         w.store = Store();
         w.two = Two();
         w.dip = Dippin();
+        w.king = King();
         w.mall = Malls();
         w.rooms = Mall.Rooms.Select(Shops).ToArray();
         w.yard = Yard();

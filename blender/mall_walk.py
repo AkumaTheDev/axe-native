@@ -29,8 +29,13 @@ def walk(up,doors,drawn,people):
     X,Y=np.meshgrid(O[0]+(np.arange(N[0])+.5)*G,O[1]+(np.arange(N[1])+.5)*G,indexing='ij')
     for x,y,deg,w in doors: c,s=math.cos(math.radians(deg)),math.sin(math.radians(deg));on&=~((abs((X-x)*c+(Y-y)*s)<w/2+.1)&(abs(-(X-x)*s+(Y-y)*c)<1.5))
     for x,y,lx,ly in people: on&=np.hypot(X-x,Y-y)>.34
-    for b in LOOSE: on&=~((X>b[0][0]-.05)&(X<b[1][0]+.05)&(Y>b[0][1]-.05)&(Y<b[1][1]+.05)&(Z_>b[0][2]+.0005)&(b[1][2]>up))
-    Z_[Z_>up+1.3]=up+2.2;H=np.where(on,np.round((Z_-up)/.05),-1).astype(int);n=0
+    Z_[Z_>up+1.3]=up+2.2
+    for b in LOOSE:
+        # (up to just under it, if that is not too low to be worth it)
+        m=(X>b[0][0]-.05)&(X<b[1][0]+.05)&(Y>b[0][1]-.05)&(Y<b[1][1]+.05)&(Z_>b[0][2]-.009)&(b[1][2]>up)
+        if b[0][2]>up+.35: Z_[m]=b[0][2]-.012
+        else: on&=~m
+    H=np.where(on,np.round((Z_-up)/.05),-1).astype(int);n=0
     for i in range(N[0]):
         for j in range(N[1]):
             h=H[i,j]

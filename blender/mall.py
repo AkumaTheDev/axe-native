@@ -153,7 +153,7 @@ for k,g in enumerate(LOOSE):
     if key!=last or many==14: tray+=1;last=key;many=0
     many+=1;l,h=g[0],g[1]
     for t,T,u in g[3]: emit(f'i{k:03}_{tray:02}_{g[2]}',t,T,u)
-    if not any(x is not g and x[1][2]>l[2]-.004 and x[1][2]<l[2]+.004 and (np.minimum(x[1],h)-np.maximum(x[0],l))[:2].min()>.02 for x in LOOSE): solid(W(l[0],l[1],l[2]-.008),W(h[0],h[1],l[2]-.0005))
+    if not any(x is not g and x[1][2]>l[2]-.004 and x[1][2]<l[2]+.004 and (np.minimum(x[1],h)-np.maximum(x[0],l))[:2].min()>.02 for x in LOOSE): _i=(h-l)*globals().get('LIP',0);solid(W(l[0]+_i[0],l[1]+_i[1],l[2]-.008),W(h[0]-_i[0],h[1]-_i[1],l[2]-.0005))
 # what stays where it is though something unseen goes through it (a phone's desk, a shelf through a purse, the table tops of a shop that was lit before
 # things were put clear): those faces go, it lies on a plate of its own, and walk() puts the table back as high as it is seen
 def axes(g):

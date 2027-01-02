@@ -91,13 +91,15 @@ public partial class Tarmac
     // round the corner by the second Zabubus shop, from the back of both footways to the house's own paving: lines go out from that, turning
     // round its corner like a fan, each as far as the road
     // (and the same by the donut shop across the road, which has its road to the north: all of it mirrored)
-    static Heap Round_(bool dip)
+    // (and by the burger place, which has its other road to the east)
+    static Heap Round_(bool dip, bool king = false)
     {
         var h = New();
-        Vector2 mid = dip ? Land.DipAt : Land.TwoAt, half = dip ? Land.DipHalf : Land.TwoHalf, lo = -half, hi = half;
-        float s = dip ? -1 : 1;
-        Vector2 Out_(Vector2 p) => new Vector2(mid.x + p.x, mid.y + s * p.y);
-        void Four(int a, int b, int c, int d) { if (dip) h.Quad(b, a, d, c); else h.Quad(a, b, c, d); }
+        var spot = king ? Land.King : dip ? Land.Dip : Land.Two;
+        Vector2 mid = spot.at, half = spot.half, lo = -half, hi = half;
+        float s = dip ? -1 : 1, e = king ? -1 : 1;
+        Vector2 Out_(Vector2 p) => new Vector2(mid.x + e * p.x, mid.y + s * p.y);
+        void Four(int a, int b, int c, int d) { if (dip || king) h.Quad(b, a, d, c); else h.Quad(a, b, c, d); }
         var start = new List<Vector2>(); var way = new List<Vector2>();
         int up_ = Mathf.RoundToInt((hi.y - lo.y) / .6f), on = Mathf.RoundToInt((hi.x - lo.x) / .6f);
         for (int i = 0; i < up_; i++) { start.Add(new Vector2(lo.x, Mathf.Lerp(hi.y, lo.y, i / (float)up_))); way.Add(Vector2.left); }
@@ -118,34 +120,34 @@ public partial class Tarmac
             for (int j = 0; j < Deep; j++) Four(a + j, c + j, a + j + 1, c + j + 1);
         }
         // and all round the house, flat
-        float y = (dip ? Land.Dip : Land.Two).height + .006f;
-        float[] xs = dip ? new[] { lo.x, -6.6f, -3, 0, 6.2f, hi.x } : new[] { lo.x, -13.22f, -12.2f, -7.65f, 13.64f, hi.x }, zs = dip ? new[] { lo.y, -10.6f, -5, 0, 12.1f, hi.y } : new[] { lo.y, -9.6f, -9.32f, -3.98f, 9.73f, hi.y };
+        float y = spot.height + .006f;
+        float[] xs = king ? new[] { lo.x, -7.8f, -3, 3, 7.9f, hi.x } : dip ? new[] { lo.x, -6.6f, -3, 0, 6.2f, hi.x } : new[] { lo.x, -13.22f, -12.2f, -7.65f, 13.64f, hi.x }, zs = king ? new[] { lo.y, -7.3f, 0, 8, 15.9f, hi.y } : dip ? new[] { lo.y, -10.6f, -5, 0, 12.1f, hi.y } : new[] { lo.y, -9.6f, -9.32f, -3.98f, 9.73f, hi.y };
         void Flat(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
         {
             int k = h.v.Count;
             foreach (var p in new[] { a, b, c, d }) h.Add(p, n, new Vector2(p.x, p.z), new Vector4(5, 99, 0, 1));
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0) h.Quad(k, k + 1, k + 2, k + 3); else h.Quad(k + 1, k, k + 3, k + 2);
         }
-        Vector3 At(float x, float z, float under = 0) => new Vector3(mid.x + x, y - under, mid.y + s * z);
+        Vector3 At(float x, float z, float under = 0) => new Vector3(mid.x + e * x, y - under, mid.y + s * z);
         for (int i = 0; i < 5; i++)
             for (int j = 0; j < 5; j++)
             {
                 // (not under its floor)
-                if (dip ? i is > 0 and < 4 && j is > 0 and < 4 : i is > 0 and < 4 && j == 3 || i == 3 && (j == 1 || j == 2)) continue;
+                if (dip || king ? i is > 0 and < 4 && j is > 0 and < 4 : i is > 0 and < 4 && j == 3 || i == 3 && (j == 1 || j == 2)) continue;
                 Flat(At(xs[i], zs[j]), At(xs[i], zs[j + 1]), At(xs[i + 1], zs[j]), At(xs[i + 1], zs[j + 1]), Vector3.up);
             }
         Flat(At(xs[0], zs[5]), At(xs[5], zs[5]), At(xs[0], zs[5], .3f), At(xs[5], zs[5], .3f), Vector3.forward * s);
-        Flat(At(xs[5], zs[0]), At(xs[5], zs[5]), At(xs[5], zs[0], .3f), At(xs[5], zs[5], .3f), Vector3.right);
+        Flat(At(xs[5], zs[0]), At(xs[5], zs[5]), At(xs[5], zs[0], .3f), At(xs[5], zs[5], .3f), Vector3.right * e);
         // its two ends go down into the soil
         for (int end = 0; end < 2; end++)
             for (int j = 0; j < Deep; j++)
             {
                 int a = (end == 0 ? 0 : (start.Count - 1) * (Deep + 1)) + j;
-                Vector3 out_ = end == 0 ? Vector3.forward * s : Vector3.right, down = Vector3.up * .3f;
+                Vector3 out_ = end == 0 ? Vector3.forward * s : Vector3.right * e, down = Vector3.up * .3f;
                 int k = h.Add(h.v[a], out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1], out_, h.uv[a + 1], h.what[a]); h.Add(h.v[a] - down, out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1] - down, out_, h.uv[a + 1], h.what[a]);
                 if (Vector3.Dot(Vector3.Cross(h.v[k + 1] - h.v[k], h.v[k + 2] - h.v[k]), out_) > 0) h.Quad(k, k + 1, k + 2, k + 3); else h.Quad(k + 1, k, k + 3, k + 2);
             }
-        return Done(h, "pavement", new Vector3(mid.x, (dip ? Land.Dip : Land.Two).height, mid.y));
+        return Done(h, "pavement", new Vector3(mid.x, spot.height, mid.y));
     }
 
     // before the mall's car park, from its edge to the road's footway: one line after another, each as long as the road leaves room

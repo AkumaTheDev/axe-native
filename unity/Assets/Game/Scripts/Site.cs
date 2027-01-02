@@ -18,7 +18,7 @@ public class Site : MonoBehaviour
         also = id; id = spare;
     }
     public float step = .1f;
-    public bool shop, ware, store, two, dip;
+    public bool shop, ware, store, two, dip, king;
     // a shop in the mall: its number there, from 1
     [System.NonSerialized] public int room;
     // what is drawn only from near by: the small things on its shelves, and all that is in its rooms
