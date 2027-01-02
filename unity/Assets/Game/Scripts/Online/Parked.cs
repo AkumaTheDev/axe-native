@@ -21,7 +21,7 @@ public partial class Online
         // is this news of it, or from before it was exchanged
         public bool Old(Vector3 p, double now) { if (now >= until) return false; if ((p - at).sqrMagnitude > 9) return true; until = -99; return false; }
     }
-    const float Beside = 4.4f, BesideCat = 2.4f;
+    const float Beside = 4.4f;
     // would it stand in this car (side by side they may)
     static bool Within(Car c, Vector3 at) { Vector3 p = Quaternion.Inverse(c.transform.rotation) * (at - c.At); return Mathf.Abs(p.x) < 2.3f && Mathf.Abs(p.z) < c.sheet.half.y * 2.4f && Mathf.Abs(p.y) < 2.5f; }
     readonly Told still = new Told();
@@ -49,13 +49,13 @@ public partial class Online
     void Parked_(int who, double now)
     {
         int has = wire.Byte();
-        Vector3 a = default, b = default; Quaternion p = default, q = default; int open = 0, lights = 0;
+        Vector3 a = default; Quaternion p = default; int open = 0, lights = 0;
         if ((has & 1) != 0) { a = wire.Place(); p = wire.Turn(); open = wire.Byte(); lights = wire.Byte(); }
-        if ((has & 2) != 0) { b = wire.Place(); q = wire.Turn(); }
+        // (where his tiger stands, which older games tell of too, is not asked for)
+        if ((has & 2) != 0) { wire.Place(); wire.Turn(); }
         if (wire.Broken || !others.TryGetValue(who, out var o)) return;
         var at_ = o.spots[lights >> 4 & 15];
         if ((has & 1) != 0 && !at_.Old(a, now)) at_.Set(a, p, open, lights);
-        if ((has & 2) != 0) o.lies.Set(b, q);
     }
 
     // ---- showing the others'
@@ -83,19 +83,14 @@ public partial class Online
         if (!tells) { Still(s); still.open = s.open; still.lights = s.lights; if (car.At == s.at && (s.at - player.transform.position).sqrMagnitude > 3600) return; }
         car.Follow(tells ? o.Now : still, tells && rides, dt);
     }
+    // somebody else's tiger is there while he rides it, and only then: left standing about it came up wherever one happened to be
     void Cat_(Other o, bool tells, bool rides, float dt, ref int made)
     {
-        var s = o.lies;
-        if (tells) { s.Set(o.Now.on, Quaternion.Euler(0, o.Now.onTurn.eulerAngles.y, 0)); s.known = !rides && o.Now.onSpeed.sqrMagnitude < 1 && o.Now.act < 8; }
-        bool on = tells || s.known;
-        if (on && player.tiger && player.tiger.gameObject.activeSelf && (s.at - player.tiger.At).sqrMagnitude < BesideCat * BesideCat && !player.tiger.Rider && !(o.cat && o.cat.gameObject.activeSelf))
-            on = (Me > o.id || tells) && Aside(player.tiger);
+        bool on = tells && rides;
         if (on && !o.cat && tigerLike) { if (made++ > 0) on = false; else { o.cat = Instantiate(tigerLike); o.cat.name = "Tiger of " + o.id; o.cat.gameObject.SetActive(true); o.cat.Ghost(); } }
         if (!o.cat) return;
         if (o.cat.gameObject.activeSelf != on) o.cat.gameObject.SetActive(on);
-        if (!on) return;
-        if (!tells) { Still(s); still.idle = Mathf.Repeat(Time.time / 4, 1); }
-        o.cat.Follow(tells ? o.Now : still, tells && rides, dt);
+        if (on) o.cat.Follow(o.Now, rides, dt);
     }
     void Still(Stood s)
     {
@@ -122,29 +117,13 @@ public partial class Online
         }
         return false;
     }
-    bool Aside(Tiger t)
-    {
-        if (!player.Spares(t) || Ridden(Me, "tiger")) return false;
-        Vector3 from = t.At;
-        for (int k = 0; k < 40; k++)
-        {
-            float far = 3.2f + k / 8 * 2.6f;
-            Vector3 at = from + Quaternion.Euler(0, k * 45 + k / 8 * 22, 0) * Vector3.forward * far;
-            at.y = Land.H(at.x, at.z);
-            if (Mathf.Abs(at.y - from.y) > far * .5f || Roads.Off(at.x, at.z) < 1.5f || !Alone(at, BesideCat + .6f) || !Physics.Raycast(at + Vector3.up * 2, Vector3.down, 3, Feet.World)
-                || Physics.CheckSphere(at + Vector3.up * 1.7f, 1.3f, Feet.World, QueryTriggerInteraction.Ignore)) continue;
-            t.Place(at, t.Yaw);
-            return true;
-        }
-        return false;
-    }
     bool Ridden(int id, string kind) { foreach (var o in others.Values) if (o.sits != null && o.sits.on == id && o.sits.kind == kind) return true; return false; }
     // no car or tiger that this phone knows of stands nearer than that, neither does he himself
     bool Alone(Vector3 at, float far)
     {
         bool Near_(Vector3 p) => (p - at).sqrMagnitude < far * far;
         if (Near_(player.transform.position)) return false;
-        foreach (var o in others.Values) if (o.spots.Any(s => s.known && Near_(s.at)) || o.lies.known && Near_(o.lies.at) || o.cars.Any(c => c && c.gameObject.activeSelf && Near_(c.At)) || o.cat && o.cat.gameObject.activeSelf && Near_(o.cat.At)) return false;
+        foreach (var o in others.Values) if (o.spots.Any(s => s.known && Near_(s.at)) || o.cars.Any(c => c && c.gameObject.activeSelf && Near_(c.At)) || o.cat && o.cat.gameObject.activeSelf && Near_(o.cat.At)) return false;
         return !player.cars.Any(c => c && c.gameObject.activeSelf && Near_(c.At)) && !(player.tiger && player.tiger.gameObject.activeSelf && Near_(player.tiger.At));
     }
 

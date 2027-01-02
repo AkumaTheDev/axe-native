@@ -29,7 +29,7 @@ public class Boomerang : MonoBehaviour
     float charge, since, range, timeout, angle;
     int skips;
     Vector3 vel, from, was;
-    readonly HashSet<Object> struck = new HashSet<Object>();
+    public readonly HashSet<Object> struck = new HashSet<Object>();
     static Mesh mesh;
 
     // four corners to every one of Axe's points
@@ -133,11 +133,8 @@ public class Boomerang : MonoBehaviour
         held.gameObject.SetActive(false);
         flying.gameObject.SetActive(true);
         flying.position = was = from;
-        Sfx.Whirls();
-        whirred = 0;
     }
 
-    float whirred;
     void Fly(float dt)
     {
         was = flying.position;
@@ -181,9 +178,6 @@ public class Boomerang : MonoBehaviour
         if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
         Quaternion q = Quaternion.LookRotation(flat) * Quaternion.Euler(0, 0, -20);
         flying.rotation = q * Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.right) * Quaternion.Euler(0, 90, 0);
-        // each half turn is heard
-        whirred += dt;
-        if (whirred > .3f) { whirred = 0; Sfx.Whirls(); }
     }
 
     void Skip(Vector3 off)
@@ -192,7 +186,6 @@ public class Boomerang : MonoBehaviour
         Vector3 up = Vector3.Project(vel, off);
         vel = (vel - up) * .93f - up * .55f;
         skips++;
-        Sfx.Hit(Sfx.Surface.Dust, flying.position);
         player.shots.Dust(flying.position - off * Round, off * 1.2f + vel * .06f, .22f, .5f);
     }
 
@@ -251,7 +244,6 @@ public class Boomerang : MonoBehaviour
     }
     void Strikes(Vector3 at)
     {
-        Sfx.Hit(Sfx.Surface.Wood, at);
         player.cam.Shake(.03f);
     }
     void Home() { phase = Phase.Home; since = 0; }
@@ -261,6 +253,5 @@ public class Boomerang : MonoBehaviour
         flying.gameObject.SetActive(false);
         held.gameObject.SetActive(player.body.spark);
         player.cam.Shake(.012f);
-        Sfx.Smack();
     }
 }

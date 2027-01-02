@@ -73,7 +73,8 @@ public static partial class Build
             Look_("62-shot-after", mid);
             int gone = a.Count(p => p.under > 0 && At(p).y < start[p].y - .3f), moved = a.Count(p => p.under > 0 && Vector3.Distance(At(p), start[p]) > .08f);
             Debug.Log($"AXE shot at a tray: {hits} of 14 balls hit things, {moved} of {a.Length - 1} moved, {gone} fell off the table, furthest {a.Max(p => Vector3.Distance(At(p), start[p])):0.00} m");
-            Need(hits > 10 && moved > 3 && gone > 1, "things on a table cannot be shot off");
+            // (when all of them are off it, there is nothing left there for the last balls)
+            Need((hits > 10 || gone == a.Length - 1) && moved > 3 && gone > 1, "things on a table cannot be shot off");
         }
 
         // struck off: both cuts of the axe

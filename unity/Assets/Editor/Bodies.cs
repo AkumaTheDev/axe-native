@@ -62,6 +62,8 @@ public static partial class Build
         var mode = Physics.simulationMode;
         Weapon(false);
         Stand(0, 0, 0);
+        // (the tiger was last put six metres before this place, and he threw at that)
+        if (who.tiger) { Debug.Log($"AXE thrown: the tiger stood at {who.tiger.At}"); who.tiger.Place(new Vector3(-3, H(-3, -6), -6), 0); }
         Begin();
         var b = who.boom;
         void Dots(bool on) { him.bare = false; him.Take(-1); him.axe.GetComponent<Renderer>().enabled = !on; b.Hold(on); }
@@ -95,7 +97,7 @@ public static partial class Build
             if (air == 7) Shot("28-throw-flies", b.flying.position + him.transform.rotation * new Vector3(-1.5f, .3f, -.9f), b.flying.position, 40, 1000, 740);
             if (!shown && b.phase == Boomerang.Phase.Home && b.Reaches > .7f) { shown = true; Shot("28-throw-catch", 1.7f, 1.2f, 1.7f, .85f, 46, 1000, 740); }
         }
-        Debug.Log($"AXE thrown: {b.Farthest:0.0} m far, {b.Bounces} skips, {b.Hits} hits, back after {air / 60f:0.0} s");
+        Debug.Log($"AXE thrown: {b.Farthest:0.0} m far, {b.Bounces} skips, {b.Hits} hits ({(b.struck.Count > 0 ? string.Join(", ", b.struck) : "nothing")}), back after {air / 60f:0.0} s");
         Need(!b.Busy && b.held.gameObject.activeSelf && !b.flying.gameObject.activeSelf, "it does not come back into his hand");
         Need(b.Farthest > 6, "it does not fly far");
         // at a tree: one blow of the axe, and back
