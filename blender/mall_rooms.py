@@ -54,6 +54,8 @@ if MID:
     WAY=(-36,36)
     flat('tarmac',-58,58,-38.5,-3.2);flat('tarmac',-58,-53.2,-3.2,127.5);flat('tarmac',53.2,58,-3.2,127.5);flat('tarmac',-53.2,53.2,123.3,127.5)
     flat('ch1_07_rsn_mc_ground_0001',-53.2,53.2,-3.2,3.4,G0+.006)
+    # the corners between the front and the walls that stand back from it
+    for x0,x1 in((-53.2,-20),(20,53.2)): flat('ch1_07_rsn_mc_ground_0001',x0,x1,3.4,15,-.035)
     def bays(y0,y1,back):
         # (a bay is there where no way runs through the row)
         for i in range(-22,23):

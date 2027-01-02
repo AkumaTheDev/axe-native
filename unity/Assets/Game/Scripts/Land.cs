@@ -139,7 +139,10 @@ public static class Land
             if (o >= s.edge) continue;
             float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store || s.place == Place.Yard || s.place == Place.Two || s.place == Place.Dippin || s.place == Place.Mall ? 1 : .9f;
             // (before the store the ground comes up to its step)
-            h = Mathf.Lerp(h, s.place == Place.Store && x < s.at.x - 5.9f ? s.height + .078f : s.height, k * level);
+            float to = s.place == Place.Store && x < s.at.x - 5.9f ? s.height + .078f : s.height;
+            // (under the mall's wide car park it lies deeper, or the soil shows through from far off)
+            if (s.place == Place.Mall) to -= .12f * Mathf.SmoothStep(0, 1, Mathf.Min(s.half.x - Mathf.Abs(x - s.at.x), s.half.y - Mathf.Abs(z - s.at.y)) / 3);
+            h = Mathf.Lerp(h, to, k * level);
             hold = Mathf.Max(hold, k);
         }
         return Roads.H(x, z, h, hold, over);

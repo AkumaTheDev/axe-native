@@ -26,7 +26,7 @@ public static partial class Build
         for (float x = -57.5f; x <= 57.5f; x += 2.5f) for (float y = -38; y <= 127; y += 2.5f) { var p = M(x, y, 0); road = Mathf.Min(road, Roads.Off(p.x, p.z)); float g = Land.Bare(p.x, p.z) - p.y; high = Mathf.Max(high, g); low = Mathf.Min(low, g); }
         Debug.Log($"AXE mall at {Land.MallAt}: {road:0.0} m from the nearest road, the ground {low * 100:0.0} to {high * 100:0.0} cm over its floor");
         Need(road > 1, $"the mall stands in the road: {road:0.0} m");
-        Need(high < -.02f && low > -.08f, $"the ground does not lie level under the mall: {low:0.000} to {high:0.000}");
+        Need(high < -.02f && low > -.24f, $"the ground does not lie level under the mall: {low:0.000} to {high:0.000}");
         foreach (var s in new[] { Land.Two, Land.Dip })
         {
             float gap = Mathf.Max(Mathf.Abs(s.at.x - spot.at.x) - Mathf.Max(s.half.x, s.half.y) - spot.half.x, Mathf.Abs(s.at.y - spot.at.y) - Mathf.Max(s.half.x, s.half.y) - spot.half.y);

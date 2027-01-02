@@ -120,7 +120,10 @@ for (z,k),(v,f,t) in D.items():
     q.color_attributes.new(name='Lit',type='FLOAT_COLOR',domain='CORNER').data.foreach_set('color',E[at:at+len(t)].ravel());at+=len(t);q.materials.append(mat(k));SOFT(z,k) and weld(q,SOFT(z,k));x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);(things if loose(z) else parts).append(x)
 assert at==n;fbx(NAME,parts);things and fbx(NAME+'_loose',things);print('P parts',len(parts),'loose',len(things),'on',len({x.name.split('_')[1] for x in things}),flush=True)
 def shapes(n,S):
-    q=bpy.data.meshes.new(n);v=[p for s in S for p in s];q.from_pydata(v,[],[(i,i+1,i+2,i+3) for i in range(0,len(v),4)]);x=bpy.data.objects.new(n,q);sc.collection.objects.link(x);return x
+    # (a shape is a box, six times four corners, or a single triangle: never one's corners in another's face)
+    v=[];f=[]
+    for s in S: k=3 if len(s)==3 else 4;assert len(s)%k==0,len(s);f+=[tuple(range(len(v)+i,len(v)+i+k)) for i in range(0,len(s),k)];v+=s
+    q=bpy.data.meshes.new(n);q.from_pydata(v,[],f);x=bpy.data.objects.new(n,q);sc.collection.objects.link(x);return x
 so=[shapes('stops',SOLID),shapes('block',BLOCK)]+([shapes('pane',PANE)] if 'PANE' in globals() else []);fbx(NAME+'_solid',so);print('P solid',len(SOLID),'blocks',len(BLOCK),flush=True)
 for x in parts+so+things: x.hide_render=True
 # ---- pictures: just what the game draws, its colours under this light

@@ -20,7 +20,7 @@ own=lambda s:s in('MilosMallYMAP','MallProps') if MID else True
 for s,n,k,tx,b,T,u in MR.pieces(only=None if MID else PART[KEY]):
     if not own(s) or n=='MilosMallDoor' and T[:,:,1].min()<50: continue
     t=tx[0].lower()
-    if t.startswith(GONE): continue
+    if t.startswith(GONE) or KEY=='gm' and t=='red' and n=='miloshmmalldeta3': continue      # (the old name in raised letters)
     for lo,hi in OLD.get(KEY,()):
         c=T.mean(1);i=((c>lo)&(c<hi)).all(1)
         if i.sum()>20: T,u=T[~i],u[~i]
@@ -43,7 +43,10 @@ Z=np.load(S+'solid.npz')[KEY if not MID else 'mall'].astype(float)
 if MID:
     # the moving stairs are a slope to walk on, not steps
     on=(abs(Z[:,:,0])<1.62).all(1)&(((Z[:,:,1]>52.3)&(Z[:,:,1]<62.4))|((Z[:,:,1]>70.3)&(Z[:,:,1]<80.6))).all(1)&(Z[:,:,2]>-.05).all(1)&(Z[:,:,2].max(1)<5.75);c=np.cross(Z[:,1]-Z[:,0],Z[:,2]-Z[:,0]);tread=on&((abs(c[:,2])>.5*np.linalg.norm(c,axis=1))|(np.ptp(Z[:,:,2],axis=1)<.45));print('P steps taken off the stairs',tread.sum(),flush=True);Z=Z[~tread]
-def tri(T): P=T-O_;[L.append([tuple(p) for p in q]) for L in(SOLID,BLOCK) for q in P.tolist()];[L.append([tuple(p) for p in q[::-1]]) for L in(SOLID,BLOCK) for q in P.tolist()]
+def tri(T):
+    """both sides of it, the far side 2 mm behind: two faces on the same corners would count as one"""
+    P=T-O_;n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]);l=np.linalg.norm(n,axis=1);k=l>1e-9;P,n=P[k],n[k]/l[k,None]
+    for L in(SOLID,BLOCK): L+=[[tuple(p) for p in q] for q in P.tolist()]+[[tuple(p) for p in q] for q in (P-n[:,None]*.002)[:,::-1].tolist()]
 tri(Z);HIT=tree(np.concatenate([Z]+([t for n,_,t in VIS if 'Exterior'==n[-8:]] if MID else [])))
 def ground(x,y,z): h=HIT.ray_cast(Vector((x,y,z+.45)),Vector((0,0,-1)),1.4);return h[0].z if h[0] else z
 # ---- what it lacked
@@ -88,7 +91,7 @@ def fill(n,x,y,z,a,c):
         q=turned(np.array([(-.9,-.26,0),(.9,.3,.46)],float),a,(x,y,g));both(q.min(0),q.max(0))
     elif n=='bin': g=ground(x,y,z);pot([(.0,0),(.17,0),(.2,.62),(.2,.68),(.12,.72),(0,.72)],'DARK',(x,y,g),12);both((x-.18,y-.18,g),(x+.18,y+.18,g+.72))
     elif n=='cabinet': g=ground(x,y,z);bx((-.29,-.3,.0),(.29,.3,1.02),'STEEL',(x,y,g),a);bx((-.27,-.315,.1),(.27,-.3,.94),'SEAT2',(x,y,g),a);bx((-.30,-.32,1.02),(.30,.31,1.06),'CHROME',(x,y,g),a);q=turned(np.array([(-.3,-.32,0),(.3,.31,1.06)],float),a,(x,y,g));both(q.min(0),q.max(0))
-    elif n=='counter': g=ground(x,y,z);bx((-.6,-.34,.86),(.6,.34,.9),'CHROME',(x,y,g),a);bx((-.56,-.3,.28),(.56,.3,.31),'STEEL',(x,y,g),a);[bx((i*.55-.025,j*.29-.025,0),(i*.55+.025,j*.29+.025,.86),'STEEL',(x,y,g),a) for i in(-1,1) for j in(-1,1)];q=turned(np.array([(-.6,-.34,0),(.6,.34,.9)],float),a,(x,y,g));both(q.min(0),q.max(0))
+    elif n=='counter': g=ground(x,y,z);bx((-1.22,-.34,.86),(1.22,.34,.9),'CHROME',(x,y,g),a);bx((-1.18,-.3,.28),(1.18,.3,.31),'STEEL',(x,y,g),a);[bx((i*1.17-.025,j*.29-.025,0),(i*1.17+.025,j*.29+.025,.86),'STEEL',(x,y,g),a) for i in(-1,0,1) for j in(-1,1)];q=turned(np.array([(-1.22,-.34,0),(1.22,.34,.9)],float),a,(x,y,g));both(q.min(0),q.max(0))
     elif n=='pouf': g=ground(x,y,z);pot([(0,0),(.28,0),(.31,.06),(.31,.34),(.27,.4),(0,.42)],'CREAM',(x,y,g),14);both((x-.28,y-.28,g),(x+.28,y+.28,g+.42))
     elif n=='carton': g=ground(x,y,z);bx((-.24,-.19,0),(.24,.19,.34),'CARTON',(x,y,g),a+c*9);both((x-.24,y-.2,g),(x+.24,y+.2,g+.34))
     elif n=='leaf': g=ground(x,y,z-1.1);bx((0,-.02,.02),(.96,.02,2.1),'SEAT2',(x,y,g),a+80);bx((.84,-.05,1.0),(.9,.05,1.04),'CHROME',(x,y,g),a+80);q=turned(np.array([(0,-.03,0),(.96,.03,2.1)],float),a+80,(x,y,g));both(q.min(0),q.max(0))
@@ -117,4 +120,7 @@ for k,g in enumerate(LOOSE):
     if not any(x is not g and x[1][2]>l[2]-.004 and x[1][2]<l[2]+.004 and (np.minimum(x[1],h)-np.maximum(x[0],l))[:2].min()>.02 for x in LOOSE): solid(W(l[0],l[1],l[2]-.008),W(h[0],h[1],l[2]-.0005))
 CUT=('sign',);SOFT=lambda z,k:1.0 if z=='fit' or z[0]=='i' and z[1].isdigit() else False
 print('P',NAME,sum(len(f) for v,f,t in D.values()),'faces',{str(k):len(f) for k,(v,f,t) in D.items() if k[0][0]!='i' or k[0][1]=='n'},'loose',len(LOOSE),'on',tray+1,'solid',len(SOLID),flush=True)
-exec(open(R+'blender/ware_bake.py').read())
+_b=open(R+'blender/ware_bake.py').read()
+if os.environ.get('ONLY')=='solid':      # its light and looks are done: just what is solid in it
+    bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;exec(_b[_b.index('def fbx('):_b.index('parts=[];things')]);exec(_b[_b.index('def shapes('):_b.index('for x in parts+so')]);print('P done solids',flush=True);sys.exit()
+exec(_b)
