@@ -20,7 +20,9 @@ litterbin=_seen(litterbin,.25,1.2);bollard=_seen(bollard,.09,1.0);pillarbox=_see
 L_=LONG+10
 place(0,(0,0,0))
 for y0,y1,m,z in((-WIDE/2-1.31,-3.2,'flags',0.),(3.2,WIDE/2+1.3,'flags',0.),(-3.2,3.2,'setts',-.02)): poly(m,[(-8,y0,z),(L_,y0,z),(L_,y1,z),(-8,y1,z)])
-SIZE['flags']=3.;PH['flags']='sandstone_blocks_08';TINT['flags']=(.75,.78,.82);G['flags'][1]=[u/3. for u in G['flags'][1]]
+for a,b in((-44.,-WIDE/2-1.25),(WIDE/2+1.25,44.)): poly('yard',[(-8,a,-.03),(L_,a,-.03),(L_,b,-.03),(-8,b,-.03)])
+for P in(((-8,-44),(L_,-44)),((L_,-44),(L_,44)),((L_,44),(-8,44)),((-8,44),(-8,-44))): (a,b),(c,d)=P;poly('stone',[(a,b,-.35),(c,d,-.35),(c,d,-.021),(a,b,-.021)])
+SIZE['yard']=3.;PH['yard']='painted_plaster_wall';TINT['yard']=(.15,.155,.165);SIZE['flags']=3.;PH['flags']='sandstone_blocks_08';TINT['flags']=(.75,.78,.82);G['flags'][1]=[u/3. for u in G['flags'][1]]
 furniture();trees()
 for j in(0,1): G['leaf'][j][:]=G['leaf'][j][::2]
 # ---- what the shops reach back under: low wings of brick with flat roofs, from the house's back to theirs (half widths and depths: measured)
@@ -73,6 +75,13 @@ def sheet(k):
     o=bpy.data.images.new(q,1024,1024);o.pixels.foreach_set(px.ravel());o.filepath_raw=G_+f'Textures/{NAME}_{q}.jpg';o.file_format='JPEG';o.save();FILE[q]=f'{NAME}_{q}.jpg'
     n=bpy.data.images.load(R+f'source/street/tex/{PH[b]}_nor_gl.jpg');n.colorspace_settings.name='Non-Color';n.scale(1024,1024);n.filepath_raw=G_+f'Textures/st_{PH[b]}_n.jpg';n.file_format='JPEG';n.save();return q
 def put_(zone,key,T,u):
+    """-> out_0 .. out_4 along the street, and fine_0 .. for what is small"""
+    sec=np.clip(((T[:,:,0].mean(1)-O_[0]+64.9)//25.96).astype(int),0,4);a=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)/2;small=(a<.03)&(zone=='out')
+    for i in range(5):
+        for z,m in((zone,~small),('fine',small)):
+            m=m&(sec==i)
+            if m.any(): put1(f'{z}_{i}',key,T[m],u[m])
+def put1(zone,key,T,u):
     v,f,q=D.setdefault((zone,key),([],[],[]));n=len(v);v+=[tuple(p) for p in (T-O_).reshape(-1,3).tolist()];f+=[(n+3*i,n+3*i+1,n+3*i+2) for i in range(len(T))];q+=[tuple(p) for p in u.reshape(-1,2).tolist()]
 SOFTLY={'curtain','blind','room','lit','dark','leaf','glass'};HARD=[]
 for m,(P,U) in G.items():
@@ -102,7 +111,7 @@ def bar(lo,hi):
 for x,y,r,h in LIFE: rx,ry=r if isinstance(r,tuple) else (r,r);bar((x-rx-O_[0],y-ry,0),(x+rx-O_[0],y+ry,h))
 import json;json.dump(dict(front={k:(round(x-O_[0],4),y,deg,w) for k,x,y,deg,w in FRONT},half=[O_[0]+8+.0,0],long=L_),open(G_+'street.json','w'))
 print('S',len(H),'solid faces,',sum(len(f) for v,f,t in D.values()),'triangles',sorted(((len(f),)+k for k,(v,f,t) in D.items()),reverse=True)[:12],flush=True)
-LEAST=np.array((.20,.21,.22));CUT=();SCREENS=[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z=='tree'
+LEAST=np.array((.20,.21,.22));CUT=();SCREENS=[('lit',(1.5,1.05,.6)),('lampglass',(2.0,1.8,1.4))];SOFT=lambda z,k:z.startswith('tree')
 def LIGHTS():
     for k,x,y,deg,w in FRONT:
         for i in range(max(2,round(w/5))): a=w*((i+.5)/max(2,round(w/5))-.5);lamp_('s%s%d'%(k,i),(x+a-O_[0],y+(1.5 if y>0 else -1.5),2.9),55)
