@@ -202,7 +202,7 @@ def modern(w,name,sign='bronze',c='bronze',font='sans'):
     y=2.1;box('bronze',.5,w-.5,y-.5,D-1,top+2.75,top+2.95);poly('glass',[(.6,y,top+.15),(w-.6,y,top+.15),(w-.6,y,top+2.75),(.6,y,top+2.75)]);room(.6,w-.6,top+.15,top+2.75,y+.1,False);[box('bronze',u-.03,u+.03,y-.06,y+.06,top+.15,top+2.75,'tu') for u in np.linspace(.6,w-.6,n*2+1)];box('dark',.6,w-.6,y+1.3,D-1,top,top+2.75);poly('glass',[(.1,.25,top+.16),(w-.1,.25,top+.16),(w-.1,.25,top+1.2),(.1,.25,top+1.2)])
     shopfront(.05,w-.05,c,name,sign,z,3,stall='stone',font=font,cons=False,lights=False,size=.46)
 # each as wide as the shop behind it (measured square to its own walls); G&M first in its row and SFC in the other, Dippin' Donuts last: those reach out behind
-W=[('gm',edwardian,40.4,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",{}),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
+W=[('gm',edwardian,34,'G&M',{}),('ice',georgian,14,'DIAMOND HANDS',{}),('sat',regency,14,"SATOSHI'S SECRET",{}),('bags',victorian,22.2,'STARBAGS COFFEE',dict(c='darkgreen',sign='darkgreen',bays=3,brick='yellow')),('dip',regency,13.8,"DIPPIN' DONUTS",dict(c='pink',sign='pink',tint='rose'))]
 E_=[('ape',tudor,20.8,'CHICK-FIL-APE',{}),('nail',victorian,24.8,'NAILED IT',dict(c='plum',sign='plum',bays=3)),('moon',modern,13.6,'MOON MOBILE',{}),('foot',deco,20.4,'FOOT HODLER',{}),('dyor',bank,14.2,'DYOR',dict(sign='black')),('sfc',queenanne,18,'SFC',dict(c='sfcred',sign='sfcred'))]
 WIDE=15.
 LONG=sum(l[2] for l in E_)
@@ -267,7 +267,7 @@ def material(k):
         d=im('Diffuse','sRGB');x=N.new('ShaderNodeVectorMath');x.operation='MULTIPLY';x.inputs[1].default_value=TINT.get(k,(1,1,1));t.links.new(d.outputs[0],x.inputs[0]);t.links.new(x.outputs[0],b.inputs['Base Color']);n=N.new('ShaderNodeNormalMap');t.links.new(im('nor_gl','Non-Color').outputs[0],n.inputs['Color']);t.links.new(n.outputs[0],b.inputs['Normal']);t.links.new(im('Rough','Non-Color').outputs[0],b.inputs['Roughness']);return m
     c=COL[base];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=ROUGH.get(base,.65);b.inputs['Metallic'].default_value=1. if base in METAL else 0.
     if base=='tube': b.inputs['Emission Color'].default_value=(1,.9,.75,1);b.inputs['Emission Strength'].default_value=9.
-    if base=='lit': b.inputs['Emission Color'].default_value=(1,.6,.28,1);b.inputs['Emission Strength'].default_value=1.4
+    if base=='lit': b.inputs['Emission Color'].default_value=(1,.68,.4,1);b.inputs['Emission Strength'].default_value=.55
     return m
 def mesh(k,P,U):
     v=np.concatenate(P);n=np.array([len(p) for p in P]);me=bpy.data.meshes.new(k);me.vertices.add(len(v));me.vertices.foreach_set('co',v.astype('f4').ravel());me.loops.add(len(v));me.loops.foreach_set('vertex_index',np.arange(len(v),dtype='i4'));me.polygons.add(len(n));me.polygons.foreach_set('loop_start',np.concatenate([[0],np.cumsum(n)[:-1]]).astype('i4'));me.polygons.foreach_set('loop_total',n.astype('i4'));l=me.uv_layers.new();l.data.foreach_set('uv',np.concatenate(U).astype('f4').ravel());me.update(calc_edges=True);me.validate();o=bpy.data.objects.new(k,me);bpy.context.scene.collection.objects.link(o);me.materials.append(material(k));return o

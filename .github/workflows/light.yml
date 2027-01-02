@@ -1,0 +1,27 @@
+name: Light the high street
+# One machine for each shop and one for the street: each works out its light with Blender and leaves its files, locked, in the hidden draft release.
+on: { push: { branches: [light] } }
+permissions: { contents: write }
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', B: blender-4.3.2-linux-x64 }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { parts: '${{ steps.p.outputs.parts }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci }
+      - { id: p, run: 'echo "parts=$(jq -cR "split(\" \")" ci/light)" >> "$GITHUB_OUTPUT"' }
+  light:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { part: '${{ fromJSON(needs.list.outputs.parts) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: c
+        with: { path: '~/blender', key: 'blender-4.3.2' }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: mkdir -p ~/blender && curl -sSfL https://download.blender.org/release/Blender4.3/$B.tar.xz | tar xJ -C ~/blender
+      - env: { KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}', PART: '${{ matrix.part }}' }
+        run: bash ci/light.sh

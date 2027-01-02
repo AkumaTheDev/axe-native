@@ -2,7 +2,7 @@
 # together). Each building is made in its own axes: x along the street from 0, y into the house (the pavement is at y < 0), z up; metres.
 import math,numpy as np
 from collections import defaultdict
-SIZE=dict(red=1.4,redold=2.5,stock=4.,yellow=1.,factory=1.5,bath=3.,slate=3.,render=2.,setts=2.);G=defaultdict(lambda:[[],[]]);_M=[np.eye(3),np.zeros(3)]
+SIZE=dict(red=1.5,redold=2.85,stock=1.2,yellow=.78,factory=1.2,bath=3.,slate=3.,render=2.,setts=2.);G=defaultdict(lambda:[[],[]]);_M=[np.eye(3),np.zeros(3)]
 def place(deg,at): a=math.radians(deg);_M[0]=np.array([[math.cos(a),-math.sin(a),0],[math.sin(a),math.cos(a),0],[0,0,1]]);_M[1]=np.array(at,float)
 def poly(m,P,uv=None):
     """a flat face, its corners against the clock as seen; its picture lies on it in metres"""

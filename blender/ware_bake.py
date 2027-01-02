@@ -105,7 +105,8 @@ if 'PIC' in globals():
     for m in MAT.values(): m.node_tree.nodes['LIGHT'].image=im_
     E[lo,3]=0;bpy.data.objects.remove(x);bpy.data.objects.remove(y_);me.uv_layers.new(name='Light').data.foreach_set('uv',LU.ravel());me.uv_layers.active=me.uv_layers['UVMap']
 lit.data.foreach_set('color',E.ravel());o.hide_render=False
-# ---- the files
+# ---- the files (FRAME: into other axes than it was lit in)
+FRAME=globals().get('FRAME')
 def fbx(n,L):
     bpy.ops.object.select_all(action='DESELECT')
     for x in L: x.select_set(True)
@@ -114,7 +115,7 @@ parts=[];things=[];at=0
 def weld(q,sharp=True):
     b=bmesh.new();b.from_mesh(q);n=len(b.faces);bmesh.ops.remove_doubles(b,verts=b.verts,dist=2e-5);print('P smooth',q.name,n,'->',len(b.faces),flush=True);b.to_mesh(q);b.free();q.polygons.foreach_set('use_smooth',[True]*len(q.polygons));sharp is True or q.set_sharp_from_angle(angle=sharp);q.update()
 for (z,k),(v,f,t) in D.items():
-    name=f'{z}__{NAME}_{k}';q=bpy.data.meshes.new(name);q.from_pydata(v,[],f);q.uv_layers.new(name='UVMap').data.foreach_set('uv',[c for p in t for c in p])
+    name=f'{z}__{NAME}_{k}';q=bpy.data.meshes.new(name);q.from_pydata(v,[],f);FRAME and q.transform(FRAME());q.uv_layers.new(name='UVMap').data.foreach_set('uv',[c for p in t for c in p])
     if LU is not None and z in PIC: q.uv_layers.new(name='Light').data.foreach_set('uv',LU[at:at+len(t)].ravel());q.uv_layers.active=q.uv_layers['UVMap']
     if loose(z): q.uv_layers.new(name='Light').data.foreach_set('uv',[0]*len(t)*2);q.uv_layers.active=q.uv_layers['UVMap']
     q.color_attributes.new(name='Lit',type='FLOAT_COLOR',domain='CORNER').data.foreach_set('color',E[at:at+len(t)].ravel());at+=len(t);q.materials.append(mat(k));SOFT(z,k) and weld(q,SOFT(z,k));x=bpy.data.objects.new(name,q);sc.collection.objects.link(x);(things if loose(z) else parts).append(x)
@@ -123,7 +124,7 @@ def shapes(n,S):
     # (a shape is a box, six times four corners, or a single triangle: never one's corners in another's face)
     v=[];f=[]
     for s in S: k=3 if len(s)==3 else 4;assert len(s)%k==0,len(s);f+=[tuple(range(len(v)+i,len(v)+i+k)) for i in range(0,len(s),k)];v+=s
-    q=bpy.data.meshes.new(n);q.from_pydata(v,[],f);x=bpy.data.objects.new(n,q);sc.collection.objects.link(x);return x
+    q=bpy.data.meshes.new(n);q.from_pydata(v,[],f);FRAME and q.transform(FRAME());x=bpy.data.objects.new(n,q);sc.collection.objects.link(x);return x
 so=[shapes('stops',SOLID),shapes('block',BLOCK)]+([shapes('pane',PANE)] if 'PANE' in globals() else []);fbx(NAME+'_solid',so);print('P solid',len(SOLID),'blocks',len(BLOCK),flush=True)
 for x in parts+so+things: x.hide_render=True
 # ---- pictures: just what the game draws, its colours under this light
