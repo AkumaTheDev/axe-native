@@ -462,14 +462,14 @@ public static partial class Build
 
         // left behind it stays where it is, however far he goes and however long
         Set(lane, yaw, new Vector3(-1.2f, 0, 0), 0);
-        Vector3 left = cat.At;
-        foreach (float off in new[] { 40f, 90f, 300f })
+        Vector3 stays = cat.At;
+        foreach (float gap_ in new[] { 40f, 90f, 300f })
         {
-            Stand(lane.x + off, lane.z + 20, 0);
+            Stand(lane.x + gap_, lane.z + 20, 0);
             for (int n = 0; n < 300; n++) cat.Alone(Tick);
-            float went = Vector3.Distance(cat.At, left);
-            Debug.Log($"AXE tiger: left {off:0} m behind it moved {went:0.00} m");
-            Need(went < .3f, $"the tiger does not stay where he left it: {went:0.0} m, he was {off:0} m off");
+            float crept = Vector3.Distance(cat.At, stays);
+            Debug.Log($"AXE tiger: left {gap_:0} m behind it moved {crept:0.00} m");
+            Need(crept < .3f, $"the tiger does not stay where he left it: {crept:0.0} m, he was {gap_:0} m off");
         }
 
         // the screen while he rides
