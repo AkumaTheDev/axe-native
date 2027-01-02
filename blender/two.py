@@ -268,12 +268,19 @@ for i,lo,hi in boxes():
     for l,h in left:
         if (h-l>.004).all(): solid(tuple(l),tuple(h))
 SOLID[:]=[s for i,s in enumerate(SOLID) if i not in gone];BX=boxes();shelf=0
+# (what is solid and stands turned, as the round tables do, carries too)
+TOPS=[]
+for s in SOLID:
+    p=np.array(s);h=p[:,2].max();q=np.unique(p[p[:,2]>h-1e-4][:,:2].round(4),axis=0)
+    if len(q)<3: continue
+    c_=q.mean(0);q=q[np.argsort(np.arctan2(q[:,1]-c_[1],q[:,0]-c_[0]))];TOPS.append((h,q))
+def carried(m,z): return any(-.004<z-h<.009 and all((b[0]-a[0])*(m[1]-a[1])-(b[1]-a[1])*(m[0]-a[0])>=-1e-6 for a,b in zip(q,np.roll(q,-1,0))) for h,q in TOPS)
 for t in range(1+max(x[2] for x in TH)):
     q=[x for x in TH if x[2]==t and not x[3]];miss=[]
     for lo,hi,_,_h in q:
         m=(lo+hi)/2
-        if any(x[1][2]>lo[2]-.012 and x[1][2]<lo[2]+.012 and (np.minimum(x[1],hi)-np.maximum(x[0],lo))[:2].min()>.01 for x in TH): continue       # (it stands on another)
-        if not any(l[0]<=m[0]<=h[0] and l[1]<=m[1]<=h[1] and -.004<lo[2]-h[2]<.006 for _,l,h in BX): miss.append((lo,hi))
+        if any(x[1][2]>lo[2]-.012 and x[1][2]<lo[2]+.012 and (np.minimum(x[1],hi)-np.maximum(x[0],lo))[:2].min()>.01 for x in TH if x[0] is not lo): continue       # (it stands on another)
+        if not carried(m,lo[2]): miss.append((lo,hi))
     # each level of them its own
     lev=[]
     for m in sorted(miss,key=lambda m:m[0][2]):
