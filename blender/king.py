@@ -46,6 +46,7 @@ for n,i,k,tx,b,T,u in all_():
         T=T+(3.5,11.8,0.)
     if (n,i) in LEAF: T=turned(T-AT[n,i],LEAF[n,i],AT[n,i])
     if n in ONE: FOOD.setdefault((n,i),[]).append((t,T,u));continue
+    if n in('bs_cj_bs_door_l','bs_cj_bs_door_r') and KIND[t]['kind']=='glass': continue      # (a sticker that is nothing but clear)
     if n in('bs_cj_bs_door_l','bs_cj_bs_door_r'): emit(f'door_{i}_{"a" if n[-1]=="l" else "b"}',t,T,u);continue
     if b==1 and KIND[t]['kind']=='glass' and 'win' in n and 'toilet' not in n:
         q=T.reshape(-1,3);BB.setdefault((n,i),[q.min(0),q.max(0)]);continue      # (panes of our own)
@@ -108,6 +109,9 @@ for (n,i),(l,h) in BB.items():
     if h[0]-l[0]<h[1]-l[1]: p=[(c[0],l[1],l[2]),(c[0],h[1],l[2]),(c[0],h[1],h[2]),(c[0],l[1],h[2])]
     else: p=[(l[0],c[1],l[2]),(h[0],c[1],l[2]),(h[0],c[1],h[2]),(l[0],c[1],h[2])]
     quad('panes','glass',[W(*q) for q in p],[(0,0),(1,0),(1,1),(0,1)])
+# (and the doors', one in each leaf)
+for a,b,x0,x1 in((0,'a',6.411,7.711),(0,'b',7.918,9.218)): quad(f'door_{a}_{b}','glass',[W(*q) for q in((x0,-23.2,.198),(x1,-23.2,.198),(x1,-23.2,2.333),(x0,-23.2,2.333))],[(0,0),(1,0),(1,1),(0,1)])
+for a,b,y0,y1 in((1,'a',-13.34,-12.04),(1,'b',-11.833,-10.533)): quad(f'door_{a}_{b}','glass',[W(*q) for q in((15.745,y0,.199),(15.745,y1,.199),(15.745,y1,2.335),(15.745,y0,2.335))],[(0,0),(1,0),(1,1),(0,1)])
 print('P panes',len(BB),flush=True)
 # ---- what is solid
 Z=np.load(S+'solid.npz')['T'].astype(float);tri(Z)

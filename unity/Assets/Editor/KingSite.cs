@@ -46,7 +46,7 @@ public static partial class Build
             p.transform.localRotation = desk.localRotation * Quaternion.Euler(0, 180, 0);
             return p;
         }).ToArray();
-        Glaze(root, s, 2, 2.8f);
+        Glaze(root, s, 4, 2.8f);
 
         var spot = Land.King;
         root.SetPositionAndRotation(new Vector3(spot.at.x, spot.height + .036f, spot.at.y), Quaternion.Euler(0, spot.turn, 0));
