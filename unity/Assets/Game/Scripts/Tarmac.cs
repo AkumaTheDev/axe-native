@@ -25,7 +25,7 @@ public partial class Tarmac : MonoBehaviour
     // a length as it is worked out beside the game: first what it looks like, then what is solid of it. A roundabout took a tenth of a second
     class Job { public long key; public int kind, line, part; public Task<Heap> heap; public Mesh mesh; public Task bake; }
     readonly List<Job> jobs = new List<Job>();
-    static Heap Plan(int kind, int line, int part) => kind == 4 ? Carriageways(part) : kind == 3 ? (part == 0 ? Slabs() : part == 1 ? Across() : Round_(part == 3)) : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
+    static Heap Plan(int kind, int line, int part) => kind == 4 ? Carriageways(part) : kind == 3 ? (part == 0 ? Slabs() : part == 1 ? Across() : part == 4 ? Front() : Round_(part == 3)) : kind == 2 ? Ring(line, part) : Strip(kind == 1, line, part);
     void Send(int kind, int line, int part) => jobs.Add(new Job { key = Key(kind, line, part), kind = kind, line = line, part = part, heap = Task.Run(() => Plan(kind, line, part)) });
     bool Comes(long key) { foreach (var j in jobs) if (j.key == key) return true; return false; }
     // the next step of what is ready
@@ -102,7 +102,7 @@ public partial class Tarmac : MonoBehaviour
                 var over = Motorway.Cross(b).at;
                 if (!Has(Key(5, 0, b)) && Far(over) < Mathf.Min(best, Seen)) { Step = "bridge"; laid[Key(5, 0, b)] = Bridge(b); if (!all) return true; continue; }
             }
-            for (int side = 0; side < 4; side++) if (!Has(Key(3, 0, side)) && Vector2.Distance(new Vector2(at.x, at.z), side == 0 ? Roads.PaveMid : side == 1 ? Roads.FarMid : side == 2 ? Land.TwoAt : Land.DipAt) - (side >= 2 ? 20 : 0) < best) { best = 0; kind = 3; line = 0; part = side; }
+            for (int side = 0; side < 5; side++) if (!Has(Key(3, 0, side)) && Vector2.Distance(new Vector2(at.x, at.z), side == 0 ? Roads.PaveMid : side == 1 ? Roads.FarMid : side == 2 ? Land.TwoAt : side == 3 ? Land.DipAt : Land.MallAt + new Vector2(0, Land.MallHalf.y)) - (side == 4 ? 60 : side >= 2 ? 20 : 0) < best) { best = 0; kind = 3; line = 0; part = side; }
             if (kind < 0) { if (!all) return Later(); while (Later()) { } return false; }
             if (!all) { Send(kind, line, part); return true; }
             laid[Key(kind, line, part)] = Put(Sheet(Plan(kind, line, part), kind, line, part), kind, line, part);

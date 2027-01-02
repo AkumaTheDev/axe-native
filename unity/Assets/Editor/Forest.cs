@@ -130,6 +130,8 @@ public static partial class Build
         w.store = Store();
         w.two = Two();
         w.dip = Dippin();
+        w.mall = Malls();
+        w.rooms = Mall.Rooms.Select(Shops).ToArray();
         w.yard = Yard();
         w.spores = Bits("Spores", null, "spore", -.004f);
         w.spores.transform.SetParent(world, false);

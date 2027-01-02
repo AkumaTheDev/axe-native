@@ -167,6 +167,7 @@ public partial class Player : MonoBehaviour
         bool wasUp = f.Airborne;
         if (wasUp) falling = f.up;
         foreach (var c in cars) if (c) c.Feel(m);
+        if (World.Main && World.Main.Yard) World.Main.Yard.Carry(m, dt);
         if (Tarmac.Main) Tarmac.Main.Bridges(m);
         Vector3 was = m.At;
         m.Step(dt);

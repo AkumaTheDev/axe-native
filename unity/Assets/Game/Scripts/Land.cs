@@ -7,7 +7,7 @@ using UnityEngine;
 public static class Land
 {
     public const float Chunk = 16, TreeCell = 16f / 3;
-    public enum Place { None, Shop, Fort, Lookout, Warehouse, Store, Yard, Two, Dippin }
+    public enum Place { None, Shop, Fort, Lookout, Warehouse, Store, Yard, Two, Dippin, Mall, Room }
     public class Spot { public Place place; public Vector2 at; public Vector2 half; public int turn; public float height, edge = Edge; public long id; }
 
     // numbers that look like chance but are always the same for the same seed
@@ -67,6 +67,10 @@ public static class Land
     // Dippin' Donuts (blender/dn.py): across the road from it, at the same crossroads, its doors and its name to that road
     public static readonly Vector2 DipAt = new Vector2(-132.5f, 664f), DipHalf = new Vector2(13f, 14.5f);
     public static readonly Spot Dip = new Spot { place = Place.Dippin, at = DipAt, half = DipHalf, turn = 0, height = TwoRoad + Roads.Kerb, edge = 12, id = Key(1 << 20, 3) };
+    // the mall (blender/mall.py, Mall.cs): west of the same crossroads, its car park to the road in the north, the house behind it. Its plot ends where
+    // that road's footway does; the shops in it are places of their own (Mall.Rooms)
+    public static readonly Vector2 MallHalf = new Vector2(58, 83), MallAt = new Vector2(-232, Roads.South(-292, -172) - MallHalf.y);
+    public static readonly Spot Mall = new Spot { place = Place.Mall, at = MallAt, half = MallHalf, turn = 0, height = TwoRoad + Roads.Kerb, edge = 12, id = Key(1 << 20, 4) };
     public const float Slab = .1f, WayIn = -50.5f, WayOut = -8.5f;
     // on one of its two ways to the road
     public static bool Way(float x, float z) => x > Grounds.at.x + Grounds.half.x - 1 && x < 14.2f && (Mathf.Abs(z - WayIn) < 4.6f || Mathf.Abs(z - WayOut) < 3.8f);
@@ -95,6 +99,7 @@ public static class Land
                 if (Roads.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 12 || Motorway.Off(s.at.x + (i % 5 - 2) * .5f * s.half.x, s.at.y + (i / 5 - 2) * .5f * s.half.y) < 34) s.place = Place.None;
         if (Mathf.Abs(s.at.x - TwoAt.x) < TwoHalf.x + s.half.x + 16 && Mathf.Abs(s.at.y - TwoAt.y) < TwoHalf.y + s.half.y + 16) s.place = Place.None;
         if (Mathf.Abs(s.at.x - DipAt.x) < DipHalf.x + s.half.x + 16 && Mathf.Abs(s.at.y - DipAt.y) < DipHalf.y + s.half.y + 16) s.place = Place.None;
+        if (Mathf.Abs(s.at.x - MallAt.x) < MallHalf.x + s.half.x + 16 && Mathf.Abs(s.at.y - MallAt.y) < MallHalf.y + s.half.y + 16) s.place = Place.None;
         s.height = Wild(s.at.x, s.at.y);
         return spots.GetOrAdd(k, s);
     }
@@ -114,6 +119,7 @@ public static class Land
         if (Out(Store, x, z) < reach) into.Add(Store);
         if (Out(Two, x, z) < reach) into.Add(Two);
         if (Out(Dip, x, z) < reach) into.Add(Dip);
+        if (Out(Mall, x, z) < reach) into.Add(Mall);
     }
     // how far outside a place's plot this is
     public static float Out(Spot s, float x, float z)
@@ -131,7 +137,7 @@ public static class Land
             var s = near[i];
             float o = Out(s, x, z);
             if (o >= s.edge) continue;
-            float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store || s.place == Place.Yard || s.place == Place.Two || s.place == Place.Dippin ? 1 : .9f;
+            float k = 1 - Mathf.SmoothStep(0, 1, o / s.edge), level = s.place == Place.Shop || s.place == Place.Warehouse || s.place == Place.Store || s.place == Place.Yard || s.place == Place.Two || s.place == Place.Dippin || s.place == Place.Mall ? 1 : .9f;
             // (before the store the ground comes up to its step)
             h = Mathf.Lerp(h, s.place == Place.Store && x < s.at.x - 5.9f ? s.height + .078f : s.height, k * level);
             hold = Mathf.Max(hold, k);

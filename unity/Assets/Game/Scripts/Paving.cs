@@ -148,6 +148,33 @@ public partial class Tarmac
         return Done(h, "pavement", new Vector3(mid.x, (dip ? Land.Dip : Land.Two).height, mid.y));
     }
 
+    // before the mall's car park, from its edge to the road's footway: one line after another, each as long as the road leaves room
+    static Heap Front()
+    {
+        var h = New();
+        const int Deep = 10;
+        float y0 = Land.MallAt.y + Land.MallHalf.y;
+        int on = Mathf.RoundToInt(Land.MallHalf.x * 2 / .6f);
+        for (int i = 0; i <= on; i++)
+        {
+            float x = Land.MallAt.x - Land.MallHalf.x + i * 2 * Land.MallHalf.x / on, far = 0;
+            for (int k = 0; k < 40; k++) { float o = Roads.Off(x, y0 + far) - Roads.Foot + .02f; if (o < .01f) break; far += Mathf.Max(o * .8f, .01f); }
+            for (int j = 0; j <= Deep; j++) { float z = y0 + far * j / Deep; h.Add(new Vector3(x, Land.Bare(x, z) + .006f, z), Up(x, z), new Vector2(x, z), new Vector4(5, 99, 0, 1)); }
+            if (i == 0) continue;
+            int a = (i - 1) * (Deep + 1), c = a + Deep + 1;
+            for (int j = 0; j < Deep; j++) h.Quad(a + j, a + j + 1, c + j, c + j + 1);
+        }
+        for (int end = 0; end < 2; end++)
+            for (int j = 0; j < Deep; j++)
+            {
+                int a = (end == 0 ? 0 : on * (Deep + 1)) + j;
+                Vector3 out_ = end == 0 ? Vector3.left : Vector3.right, down = Vector3.up * .3f;
+                int k = h.Add(h.v[a], out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1], out_, h.uv[a + 1], h.what[a]); h.Add(h.v[a] - down, out_, h.uv[a], h.what[a]); h.Add(h.v[a + 1] - down, out_, h.uv[a + 1], h.what[a]);
+                if (Vector3.Dot(Vector3.Cross(h.v[k + 1] - h.v[k], h.v[k + 2] - h.v[k]), out_) > 0) h.Quad(k, k + 1, k + 2, k + 3); else h.Quad(k + 1, k, k + 3, k + 2);
+            }
+        return Done(h, "pavement", new Vector3(Land.MallAt.x, Land.Mall.height, y0));
+    }
+
     // well inside the shop: its own floor lies over this
     static bool Hidden(Vector3 p)
     {
