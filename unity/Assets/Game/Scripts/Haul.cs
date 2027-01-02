@@ -113,9 +113,9 @@ public partial class Delivery
         int n = Load(van);
         at = (n > 0 ? Bay : Dock) + Vector3.up * 1.5f;
         float far = Flat(at, van.At);
-        title = n > 0 ? "Van run" : "Load at the warehouse";
+        title = n > 0 ? "Van run, " + n + (n == 1 ? " box" : " boxes") : "Load at the warehouse";
         number = far < BayNear && n > 0 ? "Stop here" : Mathf.RoundToInt(far) + " m";
-        under = n > 0 ? "$ " + Worth(n) + " / " + n + (n == 1 ? " box" : " boxes") : "Van run";
+        under = n > 0 ? "$ " + Worth(n) : "Van run";
         return true;
     }
 }

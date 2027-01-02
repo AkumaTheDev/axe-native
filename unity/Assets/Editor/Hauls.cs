@@ -33,17 +33,17 @@ static partial class Build
         float worst = 0;
         foreach (var c in d.all.Where(c => c.home == van)) worst = Mathf.Max(worst, (van.frame.InverseTransformPoint(c.t.position) - van.sheet.berths[c.berth] - Vector3.up * (Delivery.Half / Car.Big + .004f)).magnitude);
         Need(worst < .01f, $"the boxes lie {worst:0.000} beside their places in the van");
-        van.Of(Car.Part.Boot).want = 1;
+        van.Of(Car.Part.Boot).want = van.Of(Car.Part.BackLeft).want = 1;
         Rest(90);
         Vector3 V(float x, float y, float z) => van.frame.TransformPoint(new Vector3(x, y, z));
-        Shot("99-haul-loaded", V(1.6f, 1.7f, -6.4f), V(0, .8f, -2), 50, 1400, 760);
+        Shot("99-haul-loaded", V(.35f, 1.55f, -5.1f), V(0, .5f, -1), 62, 1400, 760);
 
         // ---- on the way: the corner and the mark say where, and nothing is paid before
         int cash = d.Cash;
         van.ShutAll(); van.Driven = true; van.motor.Start(true);
         Need(d.Hauling(out string title, out string number, out string under, out var to) && Vector3.Distance(to, bay) < 2, "nobody tells him where the van goes");
         Debug.Log($"AXE haul: it says {title}, {number}, {under}");
-        Need(under == "$ 460 / 4 boxes", "the load is not worth what it should be: " + under);
+        Need(title == "Van run, 4 boxes" && under == "$ 460", "the load is not worth what it should be: " + under);
         for (int i = 0; i < 90; i++) d.Tick(Fixed);
         Need(d.Cash == cash && d.Load(van) == 4, "he is paid without going anywhere");
         // stopped short of it, then in it
@@ -82,7 +82,7 @@ static partial class Build
         Vector3 his = home + new Vector3(-7, 0, 4); his.y = van.At.y; Quaternion hisTurn = Quaternion.Euler(0, 20, 0);
         void Stands()
         {
-            var e = new Wire(96); e.Byte(2); e.Byte(Online.Parks); e.Byte(1); e.Place(his); e.Turn(hisTurn); e.Byte(0); e.Byte(1 << 4); Event_(3, e);
+            var e = new Wire(96); e.Byte(2); e.Byte(Online.Parks); e.Byte(1); e.Place(his); e.Turn(hisTurn); e.Byte(1 << (int)Car.Part.Boot | 1 << (int)Car.Part.BackLeft); e.Byte(1 << 4); Event_(3, e);
             e = new Wire(96); e.Byte(2); e.Byte(Online.Cargo); e.Byte(1); e.Byte(6); Event_(3, e);
             var t = new Told(); Teller.Take(him, who, t);
             t.has &= ~(Told.Has.Car | Told.Has.Tiger | Told.Has.Rides); t.at = at += 50; t.place = his + Vector3.right * 20;
@@ -94,8 +94,8 @@ static partial class Build
         Need(ghost && ghost.gameObject.activeSelf && o.cargo[1] == 6 && ghost.stowed.Count == 6, $"his load is not seen in his van: {o.cargo[1]}, {(ghost ? ghost.stowed.Count : -1)}");
         Need(on.Prey(out _, out int worth) && worth == Delivery.Worth(6), "nobody is told what his van is worth");
         if (!ghost) { Physics.simulationMode = mode; return; }
-        ghost.Of(Car.Part.Boot).want = ghost.Of(Car.Part.Boot).open = 1;
-        Shot("99-haul-prey", ghost.At + hisTurn * new Vector3(3.5f, 2.2f, -9), ghost.At + Vector3.up, 55, 1400, 760);
+        for (int i = 0; i < 120; i++) ghost.Show(Fixed);
+        Shot("99-haul-prey", ghost.At + hisTurn * new Vector3(.6f, 1.5f, -8.2f), ghost.At + Vector3.up * .4f, 55, 1400, 760);
         d.Fill(van, 2);
         Vector3 was = ghost.At;
         bool took = on.Change(o, ghost);

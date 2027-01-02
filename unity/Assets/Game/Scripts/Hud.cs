@@ -315,7 +315,7 @@ public partial class Hud : MonoBehaviour
         bool hauls = b.Hauling(out _, out _, out _, out var goal);
         if (!hauls) goal = b.Spot + Vector3.up * 1.9f;
         float away = new Vector2(goal.x - player.transform.position.x, goal.z - player.transform.position.z).magnitude;
-        if ((hauls || b.On) && away > 4) Way(goal, Mathf.RoundToInt(away) + " m");
+        if ((hauls || b.On) && away > (hauls ? Delivery.BayNear + 1 : 4)) Way(goal, Mathf.RoundToInt(away) + " m");
         // somebody else's van with boxes in it
         if (Online.Main && Online.Main.Prey(out var prey, out int worth)) Way(prey, "$ " + worth);
         void Way(Vector3 to, string says)
