@@ -61,7 +61,7 @@ solid=both=lambda *a,**k: None
 _e=open(R+'blender/mall_emit.py').read();_i0=_e.index('def letters(');_k=re.search(r'\n(?=\S)',_e[_i0+10:]);exec(_e[_i0:_i0+10+_k.start()] if _k else _e[_i0:])
 for name,at,size,font,tilt,most,col,(m0,m1) in LETTERS:
     col,f,size=SIGN_[name];_GOT.clear();wide=letters('names',name,col,np.array((0.,0.,0.)),0,size,R+('source/street/font/unbounded-900.woff2' if f=='Unbounded' else f'source/donut/font/{f}.ttf'),.07);T=np.concatenate(_GOT);lo,hi=T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)
-    k=min(1.,.60/(hi[2]-lo[2]),most*.9/(hi[0]-lo[0]));T=(T-((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2))*(k,1,k);a=math.radians(tilt);T=T@np.array(((1,0,0),(0,math.cos(a),-math.sin(a)),(0,math.sin(a),math.cos(a)))).T+np.array(at)+(0,.004,0)
+    k=min(1.,.50/(hi[2]-lo[2]),most*.9/(hi[0]-lo[0]));T=(T-((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2))*(k,1,k);a=math.radians(tilt);T=T@np.array(((1,0,0),(0,math.cos(a),-math.sin(a)),(0,math.sin(a),math.cos(a)))).T+np.array(at)+(0,.004,0)
     WORDS.append((col,T@m0.T+m1));print('S sign',name,col,round((hi[0]-lo[0])*k,2),'m wide',round((hi[2]-lo[2])*k,2),'high',len(T),flush=True)
 # ---- into sheets
 G_=R+'source/street/build/';os.makedirs(G_+'Models',exist_ok=True);os.makedirs(G_+'Textures',exist_ok=True);NAME='ml_street';T_='../../../../unity/Assets/Game/Textures/';FILE=dict(clear=T_+'ware_glass.png',glass=T_+'ware_glass.png')
