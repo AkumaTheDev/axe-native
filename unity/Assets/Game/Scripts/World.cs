@@ -72,6 +72,11 @@ public partial class World : MonoBehaviour
     // the dispensary, while he is anywhere near it
     public Site Ware { get { foreach (var s in sites.Values) if (s && s.ware) return s; return null; } }
     public Site Dip { get { foreach (var s in sites.Values) if (s && s.dip) return s; return null; } }
+    public GameObject street;
+    public GameObject[] rooms;
+    public HighYard Yard { get { return sites.TryGetValue(Land.Street.id, out var s) && s ? s.GetComponent<HighYard>() : null; } }
+    // the shop of the high street with this number, while it is there
+    public Site Room(int k) => sites.TryGetValue(High.Rooms[k].spot.id, out var s) && s ? s : null;
     public Site King { get { foreach (var s in sites.Values) if (s && s.king) return s; return null; } }
     public Site Two { get { foreach (var s in sites.Values) if (s && s.two) return s; return null; } }
     public Site Store { get { foreach (var s in sites.Values) if (s && s.store) return s; return null; } }
@@ -111,7 +116,8 @@ public partial class World : MonoBehaviour
         foreach (var f in far) if ((f.Value.box.center - at).magnitude > 420) gone.Add(f.Key);
         foreach (long k in gone) far.Remove(k);
         gone.Clear();
-        foreach (var s in sites) if (!s.Value || (s.Value.transform.position - at).magnitude > 150) gone.Add(s.Key);
+        foreach (var s in sites) if (!s.Value || (s.Key == Land.Street.id ? Land.Out(Land.Street, at.x, at.z) > 125 : s.Value.room == 0 && (s.Value.transform.position - at).magnitude > 150)) gone.Add(s.Key);
+        for (int k = 0; k < High.Rooms.Length; k++) { var r = High.Rooms[k].spot; if (sites.ContainsKey(r.id) && Land.Out(r, at.x, at.z) > High.Goes) { gone.Add(r.id); var y = Yard; if (y) y.plugs[k].SetActive(true); } }
         foreach (long k in gone) { if (sites[k]) { if (moves != null) sites[k].Forget(moves); Gone(sites[k].gameObject); } sites.Remove(k); }
     }
     static void Gone(Object o) { if (!o) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
@@ -140,6 +146,22 @@ public partial class World : MonoBehaviour
             did = "walls";
             if (moves != null && sites[s.id].Tell(moves)) return true;
         }
+        // the high street's shops, each when he comes near it: first its floors, and then its picture behind the window goes
+        if (Land.Out(Land.Street, at.x, at.z) < High.Comes && Yard)
+            for (int k = 0; k < High.Rooms.Length; k++)
+            {
+                var r = High.Rooms[k];
+                if (Land.Out(r.spot, at.x, at.z) > High.Comes) continue;
+                did = "room";
+                if (!sites.TryGetValue(r.spot.id, out var room))
+                {
+                    room = sites[r.spot.id] = Instantiate(rooms[k], r.On(0, 0), Quaternion.Euler(0, r.Turn, 0)).GetComponent<Site>();
+                    room.room = k + 1; room.id = ids++; room.spare = ids++;
+                    return true;
+                }
+                if (moves != null && room.Tell(moves)) return true;
+                if (Yard.plugs[k].activeSelf) Yard.plugs[k].SetActive(false);
+            }
         for (int r = 0; r <= Seen; r++)
             for (int j = -r; j <= r; j++)
                 for (int i = -r; i <= r; i++)
@@ -162,7 +184,7 @@ public partial class World : MonoBehaviour
 
     void Build(Land.Spot s)
     {
-        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Yard ? yard : s.place == Land.Place.Store ? store : s.place == Land.Place.Two ? two : s.place == Land.Place.Dippin ? dip : s.place == Land.Place.King ? king : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Two || s.place == Land.Place.Dippin || s.place == Land.Place.King ? .04f : s.place == Land.Place.Yard || s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
+        var o = Instantiate(s.place == Land.Place.Shop ? shop : s.place == Land.Place.Fort ? fort : s.place == Land.Place.Warehouse ? ware : s.place == Land.Place.Yard ? yard : s.place == Land.Place.Store ? store : s.place == Land.Place.Two ? two : s.place == Land.Place.Dippin ? dip : s.place == Land.Place.King ? king : s.place == Land.Place.Street ? street : lookout, new Vector3(s.at.x, s.height + (s.place == Land.Place.Two || s.place == Land.Place.Dippin || s.place == Land.Place.King || s.place == Land.Place.Street ? .04f : s.place == Land.Place.Yard || s.place == Land.Place.Shop || s.place == Land.Place.Warehouse || s.place == Land.Place.Store ? .1f : 0), s.at.y), Quaternion.Euler(0, s.turn, 0), transform);
         var site = sites[s.id] = o.GetComponent<Site>();
         site.id = ids++;
         site.spare = ids++;
@@ -245,7 +267,7 @@ public partial class World : MonoBehaviour
         {
             foreach (var p in plots)
             {
-                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store || p.place == Land.Place.Two || p.place == Land.Place.Dippin || p.place == Land.Place.King || p.place == Land.Place.Yard) { if (o <= margin || p.place == Land.Place.Yard && Land.Way(x, z)) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
+                float o = Land.Out(p, x, z); if (p.place == Land.Place.Warehouse || p.place == Land.Place.Store || p.place == Land.Place.Two || p.place == Land.Place.Dippin || p.place == Land.Place.King || p.place == Land.Place.Street || p.place == Land.Place.Yard) { if (o <= margin || p.place == Land.Place.Yard && Land.Way(x, z)) return 2; continue; } if (p.place == Land.Place.Shop) { if (o <= margin && !Land.Yard(p, x, z)) return 2; continue; } if (o <= margin) return 1;
             }
             return 0;
         }
@@ -637,6 +659,10 @@ public partial class World : MonoBehaviour
         float up = eye.y - Land.H(eye.x, eye.z), thin = Mathf.SmoothStep(0, 1, (up - 9) / 26);
         bool indoors = false;
         foreach (var s in near) if ((s.place == Land.Place.Two || s.place == Land.Place.Dippin || s.place == Land.Place.King) && sites.TryGetValue(s.id, out var two_) && two_) two_.Seen(Land.Out(s, eye.x, eye.z) + Mathf.Max(0, up - 8));
+        if (Land.Out(Land.Street, eye.x, eye.z) < 130 && Yard) Yard.Look(eye);
+        if (Land.Out(Land.Street, eye.x, eye.z) < High.Goes)
+            for (int k = 0; k < High.Rooms.Length; k++) { var r = High.Rooms[k].spot; if (sites.TryGetValue(r.id, out var room) && room) room.Seen(Land.Out(r, eye.x, eye.z) + Mathf.Max(0, eye.y - r.height - 8)); }
+        if (High.In(eye) != null) indoors = true;
         foreach (var s in near) if (s.place == Land.Place.Shop && Land.Out(s, eye.x, eye.z) <= 0 && up < 5 || s.place == Land.Place.Warehouse && Land.Out(s, eye.x, eye.z) <= 0 && eye.z < s.at.y + Land.Front && up < 5.7f || s.place == Land.Place.Store && Land.Out(s, eye.x, eye.z) <= 0 && eye.x > s.at.x - 6 && up < 4.6f || s.place == Land.Place.Two && Mathf.Abs(eye.x - s.at.x) < 13.4f && Mathf.Abs(eye.z - s.at.y) < 9.5f && !(eye.x < s.at.x - 7.7f && eye.z < s.at.y - 4) && up < 3.5f || s.place == Land.Place.Dippin && Mathf.Abs(eye.x - s.at.x + .25f) < 6.9f && eye.z < s.at.y + 11 && eye.z > s.at.y - 12.6f && up < 3.5f || s.place == Land.Place.King && Mathf.Abs(eye.x - s.at.x) < 7.9f && eye.z > s.at.y - 7.2f && eye.z < s.at.y + 15.9f && up < 4) indoors = true;
         inside = Application.isPlaying ? Mathf.MoveTowards(inside, indoors ? 1 : 0, Time.deltaTime / .5f) : indoors ? 1 : 0;
         float fog = Mathf.Lerp(Mathf.Lerp(.025f, .0056f, thin), .012f, inside), sees = Mathf.Min(270, 2.2f / fog);

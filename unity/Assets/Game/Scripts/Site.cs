@@ -19,6 +19,8 @@ public class Site : MonoBehaviour
     }
     public float step = .1f;
     public bool shop, ware, store, two, dip, king;
+    // a shop in the high street: its number there, from 1
+    [System.NonSerialized] public int room;
     // what is drawn only from near by: the small things on its shelves, and all that is in its rooms
     public Renderer[] small = new Renderer[0], rooms = new Renderer[0];
     bool near_ = true, by = true;

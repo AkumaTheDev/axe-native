@@ -72,8 +72,8 @@ public class Import : AssetPostprocessor
     {
         if (!Mine) return;
         var t = (TextureImporter)assetImporter;
-        if (assetPath.Contains("/Car/") && !assetPath.Contains("/two_") && !assetPath.Contains("/dn_") && !assetPath.Contains("/ml_") && !assetPath.Contains("/mlt_")) { Sheet(t); return; }
-        bool nor = assetPath.Contains("_nor") || (assetPath.Contains("/ware_") || assetPath.Contains("/drip_") || assetPath.Contains("/two_")) && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
+        if (assetPath.Contains("/Car/") && !assetPath.Contains("/two_") && !assetPath.Contains("/dn_") && !assetPath.Contains("/ml_") && !assetPath.Contains("/mlt_") && !assetPath.Contains("/st_")) { Sheet(t); return; }
+        bool nor = assetPath.Contains("_nor") || (assetPath.Contains("/ware_") || assetPath.Contains("/drip_") || assetPath.Contains("/two_") || assetPath.Contains("/st_")) && assetPath.EndsWith("_n.jpg"), rough = assetPath.Contains("_rough"), cut = assetPath.EndsWith("_diff.png");
         bool splat = assetPath.EndsWith("/splat.png"), fir = assetPath.Contains("/fir_");
         if (nor) t.textureType = TextureImporterType.NormalMap;
         bool data = assetPath.EndsWith("/road_data.png") || assetPath.EndsWith("/pave_data.png"), way = assetPath.EndsWith("/road_diff.jpg") || assetPath.EndsWith("/road_nor.jpg") || assetPath.EndsWith("/pave_diff.jpg") || assetPath.EndsWith("/pave_nor.jpg");

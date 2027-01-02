@@ -9,7 +9,7 @@ public static partial class Build
 {
     static void Level()
     {
-        foreach (var (name, x0, x1, z0, z1) in new[] { ("first shop", -20f, 20f, 10.8f, 37.2f), ("clothes store", 18f, 32f, 9.6f, 37.2f), ("second shop", -156f, -112f, 688f, 726f), ("donut shop", -156f, -119f, 649f, 686f), ("burger place", -199f, -158f, 688f, 734f) })
+        foreach (var (name, x0, x1, z0, z1) in new[] { ("first shop", -20f, 20f, 10.8f, 37.2f), ("clothes store", 18f, 32f, 9.6f, 37.2f), ("second shop", -156f, -112f, 688f, 726f), ("donut shop", -156f, -119f, 649f, 686f), ("burger place", -199f, -158f, 688f, 734f), ("high street", -275f, -190f, 655f, 700f) })
         {
             const float Step = .75f;
             var slopes = new List<float>(); float most = 0; Vector2 worst = default;

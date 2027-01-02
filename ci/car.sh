@@ -15,8 +15,13 @@ elif [ "$1" = king ]; then
   export KEYSTORE_PASS=${KEYSTORE_PASS:-$(cat source/signing/pass.txt)}; B=source/king/build; rm -rf $B/raw; ${PY:-$HOME/tools/py/bin/python} -I blender/fbx_raw.py $B/raw $B/Models/ml_king*.fbx
   (cd $B; tar c ml_king_light.png -C Textures $(cd Textures; ls ml_king_*) -C ../raw $(cd raw; ls)) | xz -6 -T4 | openssl enc -aes-256-cbc -pbkdf2 -iter 300000 -salt -pass env:KEYSTORE_PASS -out ci/king.bin; rm -rf $B/raw
   ls -la ci/king.bin
+elif [ "$1" = street ]; then
+  # the high street (blender/street_game.py) and its shops (blender/mall.py with STREET), the same way
+  export KEYSTORE_PASS=${KEYSTORE_PASS:-$(cat source/signing/pass.txt)}; B=source/street/build; rm -rf $B/raw; ${PY:-$HOME/tools/py/bin/python} -I blender/fbx_raw.py $B/raw $B/Models/ml_*.fbx
+  (cd $B; tar c ml_*_light.png -C Textures $(cd Textures; ls) -C ../raw $(cd raw; ls)) | xz -6 -T4 | openssl enc -aes-256-cbc -pbkdf2 -iter 300000 -salt -pass env:KEYSTORE_PASS -out ci/street.bin; rm -rf $B/raw
+  ls -la ci/street.bin
 else
   sudo mkdir -p $T; sudo chmod a+rwx $T
-  for p in car king; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -pass env:KEYSTORE_PASS -in ci/$p.bin | xz -d | sudo tar x --no-same-owner -C $T; done
+  for p in car king street; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -pass env:KEYSTORE_PASS -in ci/$p.bin | xz -d | sudo tar x --no-same-owner -C $T; done
   ls -la $T
 fi

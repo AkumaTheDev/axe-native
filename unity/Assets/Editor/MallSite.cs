@@ -13,19 +13,34 @@ public static partial class Build
     static Cubemap Hall(string part)
     {
         if (halls.TryGetValue(part, out var c) && c) return c;
-        c = new Cubemap(part == "mid" ? 256 : 128, TextureFormat.RGBA32, true) { name = "mall_" + part, filterMode = FilterMode.Trilinear };
+        c = new Cubemap(part == "street" ? 256 : 128, TextureFormat.RGBA32, true) { name = "mall_" + part, filterMode = FilterMode.Trilinear };
         AssetDatabase.CreateAsset(c, Out + "mall_" + part + ".asset");
         return halls[part] = c;
     }
 
+    // whose bumps each of the street's materials has
+    static readonly Dictionary<string, string> Bricks = new Dictionary<string, string>
+    {
+        ["red"] = "red_brick", ["redold"] = "red_bricks_04", ["stock"] = "brick_wall_003", ["yellow"] = "brown_brick_02", ["factory"] = "factory_brick", ["bath"] = "sandstone_blocks_08",
+        ["flags"] = "sandstone_blocks_08", ["slate"] = "roof_slates_03", ["clay"] = "roof_slates_03", ["render"] = "painted_plaster_wall", ["yard"] = "painted_plaster_wall", ["setts"] = "square_cobblestone",
+    };
     static Material MallMat(string key)
     {
         string part = key.Split('_')[1], t = key.Substring(4 + part.Length);
         bool clear = t is "glass" or "clear";
         var m = new Material(Load<Shader>("Shaders/" + (clear ? "Glass" : "Shop") + ".shader"));
-        m.mainTexture = clear ? Tex("ware_glass") : Load<Texture2D>("Car/" + (t.StartsWith("t_") ? "mlt_" + t.Substring(2) + ".jpg" : t == "window" ? "mlt_window.jpg" : key + (t == "sign" ? ".png" : ".jpg")));
+        m.mainTexture = clear ? Tex("ware_glass") : Load<Texture2D>("Car/" + (part == "street" ? key + (t.StartsWith("t_") ? ".jpg" : ".png") : t.StartsWith("t_") ? "mlt_" + t.Substring(2) + ".jpg" : t == "window" ? "mlt_window.jpg" : key + (t == "sign" ? ".png" : ".jpg")));
         m.SetTexture("_Room", Hall(part));
         if (clear) return m;
+        if (part == "street")
+        {
+            // (all of it has its light in its corners)
+            bool laid = t.StartsWith("t_");
+            if (laid) m.SetTexture("_BumpMap", Load<Texture2D>("Car/st_" + Bricks[t.Substring(2).Split('_')[0]] + "_n.jpg"));
+            m.SetFloat("_Gloss", t == "paint" ? .55f : t == "t_slate" ? .3f : t == "t_setts" || t == "t_flags" ? .2f : .1f);
+            m.SetFloat("_Mirror", t == "paint" ? .04f : .01f);
+            return m;
+        }
         m.SetTexture("_LightTex", Load<Texture2D>("Car/ml_" + part + "_light.png"));
         void Polish(float gloss, float mirror) { m.SetFloat("_Gloss", gloss); m.SetFloat("_Mirror", mirror); }
         // (its pale tiles and walls burnt out under so many lamps)
