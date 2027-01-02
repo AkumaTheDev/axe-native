@@ -37,13 +37,14 @@ for n,i,k,tx,b,T,u in all_():
     if n in AWAY or DIRT(tx[0],b) or (n,i) in GONE or t not in KIND: continue
     # (chrome laid hundreds of times over one triangle: once is what one sees, and it is not cut into a million)
     if 'chrome' in t: u=u/max(1.,float(np.ptp(u,axis=1).max()))
-    if n=='prop_aircon_l_03': T=T+(1.,-5.,.25);e=BOXES;e+=[T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)]      # (it hung over the back of the house: onto its flat roof)
+    if n=='prop_aircon_l_03': T=T+(1.5,-5.,.27);e=BOXES;e+=[T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)]      # (it hung over the back of the house: onto its flat roof)
     if n=='bk_brand_emissive_logo': o=np.linalg.norm(T.mean(1)-np.median(T.mean(1),0),axis=1)<5;T,u=T[o],u[o]      # (single faces far off)
     m=T.reshape(-1,3).mean(0)
     # its sign on a pole stood by another road: it stands by this one, in front at the right; the rest of that road's boards stay away
     if m[1]<-27 or m[0]<-6 or m[0]>21:
         if not(11<m[0]<18 and -47<m[1]<-38): continue
         T=T+(3.5,11.8,0.)
+    if m[0]<-.15 and -23.3<m[1]<.2 and m[2]<4.3: continue      # (food and papers outside, in the wall's place)
     if (n,i) in LEAF: T=turned(T-AT[n,i],LEAF[n,i],AT[n,i])
     if n in ONE: FOOD.setdefault((n,i),[]).append((t,T,u));continue
     if n in('bs_cj_bs_door_l','bs_cj_bs_door_r') and KIND[t]['kind']=='glass': continue      # (a sticker that is nothing but clear)
@@ -86,7 +87,28 @@ for n,i,k,tx,b,T,u in K.outside():
     emit('out',t,T,u);SH.append(T);VIS.append(T)
 def slab(zone,cell,P,uv=None): P=np.array(P,float);emit(zone,cell,P[[[0,1,2],[0,2,3]]],(np.zeros((4,2)) if uv is None else np.array(uv,float))[[[0,1,2],[0,2,3]]])
 WA='vb_03_bld2/os_mlbyj_wall_0002';RO='vb_03_bld2/os_ml_ssroof_0001'
-for p in([(15.72,.06,-.1),(-.06,.06,-.1),(-.06,.06,4.5),(15.72,.06,4.5)],[(-.06,.06,-.1),(-.06,-8.3,-.1),(-.06,-8.3,4.5),(-.06,.06,4.5)]): slab('out',WA,p)
+# (the block it came from had only its front and its right side: here are its back and its left, up to a parapet round the roof, with what such walls have)
+TOP=6.1
+def wall(a,b,z0,z1,n):
+    a,b=np.array(a,float),np.array(b,float)
+    for i in range(n): p,q=a+(b-a)*i/n,a+(b-a)*(i+1)/n;slab('out',WA,[(*p,z0),(*q,z0),(*q,z1),(*p,z1)],[(0,1),(1,1),(1,0),(0,0)])
+def obx(lo,hi,cell):
+    for t,T,u in bx((0,0,0),np.subtract(hi,lo),cell,lo,0,loose=1): emit('out',t,T,u)
+    both(lo,hi)
+wall((15.9,.64),(-.14,.64),-.1,TOP,6);wall((-.14,.64),(-.14,-23.45),-.1,TOP,9)
+# its plinth, its piers, the coping on top
+obx((-.2,-23.4,-.1),(-.14,.7,.45),'DARK');obx((-.2,.64,-.1),(15.95,.7,.45),'DARK')
+for y in(-20.6,-15.8,-11.,-6.2,-1.4): obx((-.24,y-.22,.45),(-.14,y+.22,TOP),WA)
+for x in(2.2,6.6,13.4): obx((x-.22,.64,.45),(x+.22,.74,TOP),WA)
+obx((-.32,-23.45,TOP),(.1,.82,TOP+.12),'WHITE');obx((-.32,.4,TOP),(16.,.82,TOP+.12),'WHITE')
+# the door the deliveries come to, the kitchen's vents, rainwater pipes
+obx((9.35,.64,-.02),(10.65,.72,2.28),'STEEL');obx((9.44,.72,.02),(10.56,.75,2.2),'DARK');obx((10.36,.75,1.),(10.44,.81,1.16),'STEEL')
+for x in(3.6,4.9): obx((x-.35,.64,2.6),(x+.35,.72,3.1),'STEEL');[obx((x-.31,.72,2.66+.1*k),(x+.31,.735,2.7+.1*k),'DARK') for k in range(4)]
+for x,y in((-.27,-18.2),(-.27,-3.8)): obx((x-.05,y-.05,.0),(x+.05,y+.05,TOP),'DARK')
+obx((11.9,.7,0.),(12.,.8,TOP),'DARK')
+# the sign at its left corner stands on a pier, as its like on the right stands on the roof
+for a,b in(((-1.14,-21.24),(-4.36,-21.24)),((-4.36,-21.24),(-4.36,-24.22)),((-4.36,-24.22),(-1.14,-24.22)),((-1.14,-24.22),(-1.14,-21.24))): wall(a,b,-.1,4.5,1)
+both((-4.36,-24.22,-.1),(-1.14,-21.24,4.5));obx((-4.42,-24.28,-.1),(-1.08,-21.18,.45),'DARK')
 slab('out',RO,[(-.06,-23.4,4.42),(15.8,-23.4,4.42),(15.8,.06,4.42),(-.06,.06,4.42)])
 # (the paving round it is the game's: Paving.cs)
 # ---- what it lacked: two toilets, the basins under the mirrors, boxes in the cold room, plants by the doors
@@ -135,9 +157,9 @@ CUT=('sign',);SOFT=lambda z,k:1.0 if z=='fit' or z[0]=='i' and z[1].isdigit() el
 GL=('cj_bs_pos','compscrn','ah_metroscroll','fake_king','logo','color_','bm_fastfood_soda','bm_juicemachine');SCREENS=[('GLOWW',3.2),('GLOWR',(3.2,.5,.4)),('GLOWC',(.5,2.2,3.0)),('SCREEN',1.6)]+[(c,2.0) for c,v in KIND.items() if v['kind']!='glass' and v.get('at') and any(w in c for w in GL)]+[(c,3.0) for c,v in KIND.items() if v.get('at') and ('halllight' in c or 'toiletlights' in c or 'burgerlights' in c)]
 SCREENS=[s for s in SCREENS if s[0] in CELL]
 def LIGHTS():
-    for i,(n,p) in enumerate(LAMP): lamp(f'l{i}','AREA',W(p[0],p[1],p[2]-.06),30 if n!='toiletlights' else 16,(1,.93,.84) if p[1]<-10 else (1,.97,.93),shape='SQUARE',size=.42)
-    for i,(x,y) in enumerate(((9.93,-18.03),(5.5,-18.03),(5.53,-13.44),(9.95,-13.44))): lamp(f'p{i}','POINT',W(x,y,2.4),22,(1,.78,.5),shadow_soft_size=.08)
-    for i,(x,y) in enumerate(PANEL): lamp(f'k{i}','AREA',W(x,y,3.94),42,(1,.97,.93),shape='SQUARE',size=.55)
+    for i,(n,p) in enumerate(LAMP): lamp(f'l{i}','AREA',W(p[0],p[1],p[2]-.06),19 if n!='toiletlights' else 11,(1,.93,.84) if p[1]<-10 else (1,.97,.93),shape='SQUARE',size=.42)
+    for i,(x,y) in enumerate(((9.93,-18.03),(5.5,-18.03),(5.53,-13.44),(9.95,-13.44))): lamp(f'p{i}','POINT',W(x,y,2.4),15,(1,.78,.5),shadow_soft_size=.08)
+    for i,(x,y) in enumerate(PANEL): lamp(f'k{i}','AREA',W(x,y,3.94),32,(1,.97,.93),shape='SQUARE',size=.55)
     lamp('cold','AREA',W(13.2,-2.1,3.8),80,(.9,.96,1),shape='SQUARE',size=1.2)
 print('P',NAME,sum(len(f) for v,f,t in D.values()),'faces',{str(k):len(f) for k,(v,f,t) in D.items() if k[0][0]!='i' or k[0][1]=='n'},'loose',len(LOOSE),'on',tray+1,'solid',len(SOLID),'lamps',len(LAMP),flush=True)
 exec(open(R+'blender/ware_bake.py').read())

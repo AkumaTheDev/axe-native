@@ -6,8 +6,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-// The mall (blender/mall.py, Mall.cs): its open middle with the car park, and its eleven shops, each put together by itself: doors hung, staff behind
-// the counter, goods that can be shot. All of them have the middle of the mall's yard for their origin, x to the west and z to the north.
+// What a shop from blender/mall.py and blender/king.py is put together with: its materials, its doors on their hinges, what is solid in it, its goods.
 public static partial class Build
 {
     static readonly Dictionary<string, Cubemap> halls = new Dictionary<string, Cubemap>();
@@ -90,102 +89,6 @@ public static partial class Build
         s.layers = Layers($"ml_{part}_layers", new[] { plain }, -.6f, s.step);
         Object.DestroyImmediate(plain.gameObject);
         return (s, parts, root, o);
-    }
-
-    static GameObject Finish(Transform root, string part, Vector3 eye, Vector3 half)
-    {
-        var at = Mall.At(0, 63, 0);
-        root.SetPositionAndRotation(at, Quaternion.identity);
-        var cube = Hall(part);
-        var cam = new GameObject("Photo", typeof(Camera)).GetComponent<Camera>();
-        cam.transform.position = root.TransformPoint(eye);
-        cam.nearClipPlane = .1f; cam.farClipPlane = 120; cam.backgroundColor = Mist; cam.clearFlags = CameraClearFlags.SolidColor;
-        if (!cam.RenderToCubemap(cube)) throw new Exception("no picture of the mall's " + part);
-        cube.Apply(true);
-        Object.DestroyImmediate(cam.gameObject);
-        EditorUtility.SetDirty(cube);
-        foreach (var m in mats.Where(m => m.Key.StartsWith($"ml_{part}_") && m.Value.shader.name == "Axe/Shop").Select(m => m.Value))
-        {
-            m.SetVector("_RoomAt", root.TransformPoint(eye));
-            m.SetVector("_RoomHalf", half);
-            EditorUtility.SetDirty(m);
-        }
-        root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        return Prefab(root.gameObject, "mall_" + part);
-    }
-
-    // the open middle
-    static GameObject Malls()
-    {
-        var (s, parts, root, o) = Stands("mid", .2f);
-        s.small = parts.Where(r => r.name.StartsWith("fit")).ToArray<Renderer>();
-        s.rooms = new Renderer[0];
-        var y = root.gameObject.AddComponent<MallYard>();
-        y.lanes = new Transform[4]; y.ups = new[] { true, false, true, false };
-        for (int i = 0; i < 4; i++) y.lanes[i] = parts.First(r => r.name.StartsWith($"stairs_{i / 2}_{i % 2}")).transform;
-        var leaves = new List<Transform>(); var open = new List<float>();
-        for (int i = 0; i < 2; i++) Hang(root, parts, "door_" + i, new Vector2(i == 0 ? -2.62f : 2.58f, 123.4f), 0, 3.1f, 0, new Vector2(0, -1), leaves, open);
-        var door = root.gameObject.AddComponent<Door>();
-        door.near = 3.4f; door.leaf = leaves.ToArray(); door.open = open.ToArray();
-        // what stands in a shop's doorway as long as there is no shop behind it
-        var dark = new Material(Shader.Find("Unlit/Color")) { color = new Color(.035f, .04f, .045f) };
-        AssetDatabase.CreateAsset(dark, Out + "mall_plug.mat");
-        y.plugs = Mall.Rooms.Select(r =>
-        {
-            var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            p.name = "Plug " + r.key;
-            p.transform.SetParent(root, false);
-            p.transform.localPosition = Hz(r.door.x, r.door.y, r.floor + 1.7f);
-            float a = r.along * Mathf.Deg2Rad;
-            p.transform.localRotation = Quaternion.LookRotation(Vector3.Cross(new Vector3(-Mathf.Cos(a), 0, -Mathf.Sin(a)), Vector3.up), Vector3.up);
-            p.transform.localScale = new Vector3(r.wide, 3.38f, .08f);
-            p.GetComponent<Renderer>().sharedMaterial = dark;
-            p.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            return p;
-        }).ToArray();
-        Glaze(root, s, 4, 2.8f);
-        return Finish(root, "mid", Hz(0, 45, 3), new Vector3(28, 9, 52));
-    }
-
-    // one of its shops
-    static GameObject Shops(Mall.Room r)
-    {
-        var (s, parts, root, o) = Stands(r.key, .15f);
-        s.small = parts.Where(p => p.name.StartsWith("fit")).ToArray<Renderer>();
-        s.rooms = parts.Where(p => p.name.StartsWith("in_") || p.name.StartsWith("names_")).ToArray<Renderer>();
-        var leaves = new List<Transform>(); var open = new List<float>();
-        Vector2 mid = (r.lo + r.hi) / 2;
-        Hang(root, parts, "door_0", r.door, r.along, r.wide, r.floor, (mid - r.door).normalized, leaves, open);
-        var door = root.gameObject.AddComponent<Door>();
-        door.near = 2.5f; door.leaf = leaves.ToArray(); door.open = open.ToArray();
-        // its goods, each by itself
-        if (System.IO.File.Exists("Assets/Game/Car/ml_" + r.key + "_loose.fbx") || AssetDatabase.FindAssets($"ml_{r.key}_loose").Length > 0)
-        {
-            Goods(root, "ml_" + r.key + "_loose");
-            s.small = s.small.Concat(root.GetComponentInChildren<global::Loose>().sheets.Select(f => f.GetComponent<Renderer>())).ToArray();
-        }
-        // and who works there, looking over the counter
-        var desk = new GameObject("Desk").transform;
-        desk.SetParent(root, false);
-        Vector3 to = new Vector3(-r.look.x, 0, -r.look.y).normalized;
-        Vector2 half = (r.staff[0] + r.staff[1]) / 2;
-        desk.localRotation = Quaternion.LookRotation(-to);
-        desk.localPosition = Hz(half.x, half.y, r.floor + .002f) + to * Staff.Post;
-        var staff = root.gameObject.AddComponent<Staff>();
-        staff.desk = desk; staff.sells = false;
-        staff.lane = Staff.Post + .22f; staff.leave = 11.2f; staff.gap = 3.45f;
-        staff.posts = r.staff.Select(p => desk.InverseTransformPoint(root.TransformPoint(Hz(p.x, p.y, r.floor))).x).ToArray();
-        staff.chairs = new Transform[2]; staff.laptops = new Transform[2];
-        int first = Array.IndexOf(Mall.Rooms, r);
-        staff.people = r.staff.Select((_, k) =>
-        {
-            var p = Someone((first + k) % 3 + 1, root);
-            p.transform.localPosition = desk.localPosition + desk.localRotation * new Vector3(staff.posts[k], 0, Staff.Post);
-            p.transform.localRotation = desk.localRotation * Quaternion.Euler(0, 180, 0);
-            return p;
-        }).ToArray();
-        Glaze(root, s, 2, 2.8f);
-        return Finish(root, r.key, Hz(mid.x, mid.y, r.floor + 1.8f), new Vector3((r.hi.x - r.lo.x) / 2, 2.2f, (r.hi.y - r.lo.y) / 2));
     }
 
     // as many as there are, on as many trays as the file says

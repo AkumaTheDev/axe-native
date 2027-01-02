@@ -17,6 +17,6 @@ elif [ "$1" = king ]; then
   ls -la ci/king.bin
 else
   sudo mkdir -p $T; sudo chmod a+rwx $T
-  for p in car mall $([ -s ci/king.bin ] && echo king); do openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -pass env:KEYSTORE_PASS -in ci/$p.bin | xz -d | sudo tar x --no-same-owner -C $T; done
+  for p in car king; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -pass env:KEYSTORE_PASS -in ci/$p.bin | xz -d | sudo tar x --no-same-owner -C $T; done
   ls -la $T
 fi
